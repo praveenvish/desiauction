@@ -108,11 +108,9 @@ export default function GlobalError({
               </button>
               {/* Plain anchors, not next/link: a full navigation is the point
                   when the app shell itself is what failed. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a href="/home" style={link}>
                 Go home
               </a>
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a href="/support" style={link}>
                 Contact support
               </a>
