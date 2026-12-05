@@ -23,6 +23,9 @@
 //      LATE minutes after it for a night that is running behind — for as long
 //      as the auction exists and has not started. Once it starts, question 1
 //      holds it. A season with a date and no auction yet does not count.
+//      A real auction that is scheduled on a season with NO announced start
+//      also refuses (audit 2026-12, OPS-06): with no time there is no lead to
+//      give, so it could start at any moment.
 //
 //   node scripts/check-live-window.mjs          # refuse inside a live window
 //   node scripts/check-live-window.mjs --warn   # report, exit 0 (staging)
@@ -98,6 +101,26 @@ export const IMMINENT_QUERY = `
      and c.auction_starts_at >= now() - make_interval(mins => :late)
      and c.auction_starts_at <= now() + make_interval(mins => :lead)
    order by c.auction_starts_at
+`;
+
+/**
+ * A real auction that EXISTS, has not started, and whose season has NO
+ * announced start (audit 2026-12, OPS-06).
+ *
+ * The announced start is optional, so the question above cannot see such a
+ * night at all: it said "clear to deploy" at 19:55 for an auction the
+ * organiser was about to start at 20:00 with no time typed in. With no time to
+ * measure a lead from, the only honest answer is that it could start at any
+ * moment. The way out is to set the season's auction start time (then the
+ * window above applies), to abort an auction that is not going to happen, or —
+ * only when the deploy is the repair — DEPLOY_ANYWAY.
+ */
+export const UNANNOUNCED_QUERY = `
+  select c.name, a.name
+    from competitions c
+    join auctions a on a.competition_id = c.id and a.status = 'scheduled' and ${REAL_ONLY}
+   where c.auction_starts_at is null
+   order by c.name, a.name
 `;
 
 /**
@@ -238,8 +261,10 @@ function main() {
   const lead = minutesFrom(process.env["LIVE_WINDOW_LEAD_MINUTES"], DEFAULT_LEAD_MINUTES);
   const late = minutesFrom(process.env["LIVE_WINDOW_LATE_MINUTES"], DEFAULT_LATE_MINUTES);
   let imminent = [];
+  let unannounced = [];
   try {
     imminent = ask(env, IMMINENT_QUERY, { lead, late });
+    unannounced = ask(env, UNANNOUNCED_QUERY);
   } catch (error) {
     // The same shape of exception as above, one migration later: a database
     // that predates 0095 has no announced starts to ask about. Anything else
@@ -250,10 +275,10 @@ function main() {
     }
   }
 
-  if (live.length === 0 && imminent.length === 0) {
+  if (live.length === 0 && imminent.length === 0 && unannounced.length === 0) {
     console.log(
-      "live-window check: no auction is live or paused, and none is announced to start " +
-        `within ${String(lead)} minutes — clear to deploy.`,
+      "live-window check: no auction is live or paused, none is announced to start " +
+        `within ${String(lead)} minutes, and none is waiting without a start time — clear to deploy.`,
     );
     process.exit(0);
   }
@@ -269,6 +294,20 @@ function main() {
     for (const [competition, startsIst] of imminent) {
       console.error(`  · ${competition ?? "?"} — announced for ${startsIst ?? "?"} IST`);
     }
+  }
+  if (unannounced.length > 0) {
+    console.error(
+      `\nLIVE WINDOW — ${String(unannounced.length)} auction(s) scheduled with NO start time:\n`,
+    );
+    for (const [competition, name] of unannounced) {
+      console.error(`  · ${competition ?? "?"} — ${name ?? "?"} (scheduled, no announced start)`);
+    }
+    console.error(
+      "\nWith no start time the organiser may press Start at any moment, so the\n" +
+        "freeze cannot give it any lead time. Set the season's auction start time\n" +
+        `(the ${String(lead)}-minute window then applies), or abort an auction that is not\n` +
+        "going to happen.",
+    );
   }
   console.error(
     "\nDeploying restarts the engine. It is the single writer and holds every lot\n" +

@@ -36,10 +36,20 @@ It also means every deploy passes the same quality gates as `main`.
 | `*.env`                         | **Not in git.** Created on the host, `chmod 600`            |
 
 `deploy-host.yml` copies the compose file, `site.caddy`, `jobs/` and
-`postgresql.conf.d/` to `/srv/apps/desiauction/<env>` on EVERY deploy, then
-renders `site.caddy` into `/srv/platform/sites/<stack>.caddy` and reloads the
-edge. They are code:
+`postgresql.conf.d/` to `/srv/apps/desiauction/<env>/incoming` on EVERY deploy.
+They are copied into `/srv/apps/desiauction/<env>` only after the preflight,
+the freeze, the migrations and the second freeze have passed, and the files
+they replace are kept in `previous/` (a refused deploy leaves the live files as
+they were). Then `site.caddy` is rendered into `/srv/platform/sites/<stack>.caddy`
+and the edge reloads. They are code:
 a hand edit on the host is overwritten by the next release, so make it here.
+
+If the container swap fails and the release has no new migration (its
+migration files are the same as the previous release's), the deploy puts the
+previous `TAG` and `previous/` back by itself, waits for `/readyz`, and still
+reports the deploy as failed, with what it did, in the run's summary. With a new
+migration it stops and prints the manual rollback instead (DEPLOYMENT.md
+§Rollback).
 
 ## The env files the host needs
 
@@ -308,7 +318,10 @@ primary cluster" and the sidecar loops on an error that looks like a repo
 problem and is not.
 
 The sidecar runs `stanza-create` on every boot (idempotent), then `check`, then
-a weekly full and a daily differential. Creating the stanza automatically is
+a weekly full (Sunday) and a daily differential, each at 04:00 IST (a failed
+one retries hourly). The first backup after the sidecar starts also waits for
+04:00 IST, so `docker compose logs pgbackrest` shows "next backup at 04:00 IST"
+rather than a backup straight after a restart. Creating the stanza automatically is
 deliberate: the step most likely to be skipped is the one that makes the rest
 real. Restoring from it is RESTORE_RUNBOOK "Point-in-time restore".
 

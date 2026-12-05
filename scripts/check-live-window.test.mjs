@@ -13,6 +13,7 @@ import {
   DEFAULT_LEAD_MINUTES,
   IMMINENT_QUERY,
   LIVE_QUERY,
+  UNANNOUNCED_QUERY,
   connectionEnv,
   minutesFrom,
   printableFailure,
@@ -76,6 +77,20 @@ test("the questions are the two the freeze is for", () => {
     IMMINENT_QUERY,
     /join auctions a on a\.competition_id = c\.id and a\.status = 'scheduled'/,
   );
+});
+
+test("a real auction scheduled with NO announced start is a third refusal (OPS-06)", () => {
+  // The announced start is optional, so the window question cannot see such a
+  // night: it must be asked separately, for scheduled REAL auctions only.
+  assert.match(UNANNOUNCED_QUERY, /c\.auction_starts_at is null/);
+  assert.match(
+    UNANNOUNCED_QUERY,
+    /join auctions a on a\.competition_id = c\.id and a\.status = 'scheduled'/,
+  );
+  assert.match(UNANNOUNCED_QUERY, /coalesce\(to_jsonb\(a\) ->> 'kind', 'real'\) = 'real'/);
+  // Neither of the other questions overlaps it: the window question needs a time.
+  assert.match(IMMINENT_QUERY, /c\.auction_starts_at is not null/);
+  assert.doesNotMatch(UNANNOUNCED_QUERY, /'live'|'paused'/);
 });
 
 test("END TO END: an unreachable database refuses (exit 2) and the password is nowhere in the output", () => {

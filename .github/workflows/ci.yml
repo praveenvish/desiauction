@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 # Read-only by default; the two jobs that read the pull request through the
-# API ask for that themselves. Nothing here pushes (images are cacheonly).
+# API ask for that themselves. Nothing here pushes (images are only loaded locally).
 permissions:
   contents: read
 
@@ -329,12 +329,32 @@ jobs:
   # first place anybody could have seen it. A deploy is the worst time to find
   # out an image does not build; this job moves that discovery to the PR.
   #
-  # `type=cacheonly` builds every stage and throws the result away: the claim
-  # being proven is "this Dockerfile builds from a clean checkout", and pushing
-  # stays the deploy workflow's job alone.
+  # The image is loaded into the runner's Docker (never pushed: pushing stays
+  # the deploy workflow's job alone) and then STARTED. "This Dockerfile builds"
+  # was not enough: on 2026-10-22 the `live` image built green, could not find
+  # `ulidx` at start, and crash-looped in production for hours (audit 2026-12,
+  # OPS-09). scripts/ci-boot-image.sh boots it against this job's database and
+  # waits for the signal the deploy waits for (/readyz, or the service's own
+  # ready signal where it has no port); an image that cannot start fails here.
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: desiauction
+          POSTGRES_PASSWORD: desiauction
+          POSTGRES_DB: desiauction
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U desiauction"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://desiauction:desiauction@localhost:5433/desiauction
     strategy:
       fail-fast: false
       matrix:
@@ -370,8 +390,33 @@ jobs:
           docker buildx build \
             --file "${{ matrix.dockerfile }}" \
             --build-arg "APP_VERSION=${GITHUB_SHA::12}" \
-            --output type=cacheonly \
+            --tag "ci-boot/${{ matrix.name }}:${GITHUB_SHA::12}" \
+            --load \
             "${{ matrix.context }}"
+      # The four app images read a migrated database (the engine rehydrates
+      # auctions at boot) and `live` connects only as its own role. The
+      # migrator migrates for itself, and the db image runs its own server.
+      - if: matrix.name != 'migrator' && matrix.name != 'db'
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - if: matrix.name != 'migrator' && matrix.name != 'db'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Migrate the job's database and create the roles
+        if: matrix.name != 'migrator' && matrix.name != 'db'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @desiauction/db db:migrate
+          pnpm --filter @desiauction/engine db:migrate
+          PGPASSWORD=desiauction psql -h localhost -p 5433 -U desiauction -d desiauction \
+            --single-transaction -v ON_ERROR_STOP=1 \
+            -v app_password='ci-app' -v system_password='ci-system' \
+            -v engine_password='ci-engine' -v runner_password='ci-runner' \
+            -v live_password='ci-live' \
+            -f ops/db/create-app-role.sql
+      - name: Boot ${{ matrix.name }} and wait until it is ready
+        run: bash scripts/ci-boot-image.sh "${{ matrix.name }}" "ci-boot/${{ matrix.name }}:${GITHUB_SHA::12}"
 
   secrets-scan:
     runs-on: ubuntu-latest

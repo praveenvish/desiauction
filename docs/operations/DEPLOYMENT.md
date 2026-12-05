@@ -97,8 +97,11 @@ these checks, by the names GitHub shows for them:
 - `quality`
 - `integration`
 - `e2e`
-- `image (web)`, `image (engine)`, `image (finops-runner)`, `image (migrator)`,
-  `image (db)`
+- `image (web)`, `image (engine)`, `image (live)`, `image (finops-runner)`,
+  `image (migrator)`, `image (db)` — each one now also boots its image and
+  waits for it to be ready (`scripts/ci-boot-image.sh`). `image (live)` was
+  missing from the protected list as of December 2026 (audit OPS-09); adding it
+  is a GitHub setting only the founder can change.
 - `secrets-scan`
 - `pr-title`
 
@@ -221,7 +224,11 @@ stops the deploy.
 3. **Record the restore point.** Write down the PITR timestamp (or take the labelled dump) taken immediately before the migration step, and put it in the deploy note alongside the currently-deployed image id. Migrations are forward-only; this timestamp is the only thing that can undo one. A deploy with a migration and no recorded restore point has no rollback path at all.
 4. `pnpm --filter @desiauction/web grants:verify` against the target database if the release adds a table or a write path.
 5. Confirm no auction is LIVE (C-22). The deploy runs this on the host and
-   refuses on a live or paused auction; by hand on the host:
+   refuses on a live or paused auction, on one announced to start within 120
+   minutes (or announced up to 180 minutes ago and not yet started), and on a
+   real auction that is scheduled on a season with no auction start time set
+   (it could start at any moment; set the time or abort that auction); by hand
+   on the host:
    `docker compose --profile ops run --rm migrator live-window`. An unreachable
    database is also a refusal: it is not evidence the room is empty.
    `deploy_anyway` is the only override and is recorded in the run summary.
@@ -330,8 +337,12 @@ this release ship a migration?"** (pre-deploy checklist item 2).
    - All three: set `TAG=` to the previous image tag in `/srv/apps/desiauction/<env>/.env`
      on the host and `docker compose up -d`. Images are immutable and every
      build is tagged with its commit, so the previous release is still in the
-     registry. State lives in Postgres, not the container. A failed deploy
-     prints this exact command with the previous tag filled in.
+     registry. State lives in Postgres, not the container. When the container
+     swap itself fails and the release has no new migration, `deploy-host.yml`
+     now does this by itself (with the previous stack files from `previous/`),
+     waits for `/readyz`, and writes "ROLLED BACK" in the run's summary; the
+     deploy is still marked failed. In every other case a failed deploy prints
+     the command with the previous tag filled in.
    - Leave `DB_TAG` alone — it tracks the database Dockerfile, not the release,
      and rolling it back would restart Postgres for no reason.
    - This is the safe, boring case, and most releases are it.

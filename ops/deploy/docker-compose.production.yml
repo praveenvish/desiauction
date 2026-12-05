@@ -439,18 +439,37 @@ services:
         # archive into a history that is not this database's.
         su postgres -c "pgbackrest --stanza=desiauction stanza-create"
         su postgres -c "pgbackrest --stanza=desiauction check"
+        # AT A FIXED QUIET HOUR: 04:00 IST (22:30 UTC; the container clock is
+        # UTC). The loop used to back up and then `sleep 86400`, so each run
+        # started a backup's length later than the one before: by December 2026
+        # it had drifted to about 20:32 IST, inside the evening auctions, with
+        # Sunday's full landing on auction night (audit 2026-12, OPS-07). Now
+        # it sleeps until the next 04:00 IST, a failure still retries hourly,
+        # and the first backup after a (re)start waits for the quiet hour too.
+        seconds_to_quiet_hour() {
+          local now next
+          now=$$(date -u +%s)
+          next=$$(( now - now % 86400 + 81000 ))
+          if [ "$$next" -le "$$now" ]; then next=$$(( next + 86400 )); fi
+          echo $$(( next - now ))
+        }
         while true; do
-          # Sunday a full, otherwise a differential. Retention is set in
-          # pgbackrest.env; without it the repo grows until the disk is gone,
-          # which is the same ending as no backup by a slower road.
-          if [ "$$(date +%u)" = "7" ]; then TYPE=full; else TYPE=diff; fi
-          if su postgres -c "pgbackrest --stanza=desiauction backup --type=$$TYPE"; then
-            echo "BACKUP_OK type=$$TYPE"
-            sleep 86400
-          else
-            echo "BACKUP_FAILED type=$$TYPE — retrying in 1h"
-            sleep 3600
-          fi
+          WAIT=$$(seconds_to_quiet_hour)
+          echo "next backup at 04:00 IST, in $${WAIT}s"
+          sleep "$$WAIT"
+          while true; do
+            # Sunday (in IST) a full, otherwise a differential. Retention is
+            # set in pgbackrest.env; without it the repo grows until the disk
+            # is gone, which is the same ending as no backup by a slower road.
+            if [ "$$(date -u -d "@$$(( $$(date -u +%s) + 19800 ))" +%u)" = "7" ]; then TYPE=full; else TYPE=diff; fi
+            if su postgres -c "pgbackrest --stanza=desiauction backup --type=$$TYPE"; then
+              echo "BACKUP_OK type=$$TYPE"
+              break
+            else
+              echo "BACKUP_FAILED type=$$TYPE — retrying in 1h"
+              sleep 3600
+            fi
+          done
         done
 
   # OBJECT STORAGE, COPIED OFF THIS BOX.
