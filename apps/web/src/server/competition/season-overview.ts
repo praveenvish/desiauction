@@ -9,7 +9,7 @@ import {
   settlementObligations,
   type Db,
 } from "@desiauction/db";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 
 import { preSignedPlayers, resolvedLots, rulesOf } from "../auction/live-summary";
 import { storage } from "../media";
@@ -185,6 +185,9 @@ export async function seasonOverview(
       .select({ id: auctions.id, status: auctions.status, config: auctions.config })
       .from(auctions)
       .where(and(eq(auctions.competitionId, competition.id), isRealAuction()))
+      // The newest real auction, as `auctionOf` picks it: with no order, a
+      // re-created auction could leave the overview reading the old one.
+      .orderBy(desc(auctions.createdAt))
       .limit(1),
     db
       .select({

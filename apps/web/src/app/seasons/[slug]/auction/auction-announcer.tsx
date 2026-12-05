@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { useMoney } from "../../../../components/money-unit";
 import type { MoneyFormat } from "../../../../lib/money";
+import type { StageVocabulary } from "./ceremony-stage";
 
 // THE ANNOUNCER — the auction night as spoken word.
 //
@@ -39,27 +40,35 @@ export function ceremonyLine(
   ceremony: CeremonyState,
   snapshot: AuctionSnapshot,
   money: MoneyFormat,
+  /**
+   * `hall` (the owner room) hears the on-screen words — "Passed", "players
+   * done"; `desk` (the organiser's cockpit) keeps "Unsold" and "lots".
+   */
+  vocabulary: StageVocabulary = "hall",
 ): string | null {
+  const desk = vocabulary === "desk";
   const outcome = snapshot.lastOutcome;
   const lot = snapshot.currentLot;
-  const who = outcome?.playerName ?? outcome?.lotNumber ?? "the lot";
+  const who = outcome?.playerName ?? outcome?.lotNumber ?? (desk ? "the lot" : "the player");
   switch (ceremony.phase) {
     case "sold":
       return `Sold. ${who} to ${outcome?.teamName ?? "an unnamed team"} for ${moneyOf(outcome?.amount ?? null, money)}.`;
     case "unsold":
-      return `Unsold. ${who} drew no bid.`;
+      return desk ? `Unsold. ${who} drew no bid.` : `Passed. ${who} drew no bid.`;
     case "withdrawn":
       return `Withdrawn. ${who} is out of the auction.`;
     case "reopened":
       return `Undone. ${who} is back, and the clock is held until the auctioneer restarts it.`;
     case "hold":
-      return `Lot frozen. ${who} is paused for the auctioneer to resolve.`;
+      return desk
+        ? `Lot frozen. ${who} is paused for the auctioneer to resolve.`
+        : `Paused for the auctioneer. ${who} is on hold.`;
     case "paused":
       return "Auction paused. The clock is stopped. Bidding resumes when the auctioneer restarts it.";
     case "completed":
-      return `Auction complete. ${String(snapshot.lotsResolved)} of ${String(snapshot.lotsTotal)} lots resolved.`;
+      return `Auction complete. ${String(snapshot.lotsResolved)} of ${String(snapshot.lotsTotal)} ${desk ? "lots resolved" : "players done"}.`;
     case "recovered":
-      return "Engine recovered. State verified.";
+      return desk ? "Engine recovered. State verified." : "Back on. Nothing was lost.";
     case "opening":
       return lot === null
         ? null
@@ -146,10 +155,12 @@ export function AuctionAnnouncer({
   snapshot,
   ceremony,
   remainingMs,
+  vocabulary = "hall",
 }: {
   snapshot: AuctionSnapshot | null;
   ceremony: CeremonyState;
   remainingMs: number | null;
+  vocabulary?: StageVocabulary;
 }) {
   // Each announcement is a NEW node (keyed), so an identical sentence twice
   // over — the same player undone and re-sold at the same price — is still two
@@ -162,7 +173,7 @@ export function AuctionAnnouncer({
   const money = useMoney();
   const [spoken, setSpoken] = useState<SpokenMoment>({ key: null, moment: null });
   if (snapshot !== null && ceremony.key !== spoken.key) {
-    const text = ceremonyLine(ceremony, snapshot, money);
+    const text = ceremonyLine(ceremony, snapshot, money, vocabulary);
     setSpoken({
       key: ceremony.key,
       moment: text === null ? spoken.moment : { key: ceremony.key, text },

@@ -90,4 +90,41 @@ describe("the ceremony announcer's sentence", () => {
     expect(line).toBe("Sold. Asha to Falcons for 1,250 pts.");
     expect(line).not.toContain("₹");
   });
+
+  // Audit B review: the owner room hears the words on its screen; the
+  // organiser's cockpit keeps its working vocabulary.
+  const finished = {
+    lastOutcome: { playerName: "Asha", lotNumber: "1", teamName: null, amount: null },
+    currentLot: null,
+    lotsResolved: 3,
+    lotsTotal: 4,
+  } as unknown as AuctionSnapshot;
+  const inr = moneyFormat("inr");
+
+  it("says 'Passed', 'on hold', 'players done' and plain recovery words in the owner room", () => {
+    expect(ceremonyLine({ phase: "unsold", key: "k" }, finished, inr)).toBe(
+      "Passed. Asha drew no bid.",
+    );
+    expect(ceremonyLine({ phase: "hold", key: "k" }, finished, inr)).toBe(
+      "Paused for the auctioneer. Asha is on hold.",
+    );
+    expect(ceremonyLine({ phase: "completed", key: "k" }, finished, inr)).toBe(
+      "Auction complete. 3 of 4 players done.",
+    );
+    expect(ceremonyLine({ phase: "recovered", key: "k" }, finished, inr)).toBe(
+      "Back on. Nothing was lost.",
+    );
+  });
+
+  it("keeps 'Unsold', 'Lot frozen' and 'lots resolved' for the organiser's cockpit", () => {
+    expect(ceremonyLine({ phase: "unsold", key: "k" }, finished, inr, "desk")).toBe(
+      "Unsold. Asha drew no bid.",
+    );
+    expect(ceremonyLine({ phase: "hold", key: "k" }, finished, inr, "desk")).toBe(
+      "Lot frozen. Asha is paused for the auctioneer to resolve.",
+    );
+    expect(ceremonyLine({ phase: "completed", key: "k" }, finished, inr, "desk")).toBe(
+      "Auction complete. 3 of 4 lots resolved.",
+    );
+  });
 });

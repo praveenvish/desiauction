@@ -114,7 +114,7 @@ export function OrganizerToday({
     `${formatCount(overview.teamCount)} teams`,
     `${formatCount(overview.approvedPlayers)} players`,
     overview.lotsTotal > 0
-      ? `${String(overview.lotsSold)} of ${String(overview.lotsTotal)} sold`
+      ? `${String(overview.lotsSold)} of ${String(overview.poolSize)} sold`
       : null,
     overview.purseCommitted !== undefined
       ? `${cardAmount(season.auctionUnit, overview.purseCommitted)} committed`

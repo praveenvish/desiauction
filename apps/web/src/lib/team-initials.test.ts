@@ -22,6 +22,11 @@ describe("teamInitials", () => {
     expect(teamInitials("Mumbai Mavericks", "  ")).toBe("MM");
   });
 
+  it("falls back to the initials when the short name is too long for a badge", () => {
+    expect(teamInitials("Mumbai Mavericks", "Mumbai")).toBe("MM");
+    expect(teamInitials("Thane Tuskers", "TTSK")).toBe("TT");
+  });
+
   it("never returns an empty badge", () => {
     expect(teamInitials("—")).toBe("?");
   });

@@ -193,6 +193,18 @@ export function parseAuctionSetup(
       fieldErrors["bidIncrement"] = parsed.error;
     } else if (purse !== null && parsed.value > purse) {
       fieldErrors["bidIncrement"] = "The bid increment can't be more than the purse.";
+    } else if (
+      purse !== null &&
+      basePriceDefault !== null &&
+      parsed.value > purse - basePriceDefault
+    ) {
+      // A team that opens a player at the base price must still be able to
+      // raise once: a step beyond purse − base locks every bid at the opener.
+      fieldErrors["bidIncrement"] =
+        `The bid increment can't be more than the purse less the default base price (${formatAmount(
+          paise((purse - basePriceDefault) * 100),
+          unit,
+        )}).`;
     } else {
       bidIncrement = parsed.value;
     }

@@ -14,6 +14,7 @@ import { notFound } from "next/navigation";
 import { PageTitle } from "../../../../components/shell/page-title";
 import { auctionDashboard } from "../../../../server/auction/actions";
 import { auctioneerPanelView } from "../../../../server/auction/auctioneer-actions";
+import { liveGate } from "../../../../server/auction/live-actions";
 import { practiceCardView } from "../../../../server/auction/practice-actions";
 import { appointmentsPanelView } from "../../../../server/competition/appointment-actions";
 import { requireOnboarded } from "../../../../server/auth/onboarding-gate";
@@ -89,6 +90,9 @@ export default async function AuctionPage({ params }: { params: Promise<{ slug: 
   // "Go live" leads to a room that is actually open. Before that there is
   // nothing to watch, and after it there is nothing to bid on.
   const inProgress = status === "live" || status === "paused";
+  // The room 404s for a plain member with no team (`liveGate`), so only
+  // someone the room will let in gets it as the main button (audit B review).
+  const canEnterRoom = inProgress && (await liveGate(slug)) !== null;
   // 0110: declared in Season details — the night happens somewhere else, so
   // there is no room to set up here, only results to type in.
   const imported =
@@ -157,11 +161,13 @@ export default async function AuctionPage({ params }: { params: Promise<{ slug: 
                   {inProgress ? (
                     // UX-12: the pill already says LIVE, so this names where it
                     // goes ("Go live" read as an act still to do). The one who
-                    // conducts gets the Cockpit as the main button; everyone
-                    // else gets the room.
+                    // conducts gets the Cockpit as the main button; a team
+                    // owner gets the room. Anyone else keeps the plain button.
                     <ButtonLink
                       href={`/seasons/${slug}/auction/live`}
-                      variant={dashboard.viewer.canConduct ? "secondary" : "primary"}
+                      variant={
+                        !dashboard.viewer.canConduct && canEnterRoom ? "primary" : "secondary"
+                      }
                       size="sm"
                       data-testid="open-live"
                     >

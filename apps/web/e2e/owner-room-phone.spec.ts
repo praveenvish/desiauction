@@ -4,7 +4,7 @@ import { issuePaddleTo, queueAllFromSetup } from "./auction-tabs";
 import { latestOtp } from "./otp";
 
 /*
- * THE BID BUTTON ON A 360px PHONE, WITH A LONG TEAM NAME (UX-01 / QA-01).
+ * THE BID BUTTON ON A 360px (AND 320px) PHONE, WITH A LONG TEAM NAME (UX-01 / QA-01).
  *
  * The owner room's header named the team and paddle; when that name was longer
  * than the phone (about 26 letters at 360px), an ear-only separator inside it
@@ -18,6 +18,8 @@ const STAMP = String(Date.now()).slice(-8);
 const COLD = { timeout: 30_000 } as const;
 // 40 characters: past the 26 that broke a 360px screen and the 32 that broke 390px.
 const LONG_TEAM = "Mumbai Mavericks Cricket Club United XI!";
+// A long player name, for the lot card at 320px.
+const LONG_PLAYER = "Venkatasubramanian Ramachandran Krishnamurthy";
 
 async function otpLogin(page: Page, phone: string): Promise<void> {
   await page.goto("/login");
@@ -78,7 +80,7 @@ test("a 40-character team name keeps the Bid button on a 360px phone", async ({ 
     (el, csv) => {
       (el as HTMLTextAreaElement).value = csv;
     },
-    ["name,phone,role,base_price_band", `Phone Player,9${STAMP}5,batter,C`].join("\n"),
+    ["name,phone,role,base_price_band", `${LONG_PLAYER},9${STAMP}5,batter,C`].join("\n"),
   );
   await organizer.getByTestId("import-preview-btn").click();
   await expect(organizer.getByTestId("import-preview")).toContainText("1 valid", COLD);
@@ -109,7 +111,7 @@ test("a 40-character team name keeps the Bid button on a 360px phone", async ({ 
   await organizer.getByTestId("auction-open").click();
   await expect(organizer.getByTestId("auction-status")).toHaveText("live", COLD);
 
-  // The same person on a 360px phone, in the room, with a lot open.
+  // The same person on a phone, in the room, with a lot open.
   const phone = await browser.newContext({
     ...devices["Pixel 5"],
     viewport: { width: 360, height: 800 },
@@ -125,28 +127,92 @@ test("a 40-character team name keeps the Bid button on a 360px phone", async ({ 
   await expect(room.getByTestId("ribbon-viewer")).toContainText("P01", COLD);
   await room.getByTestId("conduct-open-lot").click();
   await expect(room.getByTestId("current-lot")).toBeVisible(COLD);
+  await expect(room.getByTestId("current-lot")).toContainText(LONG_PLAYER.split(" ")[0] ?? "");
   const bid = room.getByTestId("bid-next");
   await expect(bid).toBeEnabled(COLD);
 
-  // The page is no wider than the phone…
-  const widths = await room.evaluate(() => ({
-    inner: window.innerWidth,
-    scroll: document.documentElement.scrollWidth,
-  }));
-  expect(widths.inner).toBe(360);
-  expect(widths.scroll).toBeLessThanOrEqual(widths.inner);
-  // …and the Bid button sits wholly inside the visible screen.
-  const box = await bid.boundingBox();
-  expect(box).not.toBeNull();
-  if (box !== null) {
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(360);
-    expect(box.y + box.height).toBeLessThanOrEqual(800);
+  // 360x800 (Pixel 5), a short 360x640 phone, and the narrowest still sold —
+  // first with the lot open, then with the dock's extra state line showing.
+  const sizes = [
+    { width: 360, height: 800 },
+    { width: 360, height: 640 },
+    { width: 320, height: 640 },
+  ];
+  for (const size of sizes) {
+    await test.step(`open lot ${String(size.width)}x${String(size.height)}`, async () => {
+      await room.setViewportSize(size);
+      await room.evaluate(() => {
+        window.scrollTo(0, 0);
+      });
+      await expect(bid).toBeEnabled();
+      await expectFits(room, size);
+    });
   }
-  // The header keeps the paddle number, even when the team name has to give way.
-  await expect(room.getByTestId("ribbon-viewer").locator(".ribbon-viewer-paddle")).toBeVisible();
+  await bid.click();
+  await expect(room.getByTestId("dock-state")).toBeVisible(COLD);
+  for (const size of sizes) {
+    await test.step(`leading ${String(size.width)}x${String(size.height)}`, async () => {
+      await room.setViewportSize(size);
+      await room.evaluate(() => {
+        window.scrollTo(0, 0);
+      });
+      await expectFits(room, size);
+    });
+  }
 
   await phone.close();
   await desk.close();
 });
+
+/**
+ * Everything the owner needs, inside the screen. `scrollWidth` alone cannot
+ * say so: the room's `overflow-x: clip` (live.css) hides a too-wide header
+ * instead of widening the page, so a cut-off paddle number would still pass.
+ * Each element's OWN right edge is measured instead.
+ */
+async function expectFits(room: Page, size: { width: number; height: number }): Promise<void> {
+  const facts = await room.evaluate(() => {
+    const rightOf = (selector: string): number[] =>
+      [...document.querySelectorAll(selector)]
+        .map((node) => node.getBoundingClientRect())
+        // The ear-only cells are 1px boxes clipped to nothing; skip them.
+        .filter((rect) => rect.width > 1 && rect.height > 1)
+        .map((rect) => rect.right);
+    const bar = document.querySelector(".owner-bidbar")?.getBoundingClientRect() ?? null;
+    const page = document.querySelector(".live-page");
+    return {
+      inner: window.innerWidth,
+      scroll: document.documentElement.scrollWidth,
+      header: rightOf('[data-theme="floodlight"] > header'),
+      ribbon: rightOf(
+        ".status-ribbon--room .ribbon-right > *, .status-ribbon--room .ribbon-auction, .status-ribbon--room .ribbon-progress",
+      ),
+      viewer: rightOf('[data-testid="ribbon-viewer"], .ribbon-viewer-paddle'),
+      card: rightOf('[data-testid="current-lot"]'),
+      barHeight: bar === null ? null : bar.height,
+      reserve: page === null ? 0 : Number.parseFloat(getComputedStyle(page).paddingBottom),
+    };
+  });
+  expect(facts.inner).toBe(size.width);
+  expect(facts.scroll).toBeLessThanOrEqual(facts.inner);
+  for (const right of [...facts.header, ...facts.ribbon, ...facts.viewer, ...facts.card]) {
+    expect(right).toBeLessThanOrEqual(facts.inner + 0.5);
+  }
+  expect(facts.viewer.length).toBeGreaterThan(0);
+  // The header keeps the paddle number, even when the team name has to give way.
+  await expect(room.getByTestId("ribbon-viewer").locator(".ribbon-viewer-paddle")).toBeVisible();
+
+  // The Bid button sits wholly inside the visible screen…
+  const box = await room.getByTestId("bid-next").boundingBox();
+  expect(box).not.toBeNull();
+  if (box !== null) {
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  }
+  // …and the pinned dock, with its extra state line, fits the room the page
+  // keeps for it, so nothing at the foot of the room ends under it.
+  expect(facts.barHeight).not.toBeNull();
+  expect(facts.barHeight ?? Infinity).toBeLessThanOrEqual(facts.reserve);
+}
