@@ -22,6 +22,7 @@ import {
 } from "@desiauction/db";
 import { asc, eq } from "drizzle-orm";
 
+import { currentSession } from "../auth/actions";
 import { dbHandle, systemDb } from "../db";
 import { ledgerRowMatches, type LedgerFilter } from "../../lib/ledger-filter";
 import { ledgerOutcomes, type OutcomePass } from "../../lib/ledger-passes";
@@ -260,6 +261,29 @@ export async function spectatorView(slug: string): Promise<SpectatorView | null>
   if (gate === null) {
     return null;
   }
+  return spectatorViewOf(gate);
+}
+
+/**
+ * THE VENUE BOARD, OPENED BY THE PEOPLE RUNNING THE NIGHT (UX-02, founder
+ * decision D2). On a published season the board took the anonymous view first,
+ * for everyone — so the organizer's own projector printed "sealed" over every
+ * purse, the one number a hall follows most. A signed-in member who may conduct
+ * this auction now gets the conductor's ticket, purses included; the public
+ * link, and anyone else, keeps the sealed spectacle. Null (never a redirect)
+ * for a guest, so the anonymous board still opens without a sign-in.
+ */
+export async function conductorBoardView(slug: string): Promise<SpectatorView | null> {
+  if ((await currentSession()) === null) {
+    return null;
+  }
+  const gate = await auctionMemberGate(slug);
+  return gate === null || !gate.canConduct ? null : spectatorViewOf(gate);
+}
+
+async function spectatorViewOf(
+  gate: NonNullable<Awaited<ReturnType<typeof auctionMemberGate>>>,
+): Promise<SpectatorView> {
   const [resolved, teamRows, preSigned, lotMedia, orgRows] = await inGateOrg(gate, (db) =>
     Promise.all([
       resolvedLots(db, gate.auction.id),
