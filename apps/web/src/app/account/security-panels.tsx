@@ -106,7 +106,7 @@ export function SecurityPanels({ security }: { security: AccountSecurity }) {
         );
         toast({ title: "This device is already enrolled", tone: "info" });
       } else if (name === "NotAllowedError" || name === "AbortError") {
-        toast({ title: "Passkey enrollment cancelled", tone: "info" });
+        toast({ title: "Passkey enrollment canceled", tone: "info" });
       } else {
         setEnrollError(
           "Your device couldn't create a passkey. Check your screen lock is set up, then try again.",

@@ -23,7 +23,7 @@ export function PasskeyLogin({ next }: { next?: string }) {
         router.push(result.target);
         return;
       }
-      setError("That passkey wasn't recognised.");
+      setError("That passkey wasn't recognized.");
     } catch {
       setError(null); // user cancelled the ceremony — not an error
     } finally {
