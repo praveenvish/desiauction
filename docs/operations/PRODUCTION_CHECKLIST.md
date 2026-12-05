@@ -218,6 +218,10 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   fatal line). ☐E A rule for sign-in codes that fail to send arrives with the
   sign-in fix (audit OPS-03); until then only Sentry sees it.
   ☐F `ALERT_WEBHOOK_URL` in `/srv/platform/.env` (Grafana refuses to start without it).
+  ☐F `GRAFANA_ADMIN_PASSWORD` in `/srv/platform/.env` (Grafana and `apply.sh`
+  refuse to start without it, rather than leave admin/admin), kept in the
+  password manager; on the existing install, run the one-time reset in
+  ops/platform/README.md "Signing in". Reading logs needs this sign-in. Date done: ____
   ☐F External uptime check on `/readyz` + engine `/healthz` + TLS expiry
   ([ALERTS](ALERTS.md) "Outside the box", which also says how to prove it rings
   the phone). Without it a dead host is silent. Date done: ____
@@ -255,6 +259,13 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   [RESTORE_RUNBOOK](RESTORE_RUNBOOK.md) "Rehearsal record", then quarterly.
   NEVER RUN on production data (audit 2026-12 OPS-05); run it outside an
   auction window. Until it is, no restore time is known. Date done: ____
+- ☐F **Regenerate the Cricsheet pins** (needs a download, founder approval;
+  audit 2026-12, OPS-08). Since Cricsheet republished its archives on 4 Nov 2026
+  only about 86 of the 7,053 pinned matches still match, so the nightly `oracle`
+  job FAILS on purpose (it compared under half its pinned matches) until this
+  is done. The steps are in the header of `scripts/cricsheet-oracle.mjs`
+  (two `curl` downloads, then `--write-pins`); read the FAIL and SKIP lines
+  before committing the new pins. Date done: ____
 - ☐F `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (`openssl rand -base64 32`) in the
   production environment's GitHub secrets. Without it every deploy renames
   every server action, and a page that was open across the deploy must be
@@ -494,6 +505,28 @@ Full report: `docs/audits/PRR-2026-09-29/REPORT.md`.
 - ☑ **The engine's migration set is frozen.** It shares the platform's
   bookkeeping table, so anything added there would be skipped everywhere.
   `packages/db/scripts/check-journal.mjs` now fails CI if it grows.
+
+## 13 · Before the first deploy of the audit 2026-12 operations fixes
+
+These fixes (deploy rollback, backup hour, freeze, nightly jobs) cannot be
+proven from a laptop. In order, on the branch once it is pushed:
+
+- ☐F Dispatch `nightly-verify` on the branch and read every job. The
+  `auction-lab` and `simulation` jobs have never run; `oracle` is expected red
+  until the pins are regenerated (§5) and must show "compared N of M". Date
+  done: ____
+- ☐F On the host, check that the deploy's bash keeps the ERR trap out of the
+  migration check (expect `ok` and no `TRAP`):
+  `bash -Eeuo pipefail -c 'trap "echo TRAP" ERR; f() { ( trap - ERR; set +e +o pipefail; false | cat; exit 0 ); }; x="$(f)"; echo ok'`
+- ☐F On the host, list real auctions scheduled with no start time — each one
+  touched in the last 7 days now refuses a deploy (set its start time, abort
+  it, or use `deploy_despite_unannounced`):
+  `sudo sh -c 'cd /srv/apps/desiauction/production && docker compose exec -T db psql -U postgres -d desiauction -Atc "select c.name, a.name, a.created_at from auctions a join competitions c on c.id = a.competition_id where a.status = '"'"'scheduled'"'"' and coalesce(to_jsonb(a) ->> '"'"'kind'"'"', '"'"'real'"'"') = '"'"'real'"'"' and c.auction_starts_at is null"'`
+- ☐F `GRAFANA_ADMIN_PASSWORD` set in `/srv/platform/.env` BEFORE the next
+  `ops/platform/apply.sh` (§4), or apply stops.
+- ☐F After the first deploy: `docker compose logs pgbackrest` says either
+  "backing up now" or "newest backup is Nh old", then "next backup at 04:00
+  IST"; `backup-production` stays green the next morning.
 
 ## Go-live gate
 

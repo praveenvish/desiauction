@@ -26,6 +26,13 @@ sudo chown -R deploy:deploy /srv/platform
 if ! sudo test -f .env; then
   echo "/srv/platform/.env is missing. Create it (chmod 600, owner deploy) with:"
   echo "  ALERT_WEBHOOK_URL=https://ntfy.sh/<topic>   (or any webhook — README.md)"
+  echo "  GRAFANA_ADMIN_PASSWORD=<openssl rand -base64 24>"
+  exit 1
+fi
+if ! sudo grep -q '^GRAFANA_ADMIN_PASSWORD=.' .env; then
+  echo "GRAFANA_ADMIN_PASSWORD is not set in /srv/platform/.env. Grafana will not start"
+  echo "without it (no default admin/admin): add GRAFANA_ADMIN_PASSWORD=<openssl rand -base64 24>,"
+  echo "then see ops/platform/README.md \"Signing in\" for an existing install."
   exit 1
 fi
 

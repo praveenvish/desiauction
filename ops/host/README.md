@@ -37,12 +37,14 @@ ssh da-vps            # the alias in the founder's ~/.ssh/config
 
 ### Where the address lives
 
-The host address, the provider hostname and the login user are NOT kept in this
-repository (audit 2026-12, OPS-N1): the workflows already treat the address as
-a secret. They live in the founder's `~/.ssh/config` entry for `da-vps` (with
-the key file), in hPanel → VPS, and for CI in the `production` environment's
-`DEPLOY_HOST` / `DEPLOY_USER` secrets. Earlier versions of this file did print
-them, so they remain in git history.
+The host address and the provider hostname are NOT kept in this repository
+(audit 2026-12, OPS-N1): the workflows already treat the address as a secret.
+They live in the founder's `~/.ssh/config` entry for `da-vps` (with the key
+file), in hPanel → VPS, and for CI in the `production` environment's
+`DEPLOY_HOST` secret. The account NAMES are not secret and are kept here:
+`bootstrap.sh` creates `ops` (the human login, sudo) and `deploy` (CI, docker
+group), as the table above says. Earlier versions of this file printed the
+address and hostname too, so they remain in git history.
 
 Lost the key? hPanel → VPS → **Web console** still works, and a new public key
 can be added in hPanel → VPS → Settings → SSH keys (it lands in root's

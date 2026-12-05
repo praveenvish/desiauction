@@ -13,10 +13,13 @@ import {
   DEFAULT_LEAD_MINUTES,
   IMMINENT_QUERY,
   LIVE_QUERY,
+  DEFAULT_UNANNOUNCED_DAYS,
   UNANNOUNCED_QUERY,
   connectionEnv,
+  daysFrom,
   minutesFrom,
   printableFailure,
+  verdict,
 } from "./check-live-window.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./check-live-window.mjs", import.meta.url));
@@ -91,6 +94,45 @@ test("a real auction scheduled with NO announced start is a third refusal (OPS-0
   // Neither of the other questions overlaps it: the window question needs a time.
   assert.match(IMMINENT_QUERY, /c\.auction_starts_at is not null/);
   assert.doesNotMatch(UNANNOUNCED_QUERY, /'live'|'paused'/);
+});
+
+test("only a RECENT unannounced auction counts, by its creation or its newest event", () => {
+  // A forgotten auction must not hold every deploy for ever (review of OPS-06).
+  assert.match(UNANNOUNCED_QUERY, /left join auction_events e on e\.auction_id = a\.id/);
+  assert.match(
+    UNANNOUNCED_QUERY,
+    /having greatest\(a\.created_at, max\(e\.created_at\)\) >= now\(\) - make_interval\(days => :days\)/,
+  );
+  // The refusal names the season and the auction, so the founder can act.
+  assert.match(UNANNOUNCED_QUERY, /select c\.name, a\.name,/);
+  assert.equal(DEFAULT_UNANNOUNCED_DAYS, 7);
+  assert.equal(daysFrom("3", 7), 3);
+  for (const bad of [undefined, "", "0", "-1", "1000", "7d", "1; drop"]) {
+    assert.equal(daysFrom(bad, 7), 7, String(bad));
+  }
+});
+
+test("the narrow override waives ONLY the unannounced refusal, never a live or imminent one", () => {
+  const row = [["s", "a"]];
+  const none = [];
+  const base = {
+    live: none,
+    imminent: none,
+    unannounced: none,
+    anyway: false,
+    despiteUnannounced: false,
+  };
+  assert.equal(verdict(base), "clear");
+  assert.equal(verdict({ ...base, unannounced: row }), "refuse");
+  assert.equal(verdict({ ...base, unannounced: row, despiteUnannounced: true }), "waived");
+  assert.equal(verdict({ ...base, live: row, despiteUnannounced: true }), "refuse");
+  assert.equal(verdict({ ...base, imminent: row, despiteUnannounced: true }), "refuse");
+  assert.equal(
+    verdict({ ...base, live: row, unannounced: row, despiteUnannounced: true }),
+    "refuse",
+  );
+  // DEPLOY_ANYWAY is still the one override for everything.
+  assert.equal(verdict({ ...base, live: row, anyway: true }), "override");
 });
 
 test("END TO END: an unreachable database refuses (exit 2) and the password is nowhere in the output", () => {

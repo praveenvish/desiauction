@@ -24,7 +24,11 @@ on:
 #            OPS-08). As the first step of `drills` it went red on 4 Nov 2026
 #            because Cricsheet republished its archives, and for a month the
 #            migrations, integration, RLS and restore checks behind it never
-#            ran. Upstream drift is now a warning; a scoring failure still fails.
+#            ran. Upstream drift is a warning, but the job FAILS when fewer
+#            than half the pinned matches could be compared (today about 86 of
+#            7,053), and says "compared N of M" on every run. Its red is its
+#            own; the drills run regardless. Green again once the pins are
+#            regenerated (a founder step: it needs a download).
 #   drills   migrations, integration, RLS probe, restore-verify. Each check
 #            after the roles runs even when the one before it failed, so one
 #            red cannot hide the others' answers.
@@ -48,6 +52,8 @@ jobs:
     timeout-minutes: 20
     outputs:
       drift: ${{ steps.oracle.outputs.drift }}
+      compared: ${{ steps.oracle.outputs.compared }}
+      pinned: ${{ steps.oracle.outputs.pinned }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -63,19 +69,26 @@ jobs:
           node scripts/cricsheet-oracle.mjs --report "$RUNNER_TEMP/oracle.json"
           status=$?
           set -e
-          drift=0
+          drift=0 compared=0 pinned=0
           if [ -f "$RUNNER_TEMP/oracle.json" ]; then
             drift="$(jq '.drift | length' "$RUNNER_TEMP/oracle.json")"
+            compared="$(jq '.compared // 0' "$RUNNER_TEMP/oracle.json")"
+            pinned="$(jq '.pinned // 0' "$RUNNER_TEMP/oracle.json")"
           fi
-          echo "drift=${drift}" >> "$GITHUB_OUTPUT"
-          if [ "$drift" -gt 0 ]; then
-            {
-              echo "### Cricsheet oracle: ${drift} pinned matches changed upstream and were not checked"
-              echo ""
-              echo "A warning, not a failure: the matches that still match their pins were checked."
-              echo "Regenerate the pins when this grows (header of scripts/cricsheet-oracle.mjs)."
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
+          {
+            echo "drift=${drift}"
+            echo "compared=${compared}"
+            echo "pinned=${pinned}"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Cricsheet oracle compared ${compared} of ${pinned} pinned matches; ${drift} skipped as upstream drift"
+            echo ""
+            if [ "$status" -ne 0 ]; then
+              echo "**FAILED.** Either a scoring failure (FAIL lines in the log), too many skips, or fewer than"
+              echo "half the pinned matches could be compared. For the last, regenerate the pins: header of"
+              echo "scripts/cricsheet-oracle.mjs — it needs a download, so it is a founder step."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
   drills:
@@ -488,6 +501,8 @@ jobs:
         env:
           ORACLE: ${{ needs.oracle.result }}
           DRIFT: ${{ needs.oracle.outputs.drift }}
+          COMPARED: ${{ needs.oracle.outputs.compared }}
+          PINNED: ${{ needs.oracle.outputs.pinned }}
           DRILLS: ${{ needs.drills.result }}
           E2E: ${{ needs.e2e.result }}
           LAB: ${{ needs.auction-lab.result }}
@@ -500,7 +515,7 @@ jobs:
             echo ""
             echo "| job | result |"
             echo "|---|---|"
-            echo "| oracle (Cricsheet scoring; ${DRIFT:-0} pinned matches drifted upstream, a warning only) | ${ORACLE} |"
+            echo "| oracle (Cricsheet scoring; compared ${COMPARED:-0} of ${PINNED:-0} pinned matches, ${DRIFT:-0} skipped as upstream drift) | ${ORACLE} |"
             echo "| drills (migrations, integration, RLS, restore-verify) | ${DRILLS} |"
             echo "| e2e (chromium, firefox, webkit) | ${E2E} |"
             echo "| auction-lab (recovery, status, gesture, money specs) | ${LAB} |"

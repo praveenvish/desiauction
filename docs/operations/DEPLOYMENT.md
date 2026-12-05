@@ -229,11 +229,18 @@ stops the deploy.
    refuses on a live or paused auction, on one announced to start within 120
    minutes (or announced up to 180 minutes ago and not yet started), and on a
    real auction that is scheduled on a season with no auction start time set
-   (it could start at any moment; set the time or abort that auction); by hand
-   on the host:
+   and was created, or changed (its newest event), in the last 7 days — it
+   could start at any moment. The refusal names the season and the auction:
+   set the season's start time, or abort an auction that is not going to
+   happen. An older one does not count, so a forgotten auction cannot hold
+   deploys for ever. By hand on the host:
    `docker compose --profile ops run --rm migrator live-window`. An unreachable
    database is also a refusal: it is not evidence the room is empty.
-   `deploy_anyway` is the only override and is recorded in the run summary.
+   Two overrides, both recorded in the run summary: `deploy_despite_unannounced`
+   waives ONLY the no-start-time refusal (when you have checked that auction is
+   not about to start) and never a live, paused or imminent one;
+   `deploy_anyway` waives everything and is for when the engine is already
+   broken and the deploy is the repair.
 6. **When the roles or grants changed in this release** — a new table, a new
    write path, a `create-app-role.sql` edit — run the rehearsal against a
    database with the target's roles:
@@ -340,8 +347,8 @@ this release ship a migration?"** (pre-deploy checklist item 2).
      on the host and `docker compose up -d`. Images are immutable and every
      build is tagged with its commit, so the previous release is still in the
      registry. State lives in Postgres, not the container. When the container
-     swap itself fails and the release has no new migration, `deploy-host.yml`
-     now does this by itself (with the previous stack files from `previous/`),
+     swap itself fails and the release changes no migration and no grant
+     (`ops/db/create-app-role.sql`), `deploy-host.yml` now does this by itself (with the previous stack files from `previous/`),
      waits for `/readyz`, and writes "ROLLED BACK" in the run's summary; the
      deploy is still marked failed. In every other case a failed deploy prints
      the command with the previous tag filled in.
@@ -368,6 +375,22 @@ this release ship a migration?"** (pre-deploy checklist item 2).
    and must be re-established from the event logs where it can be.
    Rolling *forward* with a corrective migration is usually faster and is the
    preferred answer whenever the defect is not corrupting data.
+
+### After a failed swap that was not rolled back: fixing forward
+
+When the swap fails and the deploy does NOT roll back (a migration or grant
+change, or the automatic rollback itself failed), `.env` on the host keeps
+`TAG=` **the failed release**, and `previous/` holds the last good stack files.
+The printed manual command names the last good tag — use it if you want the
+old release back. If instead you fix forward (push a fix, let `ci` pass, deploy
+again), know that the next deploy reads its "previous release" from `.env`: its
+rollback target, its `previous/` snapshot and any manual command it prints all
+name the FAILED tag, not the last good one. So before dispatching the fix,
+either put the last good release back with the printed command (then the fix
+deploy's rollback target is good again), or accept that if the fix also fails
+its swap, the automatic rollback would restore the broken release — in that
+case read the summary and roll back by hand to the last good tag, which is in
+the failed run's summary.
 
 ### The honest state of option 3
 

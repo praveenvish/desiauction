@@ -25,7 +25,9 @@
 //      holds it. A season with a date and no auction yet does not count.
 //      A real auction that is scheduled on a season with NO announced start
 //      also refuses (audit 2026-12, OPS-06): with no time there is no lead to
-//      give, so it could start at any moment.
+//      give, so it could start at any moment. Only one created or touched in
+//      the last RECENT days, so a forgotten auction cannot hold every deploy
+//      for ever, and it has its own narrow override.
 //
 //   node scripts/check-live-window.mjs          # refuse inside a live window
 //   node scripts/check-live-window.mjs --warn   # report, exit 0 (staging)
@@ -35,7 +37,13 @@
 //   DEPLOY_ANYWAY  set to "1" to override — an operator MUST type this, and it
 //                  is echoed loudly, because there are real reasons to deploy
 //                  during a live window and "the engine is already broken" is
-//                  the main one.
+//                  the main one. Waives every refusal below.
+//   DEPLOY_DESPITE_UNANNOUNCED  set to "1" to waive ONLY the "scheduled with
+//                  no start time" refusal — for an auction the founder has
+//                  checked is not about to start. It never waives a live,
+//                  paused or announced-and-imminent auction.
+//   LIVE_WINDOW_UNANNOUNCED_DAYS  how recently an unannounced auction must have
+//                  been created or changed to count (default 7).
 //   LIVE_WINDOW_LEAD_MINUTES  how long before an announced start the freeze
 //                  opens (default 120).
 //   LIVE_WINDOW_LATE_MINUTES  how long after it the freeze holds while the
@@ -49,6 +57,7 @@ import { pathToFileURL } from "node:url";
 
 export const DEFAULT_LEAD_MINUTES = 120;
 export const DEFAULT_LATE_MINUTES = 180;
+export const DEFAULT_UNANNOUNCED_DAYS = 7;
 
 /**
  * A PRACTICE AUCTION (0101) NEVER HOLDS A DEPLOY. It is a rehearsal the engine
@@ -111,15 +120,27 @@ export const IMMINENT_QUERY = `
  * night at all: it said "clear to deploy" at 19:55 for an auction the
  * organiser was about to start at 20:00 with no time typed in. With no time to
  * measure a lead from, the only honest answer is that it could start at any
- * moment. The way out is to set the season's auction start time (then the
- * window above applies), to abort an auction that is not going to happen, or —
- * only when the deploy is the repair — DEPLOY_ANYWAY.
+ * moment.
+ *
+ * ONLY A RECENT ONE (review of OPS-06). Any organiser can create an auction
+ * and never run it; counting every such row would let one forgotten auction
+ * hold every production deploy for ever. So it counts only when the auction
+ * was created, or its log last moved, within the past :days days — auctions
+ * have `created_at` and no updated column, so "last changed" is the newest
+ * `auction_events.created_at` (the engine writes one for every change, queued
+ * lots included). The way out is to set the season's auction start time (then
+ * the window above applies), to abort an auction that is not going to happen,
+ * or DEPLOY_DESPITE_UNANNOUNCED=1, which waives this refusal and nothing else.
  */
 export const UNANNOUNCED_QUERY = `
-  select c.name, a.name
+  select c.name, a.name,
+         to_char(greatest(a.created_at, max(e.created_at)) at time zone 'Asia/Kolkata', 'DD Mon HH24:MI') as touched_ist
     from competitions c
     join auctions a on a.competition_id = c.id and a.status = 'scheduled' and ${REAL_ONLY}
+    left join auction_events e on e.auction_id = a.id
    where c.auction_starts_at is null
+   group by c.id, c.name, a.id, a.name, a.created_at
+  having greatest(a.created_at, max(e.created_at)) >= now() - make_interval(days => :days)
    order by c.name, a.name
 `;
 
@@ -178,6 +199,29 @@ export function printableFailure(error, password = "") {
   return printable;
 }
 
+/** Days from the environment; anything that is not a sane number is the default. */
+export function daysFrom(raw, fallback) {
+  if (typeof raw !== "string" || !/^\d{1,3}$/.test(raw)) {
+    return fallback;
+  }
+  const value = Number(raw);
+  return value >= 1 && value <= 365 ? value : fallback;
+}
+
+/**
+ * The verdict, from the three answers and the two overrides. Pure, so the
+ * rule that matters most is pinned by a test without a database: the narrow
+ * override can never let a deploy into a live, paused or imminent auction.
+ * Returns "clear", "override" (DEPLOY_ANYWAY), "waived" (only unannounced
+ * auctions, DEPLOY_DESPITE_UNANNOUNCED) or "refuse".
+ */
+export function verdict({ live, imminent, unannounced, anyway, despiteUnannounced }) {
+  if (live.length === 0 && imminent.length === 0 && unannounced.length === 0) return "clear";
+  if (anyway) return "override";
+  if (live.length === 0 && imminent.length === 0 && despiteUnannounced) return "waived";
+  return "refuse";
+}
+
 /** Minutes from the environment; anything that is not a sane number is the default. */
 export function minutesFrom(raw, fallback) {
   if (typeof raw !== "string" || !/^\d{1,4}$/.test(raw)) {
@@ -212,6 +256,7 @@ function main() {
   const url = process.env["DATABASE_URL"];
   const warnOnly = process.argv.includes("--warn");
   const override = process.env["DEPLOY_ANYWAY"] === "1";
+  const despiteUnannounced = process.env["DEPLOY_DESPITE_UNANNOUNCED"] === "1";
 
   if (url === undefined || url === "") {
     console.error("check-live-window needs DATABASE_URL");
@@ -260,11 +305,12 @@ function main() {
 
   const lead = minutesFrom(process.env["LIVE_WINDOW_LEAD_MINUTES"], DEFAULT_LEAD_MINUTES);
   const late = minutesFrom(process.env["LIVE_WINDOW_LATE_MINUTES"], DEFAULT_LATE_MINUTES);
+  const days = daysFrom(process.env["LIVE_WINDOW_UNANNOUNCED_DAYS"], DEFAULT_UNANNOUNCED_DAYS);
   let imminent = [];
   let unannounced = [];
   try {
     imminent = ask(env, IMMINENT_QUERY, { lead, late });
-    unannounced = ask(env, UNANNOUNCED_QUERY);
+    unannounced = ask(env, UNANNOUNCED_QUERY, { days });
   } catch (error) {
     // The same shape of exception as above, one migration later: a database
     // that predates 0095 has no announced starts to ask about. Anything else
@@ -275,10 +321,12 @@ function main() {
     }
   }
 
-  if (live.length === 0 && imminent.length === 0 && unannounced.length === 0) {
+  const outcome = verdict({ live, imminent, unannounced, anyway: override, despiteUnannounced });
+  if (outcome === "clear") {
     console.log(
       "live-window check: no auction is live or paused, none is announced to start " +
-        `within ${String(lead)} minutes, and none is waiting without a start time — clear to deploy.`,
+        `within ${String(lead)} minutes, and none created or changed in the last ${String(days)} days ` +
+        "is waiting without a start time — clear to deploy.",
     );
     process.exit(0);
   }
@@ -299,15 +347,26 @@ function main() {
     console.error(
       `\nLIVE WINDOW — ${String(unannounced.length)} auction(s) scheduled with NO start time:\n`,
     );
-    for (const [competition, name] of unannounced) {
-      console.error(`  · ${competition ?? "?"} — ${name ?? "?"} (scheduled, no announced start)`);
+    for (const [competition, name, touchedIst] of unannounced) {
+      console.error(
+        `  · season "${competition ?? "?"}" — auction "${name ?? "?"}" (scheduled, no announced start; last changed ${touchedIst ?? "?"} IST)`,
+      );
     }
     console.error(
       "\nWith no start time the organiser may press Start at any moment, so the\n" +
         "freeze cannot give it any lead time. Set the season's auction start time\n" +
         `(the ${String(lead)}-minute window then applies), or abort an auction that is not\n` +
-        "going to happen.",
+        "going to happen. If you have checked it is not about to start, re-run with\n" +
+        "DEPLOY_DESPITE_UNANNOUNCED=1 (workflow input deploy_despite_unannounced): it\n" +
+        "waives this refusal only, never a live, paused or imminent auction.",
     );
+  }
+  if (outcome === "waived") {
+    console.error(
+      "\nDEPLOY_DESPITE_UNANNOUNCED=1 — nothing is live, paused or about to start;\n" +
+        "proceeding past the auction(s) above with no start time on the operator's authority.\n",
+    );
+    process.exit(0);
   }
   console.error(
     "\nDeploying restarts the engine. It is the single writer and holds every lot\n" +
@@ -317,9 +376,15 @@ function main() {
       "the deploy is the repair — re-run with DEPLOY_ANYWAY=1.\n",
   );
 
-  if (override) {
+  if (outcome === "override") {
     console.error("DEPLOY_ANYWAY=1 — proceeding into a live window on the operator's authority.\n");
     process.exit(0);
+  }
+  if (despiteUnannounced) {
+    console.error(
+      "DEPLOY_DESPITE_UNANNOUNCED=1 was set, and it does NOT waive a live, paused or\n" +
+        "about-to-start auction. Refusing.\n",
+    );
   }
   process.exit(warnOnly ? 0 : 1);
 }

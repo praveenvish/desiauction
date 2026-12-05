@@ -21,8 +21,16 @@ import { fileURLToPath } from "node:url";
  * matches that still match their pins are checked as before, and a FAILURE or
  * too many skips among them still fails. Drift above 1% prints a warning (and
  * the nightly puts it in its summary): the oracle is then checking fewer
- * matches than it was certified on, and the pins should be regenerated. If no
- * pinned match is left at all, that is a failure: nothing was checked.
+ * matches than it was certified on, and the pins should be regenerated.
+ *
+ * BUT NOT AT ANY DEPTH (review of OPS-08). Since the 4 Nov republish only
+ * about 86 of the 7,053 pinned matches still match upstream: a green that
+ * rests on ~1% of the certified corpus is not the certification. So the
+ * oracle FAILS when it compared fewer than COMPARED_FLOOR of its pinned
+ * matches, and every run says "compared N of M". It is its own nightly job,
+ * so this red hides none of the drills; it stays red until the pins are
+ * regenerated (below — that needs a download, so it is a founder step,
+ * PRODUCTION_CHECKLIST §5). No pinned match left at all is the same failure.
  *
  * REGENERATING THE PINS (when the warning says so). Download both archives
  * once, then certify them; --write-pins writes the new pins only if every
@@ -41,6 +49,8 @@ const ARCHIVES = [
   { key: "ipl", url: "https://cricsheet.org/downloads/ipl_json.zip", flag: "--ipl" },
 ];
 const CEILING = 0.01;
+/** The least share of the pinned matches that must still be compared for a pass. */
+const COMPARED_FLOOR = 0.5;
 const args = process.argv.slice(2);
 const temporary = mkdtempSync(join(tmpdir(), "ls1-oracle-"));
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -117,7 +127,11 @@ try {
   const total = summary.total + drift.length;
   const skipped = summary.total === 0 ? 0 : summary.skips.length / summary.total;
   const drifted = drift.length / total;
-  writeFileSync(reportDestination, JSON.stringify({ ...summary, drift }, null, 2));
+  const compared = writePins ? 1 : summary.total / total;
+  writeFileSync(
+    reportDestination,
+    JSON.stringify({ ...summary, drift, compared: summary.total, pinned: total }, null, 2),
+  );
   console.log(
     `Cricsheet oracle: ${total} pinned; ${summary.total - summary.failures.length - summary.skips.length} passed; ${summary.failures.length} failures; ${summary.skips.length} skips (${(100 * skipped).toFixed(4)}% of those checked); ${drift.length} upstream drift, not checked (${(100 * drifted).toFixed(4)}%); ${ignored} newer matches ignored; ${summary.adjustedMatches} adjusted matches; ${summary.normalizations} inferred end adjustments.`,
   );
@@ -133,7 +147,17 @@ try {
       `::warning::Cricsheet oracle: ${drift.length} of ${total} pinned matches changed or vanished upstream and were NOT checked; only ${summary.total} were. Regenerate the pins (scripts/cricsheet-oracle.mjs header).`,
     );
   }
-  const passed = result.status === 0 && !summary.failures.length && skipped <= CEILING;
+  console.log(
+    `Cricsheet oracle compared ${summary.total} of ${total} pinned matches; ${drift.length} skipped as upstream drift.`,
+  );
+  const deepEnough = compared >= COMPARED_FLOOR;
+  if (!deepEnough) {
+    console.log(
+      `::error::Cricsheet oracle compared only ${summary.total} of ${total} pinned matches (${(100 * compared).toFixed(1)}%, floor ${String(100 * COMPARED_FLOOR)}%). That is not the corpus it was certified on: regenerate the pins (scripts/cricsheet-oracle.mjs header; needs a download, founder step).`,
+    );
+  }
+  const passed =
+    result.status === 0 && !summary.failures.length && skipped <= CEILING && deepEnough;
   if (!passed) process.exitCode = 1;
   else if (writePins) {
     writeFileSync(pinsPath, `${JSON.stringify(written, null, 2)}\n`);

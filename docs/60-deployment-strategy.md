@@ -41,8 +41,8 @@ promotion tool and no drain/handoff `reconnect` frame. Today the engine drains
 on SIGTERM and recovers by replaying the event log. "Never deploy during a live
 window" is enforced by the deploy itself: `deploy-host.yml` runs the freeze
 check (`scripts/check-live-window.mjs`) before migrating and again before the
-swap, and refuses while an auction is live, starts within two hours, or is
-scheduled with no start time (DEPLOYMENT "Deploy checklist"). Step 4 is real.
+swap, and refuses while an auction is live, starts within two hours, or was
+set up in the last week with no start time (DEPLOYMENT "Deploy checklist"). Step 4 is real.
 
 
 1. Deploy to **canary cell** → synthetic auction (58 harness) runs the full night compressed → health gates (56).

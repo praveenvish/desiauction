@@ -231,8 +231,12 @@ quiet) and Docker (it cannot pull the fix) at the same moment. 85 % leaves room
 to act.
 
 1. `docker system df` — images and build cache are the usual answer.
-   `docker image prune -a --filter "until=168h"` is safe: a deploy keeps the
-   running and the previous release by tag.
+   `docker image prune -f` removes untagged images and is safe. `docker image
+   prune -a` is NOT: it also removes the previous release's images (a deploy
+   keeps the running and the previous release by tag, and only the running one
+   is in use), and the host holds no registry login to pull them back, so the
+   manual rollback in DEPLOYMENT.md §Rollback would then fail. Use `-a` only
+   when the disk is going to stop Postgres otherwise, and know that cost.
 2. `du -sh /var/lib/docker/volumes/* | sort -h | tail` — if it is the database
    volume, look at `pg_wal` before anything else. WAL piles up when archiving
    fails, and `da-backup-failed` will be firing too. **Never delete WAL by
@@ -280,11 +284,11 @@ the phone (audit 2026-12, OPS-02), so test the last step by hand:
 
 1. Open the tunnel: `ssh -L 3001:localhost:3001 da-vps`, then
    `http://localhost:3001`.
-2. Sign in as Grafana's `admin` user (anonymous visitors can only look; see
-   ops/platform/docker-compose.yml). If nobody has signed in before, the
-   password is Grafana's default and Grafana asks for a new one at once; keep it
-   with the other host secrets. _(Not verified on the host: the audit could not
-   look at its Grafana.)_
+2. Sign in as Grafana's `admin` user with `GRAFANA_ADMIN_PASSWORD` from
+   `/srv/platform/.env` (anonymous visitors see alert state only — no logs, no
+   changes; ops/platform/README.md "Signing in", which also has the one-time
+   reset for an install that predates the variable). _(Not verified on the
+   host: the audit could not look at its Grafana.)_
 3. Alerting → Contact points → `operator` → **Test** → Send test notification.
 4. The phone must make a sound within a minute or two. If it does not, the
    webhook target (ntfy topic, chat bridge…) is the thing to fix, not Grafana.

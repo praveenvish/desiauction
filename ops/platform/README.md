@@ -15,7 +15,7 @@ One of each per host, whatever projects run on it:
 
 ```
 /srv/platform/                 this directory (ops/platform), owner deploy
-  .env                         ALERT_WEBHOOK_URL — not in git, chmod 600
+  .env                         ALERT_WEBHOOK_URL, GRAFANA_ADMIN_PASSWORD — not in git, chmod 600
   sites/<stack>.caddy          one per project environment, written by its deploy
 /srv/apps/<project>/<env>/     one Compose stack per environment (e.g. ops/deploy)
 ```
@@ -34,19 +34,40 @@ ops/platform/apply.sh da-vps
 ```
 
 First time only, create `/srv/platform/.env` (owner `deploy`, `chmod 600`)
-with `ALERT_WEBHOOK_URL=` — any endpoint that accepts Grafana's webhook JSON
-(an ntfy.sh topic, a Slack/Discord bridge, PagerDuty). Grafana refuses to start
-without it: an alert with nowhere to go is a dashboard nobody watches.
+with two values:
+
+- `ALERT_WEBHOOK_URL=` — any endpoint that accepts Grafana's webhook JSON (an
+  ntfy.sh topic, a Slack/Discord bridge, PagerDuty). Grafana refuses to start
+  without it: an alert with nowhere to go is a dashboard nobody watches.
+- `GRAFANA_ADMIN_PASSWORD=` — the password of Grafana's `admin` user
+  (`openssl rand -base64 24`; keep a copy in your password manager). Grafana
+  refuses to start without it, and `apply.sh` stops before applying, rather
+  than leave the default `admin`/`admin`.
 
 `apply.sh` recreates only what changed, reconnects Caddy to every
 `*-public` network (a recreated container loses the connections deploys made),
 validates and reloads. Project deploys never touch this directory except to
 write their own `sites/<stack>.caddy` and reload Caddy.
 
+## Signing in
+
+Without signing in, the tunnel shows alert state only (anonymous is a Viewer,
+which cannot use Explore). To read logs, or to change anything, sign in as
+`admin` with `GRAFANA_ADMIN_PASSWORD`.
+
+Grafana uses that variable only when it first creates the `admin` user. On a
+host where Grafana already ran (its data volume exists), set the password once
+to the value in `.env` — **not verified on the host**:
+
+```bash
+cd /srv/platform
+sudo sh -c '. ./.env && docker compose exec -T grafana grafana cli admin reset-admin-password "$GRAFANA_ADMIN_PASSWORD"'
+```
+
 ## Reading the logs
 
 ```bash
-ssh -L 3001:localhost:3001 da-vps   # then http://localhost:3001
+ssh -L 3001:localhost:3001 da-vps   # then http://localhost:3001, and sign in
 ```
 
 ```logql

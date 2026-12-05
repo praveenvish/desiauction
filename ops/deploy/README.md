@@ -44,12 +44,17 @@ they were). Then `site.caddy` is rendered into `/srv/platform/sites/<stack>.cadd
 and the edge reloads. They are code:
 a hand edit on the host is overwritten by the next release, so make it here.
 
-If the container swap fails and the release has no new migration (its
-migration files are the same as the previous release's), the deploy puts the
-previous `TAG` and `previous/` back by itself, waits for `/readyz`, and still
-reports the deploy as failed, with what it did, in the run's summary. With a new
-migration it stops and prints the manual rollback instead (DEPLOYMENT.md
-§Rollback).
+If the container swap fails and the release changes no migration and no grant
+(its migration files and `ops/db/create-app-role.sql` are the same as the
+previous release's), the deploy puts the previous `TAG` back, and `previous/`
+too if the stack files had started to move, waits for `/readyz`, and still
+reports the deploy as failed, with what it did, in the run's summary. Otherwise
+it stops and prints the manual rollback instead (DEPLOYMENT.md §Rollback).
+
+`compose run` for the gate steps (preflight, freeze, migrate) uses `--no-deps`
+whenever `db` is already running, so a changed `db` service in the new compose
+file is not recreated before the freeze has answered; it is recreated by the
+swap, after every gate.
 
 ## The env files the host needs
 
@@ -319,9 +324,12 @@ problem and is not.
 
 The sidecar runs `stanza-create` on every boot (idempotent), then `check`, then
 a weekly full (Sunday) and a daily differential, each at 04:00 IST (a failed
-one retries hourly). The first backup after the sidecar starts also waits for
-04:00 IST, so `docker compose logs pgbackrest` shows "next backup at 04:00 IST"
-rather than a backup straight after a restart. Creating the stanza automatically is
+one retries hourly). On start it reads the newest backup's age from
+`pgbackrest info`: if there is none, or it is over 20 hours old, it backs up
+once at once (so a restart never leaves a gap that pages `da-backup-stale` or
+fails `backup-production`, both at 26 h), then follows the 04:00 IST schedule.
+`docker compose logs pgbackrest` says which it did, then "next backup at 04:00
+IST". Creating the stanza automatically is
 deliberate: the step most likely to be skipped is the one that makes the rest
 real. Restoring from it is RESTORE_RUNBOOK "Point-in-time restore".
 
