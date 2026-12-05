@@ -22,6 +22,7 @@ import {
   currentSession,
   logoutAction,
 } from "../../server/auth/actions";
+import { phoneCodesOn } from "../../server/auth/phone-codes";
 import { notificationSettings, pushPublicKey } from "../../server/messaging/actions";
 import {
   ownPhotoUrl,
@@ -268,7 +269,7 @@ export default async function AccountPage({
           phone={session.phone}
           name={session.name}
           email={email}
-          phoneCodes={env.OTP_PROVIDER !== "none"}
+          phoneCodes={phoneCodesOn()}
         />
         {nonPlayer ? (
           <details className="acct-fold" data-testid="account-player-fold">

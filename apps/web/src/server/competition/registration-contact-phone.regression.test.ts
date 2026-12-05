@@ -24,7 +24,12 @@ import {
   type DbHandle,
 } from "@desiauction/db";
 import { and, eq, inArray } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The mode is the SERVER's (OTP_PROVIDER) and nothing a caller passes can
+// change it; tests switch it here, where `submitRegistration` reads it.
+const mode = vi.hoisted(() => ({ phoneCodes: true }));
+vi.mock("../auth/phone-codes", () => ({ phoneCodesOn: () => mode.phoneCodes }));
 
 import { env } from "../../env";
 import { executeErasure } from "../privacy/erasure";
@@ -79,8 +84,20 @@ async function accountPhone(personId: string) {
   return row?.phone;
 }
 
-const OFF = { phoneCodes: false };
-const ON = { phoneCodes: true };
+/** Enter `personId` with a typed number: the trailing positional argument. */
+function enter(personId: string, typed: string | undefined, role = "batter") {
+  return submitRegistration(
+    db,
+    season,
+    org.id,
+    personId,
+    role,
+    undefined,
+    undefined,
+    undefined,
+    typed,
+  );
+}
 
 beforeAll(async () => {
   organizerId = await person({ phone: ORGANIZER, name: "Contact Organizer" });
@@ -122,19 +139,13 @@ afterAll(async () => {
 });
 
 describe("phone codes OFF — the number is contact data on the registration", () => {
+  beforeEach(() => {
+    mode.phoneCodes = false;
+  });
+
   it("accepts an account with no phone and stores the typed number on the registration", async () => {
     const id = await emailOnly("a");
-    const result = await submitRegistration(
-      db,
-      season,
-      org.id,
-      id,
-      "batter",
-      undefined,
-      undefined,
-      undefined,
-      { ...OFF, phone: TYPED },
-    );
+    const result = await enter(id, TYPED);
     expect(result).toMatchObject({ ok: true });
     expect((await rowOf(id))?.contactPhone).toBe(CONTACT);
     // NEVER the account's: not verified, not a credential, not an identity.
@@ -143,17 +154,7 @@ describe("phone codes OFF — the number is contact data on the registration", (
 
   it("lets somebody else register with the very same number — nobody can block it", async () => {
     const other = await emailOnly("b");
-    const result = await submitRegistration(
-      db,
-      season,
-      org.id,
-      other,
-      "bowler",
-      undefined,
-      undefined,
-      undefined,
-      { ...OFF, phone: CONTACT },
-    );
+    const result = await enter(other, CONTACT, "bowler");
     expect(result).toMatchObject({ ok: true });
     expect((await rowOf(other))?.contactPhone).toBe(CONTACT);
     expect(await accountPhone(other)).toBeNull();
@@ -162,17 +163,7 @@ describe("phone codes OFF — the number is contact data on the registration", (
   it("does not claim the number from — or attach it to — an account that holds it", async () => {
     const holder = await person({ phone: ACCOUNT_PHONE, name: "Real Holder" });
     const stranger = await emailOnly("c");
-    const result = await submitRegistration(
-      db,
-      season,
-      org.id,
-      stranger,
-      "batter",
-      undefined,
-      undefined,
-      undefined,
-      { ...OFF, phone: ACCOUNT_PHONE },
-    );
+    const result = await enter(stranger, ACCOUNT_PHONE);
     expect(result).toMatchObject({ ok: true });
     expect(await accountPhone(stranger)).toBeNull();
     expect(await accountPhone(holder)).toBe(ACCOUNT_PHONE);
@@ -183,35 +174,48 @@ describe("phone codes OFF — the number is contact data on the registration", (
   it("refuses a missing or malformed number, and writes nothing", async () => {
     const id = await emailOnly("d");
     for (const phone of [undefined, "", "12345", "not a number"]) {
-      const result = await submitRegistration(
-        db,
-        season,
-        org.id,
-        id,
-        "batter",
-        undefined,
-        undefined,
-        undefined,
-        { ...OFF, ...(phone !== undefined ? { phone } : {}) },
-      );
+      const result = await enter(id, phone);
       expect(result).toEqual({ ok: false, reason: "invalid_contact_phone" });
     }
     expect(await rowOf(id)).toBeUndefined();
   });
 
+  it("refuses the numbers people type to fill a cell, by the import's own rule", async () => {
+    const id = await emailOnly("g");
+    for (const phone of ["98765 43210", "9000000000"]) {
+      expect(await enter(id, phone)).toEqual({ ok: false, reason: "invalid_contact_phone" });
+    }
+    expect(await rowOf(id)).toBeUndefined();
+  });
+
+  it("answers duplicate, not a number complaint, to somebody already registered", async () => {
+    const id = await emailOnly("h");
+    expect(await enter(id, `+9197${RUN}5`)).toMatchObject({ ok: true });
+    expect(await enter(id, "")).toEqual({ ok: false, reason: "duplicate" });
+    expect(await enter(id, `+9197${RUN}5`)).toEqual({ ok: false, reason: "duplicate" });
+  });
+
+  it("drops a stale typed number when the person rejoins holding a verified one", async () => {
+    const id = await emailOnly("i");
+    expect(await enter(id, `+9197${RUN}6`)).toMatchObject({ ok: true });
+    const before = await rowOf(id);
+    expect(before?.contactPhone).toBe(`+9197${RUN}6`);
+    // Withdrawn, then a verified number arrives on the account (codes back on).
+    await db
+      .update(registrations)
+      .set({ status: "withdrawn" })
+      .where(eq(registrations.id, before?.id ?? ""));
+    await db
+      .update(people)
+      .set({ phone: `+9197${RUN}7` })
+      .where(eq(people.id, id));
+    expect(await enter(id, `+9197${RUN}6`)).toMatchObject({ ok: true, registrationId: before?.id });
+    expect((await rowOf(id))?.contactPhone).toBeNull();
+  });
+
   it("uses the verified number of an account that has one, and stores no contact", async () => {
     const id = await person({ phone: `+9197${RUN}4`, name: "Has A Number" });
-    const result = await submitRegistration(
-      db,
-      season,
-      org.id,
-      id,
-      "batter",
-      undefined,
-      undefined,
-      undefined,
-      { ...OFF, phone: CONTACT },
-    );
+    const result = await enter(id, CONTACT);
     expect(result).toMatchObject({ ok: true });
     expect((await rowOf(id))?.contactPhone).toBeNull();
   });
@@ -235,38 +239,26 @@ describe("phone codes OFF — the number is contact data on the registration", (
 });
 
 describe("phone codes ON — unchanged: a player needs a verified number on the account", () => {
-  it("still refuses an account with no phone, whatever number was typed", async () => {
+  beforeEach(() => {
+    mode.phoneCodes = true;
+  });
+
+  it("still refuses an account with no phone, whatever number was posted — nothing stored", async () => {
     const id = await emailOnly("e");
-    const result = await submitRegistration(
-      db,
-      season,
-      org.id,
-      id,
-      "batter",
-      undefined,
-      undefined,
-      undefined,
-      { ...ON, phone: TYPED },
-    );
+    const result = await enter(id, TYPED);
     expect(result).toEqual({ ok: false, reason: "no_phone" });
     expect(await rowOf(id)).toBeUndefined();
   });
 });
 
 describe("erasure blanks the contact number on the registration", () => {
+  beforeEach(() => {
+    mode.phoneCodes = false;
+  });
+
   it("removes it with the rest of the entry's personal details", async () => {
     const id = await emailOnly("f");
-    const entered = await submitRegistration(
-      db,
-      season,
-      org.id,
-      id,
-      "batter",
-      undefined,
-      undefined,
-      undefined,
-      { ...OFF, phone: CONTACT },
-    );
+    const entered = await enter(id, CONTACT);
     expect(entered).toMatchObject({ ok: true });
     expect((await rowOf(id))?.contactPhone).toBe(CONTACT);
 

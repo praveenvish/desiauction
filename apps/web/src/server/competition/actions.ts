@@ -1450,8 +1450,11 @@ export async function withdrawMyRegistrationAction(
 export interface SubmitRegistrationResult {
   error?: string;
   done?: boolean;
-  /** The player already has a live registration here — another device got there first. */
-  code?: "already_registered";
+  /**
+   * `already_registered`: another device got there first. `invalid_contact_phone`:
+   * the number typed on the Mobile step was refused — the form goes back there.
+   */
+  code?: "already_registered" | "invalid_contact_phone";
 }
 
 export async function submitRegistrationAction(
@@ -1583,16 +1586,30 @@ export async function submitRegistrationAction(
           source,
           // Only read when the account has no number AND the server's own
           // environment says phone codes are off — see `submitRegistration`.
-          { phone: formString(formData, "contactPhone") },
+          formString(formData, "contactPhone"),
         );
         if (entered.ok) {
+          /*
+           * What the registration actually holds, read back in the same
+           * transaction: a number typed on it (0129) is unverified and never
+           * texted, so neither an SMS consent nor a WhatsApp opt-in may be
+           * recorded on its strength. The WhatsApp tick is hidden in that
+           * mode; a request that sends it anyway is ignored here.
+           */
+          const [held] = await db
+            .select({ accountPhone: people.phone, contactPhone: registrations.contactPhone })
+            .from(registrations)
+            .innerJoin(people, eq(people.id, registrations.personId))
+            .where(eq(registrations.id, entered.registrationId))
+            .limit(1);
           await recordRegistrationConsents(db, {
             personId: session.personId,
             slug,
             publicationWording: consentText === "" ? null : consentText,
             guardian: minor ? { name: guardianName, wording: guardianWording || null } : null,
+            textable: held?.contactPhone == null,
           });
-          if (whatsappOptIn) {
+          if (whatsappOptIn && held !== undefined && held.accountPhone !== null) {
             await setWhatsappOptIn(db, {
               personId: session.personId,
               granted: true,
@@ -1626,6 +1643,13 @@ export async function submitRegistrationAction(
         error: "You've already registered for this competition — check your status.",
       };
     }
+    if (result.reason === "invalid_contact_phone") {
+      return {
+        code: "invalid_contact_phone",
+        error:
+          "Enter your own mobile number — 10 digits starting 6–9 — so the organizer can reach you.",
+      };
+    }
     return {
       error:
         result.reason === "not_open"
@@ -1635,9 +1659,7 @@ export async function submitRegistrationAction(
               // is the same rule held at the server, for the request that
               // skipped the page.
               "Add a mobile number to your account before registering as a player — organizers text you about your registration and on auction day."
-            : result.reason === "invalid_contact_phone"
-              ? "Add your mobile number — 10 digits starting 6–9 — so the organizer can reach you."
-              : "Choose a valid playing role.",
+            : "Choose a valid playing role.",
     };
   }
   /*
@@ -1753,6 +1775,8 @@ async function recordRegistrationConsents(
     slug: string;
     publicationWording: string | null;
     guardian: { name: string; wording: string | null } | null;
+    /** False when the number is one typed on the registration (0129): no SMS consent. */
+    textable: boolean;
   },
 ): Promise<void> {
   await recordConsent(db, {
@@ -1762,16 +1786,18 @@ async function recordRegistrationConsents(
     source: "registration",
     evidence: { competition: input.slug, wording: input.publicationWording },
   });
-  await recordConsent(db, {
-    personId: input.personId,
-    purpose: "sms.transactional",
-    granted: true,
-    source: "registration",
-    evidence: {
-      competition: input.slug,
-      basis: "gave a mobile number to be told the outcome of this registration",
-    },
-  });
+  if (input.textable) {
+    await recordConsent(db, {
+      personId: input.personId,
+      purpose: "sms.transactional",
+      granted: true,
+      source: "registration",
+      evidence: {
+        competition: input.slug,
+        basis: "gave a mobile number to be told the outcome of this registration",
+      },
+    });
+  }
   if (input.guardian !== null) {
     await recordConsent(db, {
       personId: input.personId,

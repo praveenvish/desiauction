@@ -15,6 +15,7 @@ import { cache, type ReactNode } from "react";
 
 import { env } from "../../../../env";
 import { currentSession } from "../../../../server/auth/actions";
+import { phoneCodesOn } from "../../../../server/auth/phone-codes";
 import { ownPhotoUrl, playerProfileFor, sportProfileFor } from "../../../../server/player/profile";
 import {
   registrationLanding,
@@ -365,7 +366,7 @@ export default async function RegisterPage({
             next={here}
             defaultMethod={env.LOGIN_DEFAULT_METHOD}
             // The door /login shows: no phone door while phone codes are off.
-            phoneDoor={env.OTP_PROVIDER !== "none"}
+            phoneDoor={phoneCodesOn()}
           />
         </Card>
       </RegisterFrame>
@@ -533,7 +534,7 @@ export default async function RegisterPage({
         initialLanguage={settings?.language ?? "en"}
         // Phone codes off (OTP_PROVIDER=none): the "Mobile" step is a plain,
         // unverified contact field — `submitRegistration` reads the same env.
-        phoneCodes={env.OTP_PROVIDER !== "none"}
+        phoneCodes={phoneCodesOn()}
       />
     </RegisterFrame>
   );

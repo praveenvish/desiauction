@@ -22,8 +22,9 @@ import { latestOtp } from "./otp";
  * on the registration, and never written to the account.
  *
  * Needs a server started with OTP_PROVIDER=none (the harness then opens the
- * register page on the email door). Skipped otherwise — with phone codes on,
- * register-inline.spec.ts covers the verified-mobile path.
+ * register page on the email door). CI runs it in its own step of the e2e job
+ * with that setting (.github/workflows/ci.yml); the main run skips it, and
+ * register-inline.spec.ts covers the verified-mobile path there.
  */
 
 const STAMP = String(Date.now()).slice(-8);

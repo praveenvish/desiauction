@@ -245,6 +245,19 @@ jobs:
       - run: pnpm --filter @desiauction/web exec playwright install --with-deps chromium
       - name: End-to-end journeys
         run: pnpm --filter @desiauction/web exec playwright test
+      # REGISTERING WHILE PHONE CODES ARE OFF — production's sign-in mode.
+      #
+      # Every step above pins OTP_PROVIDER=dev, so the email-only path a real
+      # player takes (no phone codes; the mobile number is unverified contact
+      # data on the registration) ran nowhere and its spec skipped itself.
+      # Same build and database; playwright.config.ts opens the login door on
+      # email when OTP_PROVIDER=none, as the env guard requires.
+      - name: Registration with phone codes off (email-only sign-in)
+        env:
+          OTP_PROVIDER: none
+          LOGIN_DEFAULT_METHOD: email
+          E2E_WARM_ROUTES: "/login,/"
+        run: pnpm --filter @desiauction/web exec playwright test e2e/register-phone-codes-off.spec.ts
       # LIGHTHOUSE ON THE PUBLIC SURFACES (SEO-1 Phase 3; docs/57).
       #
       # docs/57 has always said Lighthouse CI gates the public pages, and until

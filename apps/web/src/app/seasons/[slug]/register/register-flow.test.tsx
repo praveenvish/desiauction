@@ -124,11 +124,35 @@ describe("phone codes OFF — the mobile step is a plain contact field", () => {
     expect(byTestId("register-step-role")).toBeNull();
   });
 
-  it("walks to a submit that carries the number, and never asks for a code", async () => {
+  it("refuses a placeholder number by the import's own rule", () => {
     render(false);
     type(byTestId("register-contact-phone") as HTMLInputElement, "98765 43210");
     click(byTestId("register-contact-continue"));
-    expect(byTestId("register-step-role")?.textContent).toContain("+91 98765 43210 · not verified");
+    expect(byTestId("register-step-mobile")?.textContent).toContain("placeholder");
+    expect(byTestId("register-step-role")).toBeNull();
+  });
+
+  it("returns to the Mobile step with the server's words when it refuses the number", async () => {
+    submitRegistrationAction.mockResolvedValueOnce({
+      code: "invalid_contact_phone",
+      error: "Enter your own mobile number — from the server.",
+    } as never);
+    render(false);
+    type(byTestId("register-contact-phone") as HTMLInputElement, "91234 56780");
+    click(byTestId("register-contact-continue"));
+    click(host.querySelector<HTMLInputElement>('input[name="role"][value="batter"]'));
+    click(byTestId("register-continue"));
+    click(byTestId("register-consent"));
+    click(byTestId("register-submit"));
+    await settle();
+    expect(byTestId("register-step-mobile")?.textContent).toContain("from the server");
+  });
+
+  it("walks to a submit that carries the number, and never asks for a code", async () => {
+    render(false);
+    type(byTestId("register-contact-phone") as HTMLInputElement, "91234 56780");
+    click(byTestId("register-contact-continue"));
+    expect(byTestId("register-step-role")?.textContent).toContain("+91 91234 56780 · not verified");
 
     click(host.querySelector<HTMLInputElement>('input[name="role"][value="batter"]'));
     click(byTestId("register-continue"));
@@ -143,7 +167,7 @@ describe("phone codes OFF — the mobile step is a plain contact field", () => {
     expect(requestPhoneChangeAction).not.toHaveBeenCalled();
     expect(submitRegistrationAction).toHaveBeenCalledTimes(1);
     const form = submitRegistrationAction.mock.calls[0]?.[2];
-    expect(form?.get("contactPhone")).toBe("98765 43210");
+    expect(form?.get("contactPhone")).toBe("91234 56780");
     expect(form?.get("role")).toBe("batter");
   });
 });

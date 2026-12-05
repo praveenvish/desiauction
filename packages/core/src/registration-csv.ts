@@ -168,6 +168,14 @@ export type NewPlayerCheck =
   | { ok: false; errors: PlayerFieldError[] };
 
 /**
+ * What the registrations export appends to a number a player TYPED on their
+ * registration while phone codes were off (web 0129): it is contact data, not
+ * an identity, so a re-import must refuse it rather than make an account of it.
+ * The suffix keeps `normalizePhone` from reading the cell; the message names why.
+ */
+export const UNVERIFIED_PHONE_SUFFIX = " (not verified)";
+
+/**
  * The one validation truth for "a player joins this competition" — used per line
  * by the CSV parser AND by the organizer's manual add form, so a name/phone/role
  * that a file would reject cannot slip in through the dialog (or vice versa).
@@ -202,9 +210,11 @@ export function validateNewPlayer(
     const mangled = /^\d(\.\d+)?e\+?\d+$/i.test(rawPhone);
     errors.push({
       field: "phone",
-      message: mangled
-        ? `invalid phone "${rawPhone}" — a spreadsheet turned it into a number; download the CSV again from Google Sheets instead of re-saving it in Excel`
-        : `invalid phone "${rawPhone}"`,
+      message: rawPhone.endsWith(UNVERIFIED_PHONE_SUFFIX)
+        ? `phone "${rawPhone}" was typed by the player on their registration and is not verified — clear the cell to re-import this row`
+        : mangled
+          ? `invalid phone "${rawPhone}" — a spreadsheet turned it into a number; download the CSV again from Google Sheets instead of re-saving it in Excel`
+          : `invalid phone "${rawPhone}"`,
     });
   }
   // Read the way a registration form is filled in ("All Rounder", "Batsman"),
