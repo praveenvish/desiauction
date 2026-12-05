@@ -289,7 +289,11 @@ describe("LIVE ENGINE — paddles, queue, opening", () => {
       teamId: teamIds[0],
     });
     expect(again.accepted).toBe(true);
-  });
+    // ~45 commands, each its own serialized transaction through the engine
+    // queue: ~0.65 s alone, but over the default 5 s once every integration
+    // file shares the one Postgres at the same time (audit 2026-12 review).
+    // The test asserts outcomes, not speed, so it gets room to run.
+  }, 30_000);
 
   it("conduct commands open the auction; non-conductors are refused", async () => {
     const denied = await command("QueueLots", bidderIds[0] as string, {});
@@ -657,7 +661,10 @@ describe("LIVE ENGINE — restart, recovery, fail-closed", () => {
 
     const { found, loaded } = await fresh.rehydrate();
     expect(found, "the live auction was not found for rehydration").toBeGreaterThanOrEqual(1);
-    expect(loaded).toBe(found);
+    // Not `loaded === found`: the suites share one database, and another
+    // file's live auction can be torn down between rehydrate's scan and its
+    // load (seen once in a full run). THIS auction's residency is the claim.
+    expect(loaded).toBeGreaterThanOrEqual(1);
     expect(
       fresh.snapshotOf(auctionId),
       "a live auction was not made resident by rehydration, so its timer would not run",

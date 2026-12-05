@@ -90,6 +90,13 @@ const envSchema = z
     ENGINE_RATE_BURST: z.coerce.number().int().positive().default(200),
     ENGINE_RATE_REFILL_PER_SEC: z.coerce.number().int().positive().default(50),
     /**
+     * A lot already on the clock when the engine loads it, whose deadline
+     * falls within this many ms of the load, pauses the auction instead of
+     * closing (audit 2026-12 ARCH-02, docs/41). 0 = only deadlines already
+     * past at load.
+     */
+    ENGINE_OUTAGE_GRACE_MS: z.coerce.number().int().nonnegative().default(10_000),
+    /**
      * The web tier's rehearsal escape, with the same name and the same meaning
      * (apps/web/src/env.ts): a production BUILD run in a non-production
      * CONTEXT. It relaxes only the two checks below that a laptop cannot

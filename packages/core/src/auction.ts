@@ -1148,6 +1148,18 @@ export function replayAuction(events: readonly AuctionEventEnvelope[]): ReplayRe
           return fail("unknown_lot");
         }
         lot.status = "frozen";
+        // Undo writes LotReopened and LotHeld together (audit 2026-12 QA-02):
+        // the room's last result is "undone", not "held". A hold that
+        // DIRECTLY follows the reopening of the same lot keeps it.
+        const previous = projection.lastOutcome;
+        if (
+          previous !== null &&
+          previous.kind === "reopened" &&
+          previous.lotId === str(event.payload, "lotId") &&
+          previous.atSeq === projection.lastSeq
+        ) {
+          break;
+        }
         projection.lastOutcome = {
           kind: "held",
           lotId: str(event.payload, "lotId") ?? "",

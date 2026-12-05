@@ -63,6 +63,7 @@ const engine = new AuctionEngine({
   logger,
   rateBurst: env.ENGINE_RATE_BURST,
   rateRefillPerSec: env.ENGINE_RATE_REFILL_PER_SEC,
+  outageGraceMs: env.ENGINE_OUTAGE_GRACE_MS,
   onSnapshot: (auctionId, serialized, version) => {
     hub.broadcast(auctionId, serialized, version);
   },

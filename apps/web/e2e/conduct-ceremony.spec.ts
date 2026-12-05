@@ -297,8 +297,9 @@ test("conduct & ceremony: owner workflow, cockpit, undo, ledger, replay, recover
   await expect(organizer.getByTestId("undo-summary")).toContainText("reverses the sale");
   await organizer.getByTestId("confirm-undo").click();
   // DA-P0-6: an undone lot comes back HELD, not on a running 30-second clock —
-  // a correction must not be able to turn into a lost player.
-  await expect(organizer.getByTestId("ceremony")).toHaveAttribute("data-phase", "hold", {
+  // a correction must not be able to turn into a lost player. The room is told
+  // it was UNDONE (the hold that comes with the undo keeps that outcome).
+  await expect(organizer.getByTestId("ceremony")).toHaveAttribute("data-phase", "reopened", {
     timeout: 20_000,
   });
   await expect(organizer.getByTestId("ribbon-timer")).toHaveCount(0);

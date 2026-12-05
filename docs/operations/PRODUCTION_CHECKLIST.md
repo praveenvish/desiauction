@@ -405,7 +405,7 @@ file will not discover them — ☐E add them. This list says which ones a
   HMAC these secrets key, so a shorter value weakens the spectate ticket as well
   as the header.
 - ☐E `WS_MAX_SOCKETS_PER_ROOM` (engine) — optional, default 2000. Per-auction
-  socket ceiling. A DoS bound, not a product limit; raise it only against a
+  spectator socket ceiling (the room's own sockets are bounded per address). A DoS bound, not a product limit; raise it only against a
   measured spectator count.
 - ☐E `WS_MAX_SOCKETS_PER_IP` (engine) — optional, default 50. Per-client-address
   socket ceiling.

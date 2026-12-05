@@ -166,6 +166,8 @@ export interface WsHub {
   broadcast: (auctionId: string, serialized: string, version: number) => void;
   join: (auctionId: string, socket: WebSocket, remoteAddress?: string, scope?: PurseScope) => void;
   roomSize: (auctionId: string) => number;
+  /** Spectator sockets in one auction's room (the per-room ceiling counts these). */
+  spectatorsIn: (auctionId: string) => number;
   /** Open sockets currently attributed to one client address, per class. */
   socketsFrom: (remoteAddress: string, spectator: boolean) => number;
   heartbeat: () => void;
@@ -303,6 +305,18 @@ export function createWsHub(engine: AuctionEngine, logger: FastifyBaseLogger): W
     },
     roomSize(auctionId) {
       return rooms.get(auctionId)?.sockets.size ?? 0;
+    },
+    spectatorsIn(auctionId) {
+      // Counted from the room itself rather than kept as a tally: broadcast
+      // and heartbeat drop sockets from the set directly, and a walk of at
+      // most the ceiling per upgrade cannot drift.
+      let count = 0;
+      for (const socket of rooms.get(auctionId)?.sockets ?? []) {
+        if (isSpectatorScope(scopeOf.get(socket) ?? null)) {
+          count += 1;
+        }
+      }
+      return count;
     },
     heartbeatAgeMs() {
       return lastHeartbeatAtMs === 0 ? 0 : Date.now() - lastHeartbeatAtMs;
@@ -578,19 +592,24 @@ export function buildServer(deps: ServerDeps): { server: FastifyInstance; hub: W
         return;
       }
       const purseScope = parsePurseScope(scopeParam);
-      if (hub.roomSize(auctionId) >= maxPerRoom) {
-        deps.logger.warn({ auctionId }, "auction room at capacity — refusing socket");
+      const spectator = isSpectatorScope(purseScope);
+      // The per-room ceiling bounds SPECTATORS only (audit 2026-12 review): a
+      // full public audience must never lock the auctioneer or an owner out.
+      // The room's own sockets are bounded per address below.
+      if (spectator && hub.spectatorsIn(auctionId) >= maxPerRoom) {
+        deps.logger.warn({ auctionId }, "auction room at spectator capacity — refusing socket");
         socket.destroy();
         return;
       }
+      // "" (no trustworthy address) is ONE shared bucket, not a pass: skipping
+      // the cap let any client behind a misconfigured proxy chain open sockets
+      // up to the room ceiling (audit 2026-12 review).
       const remoteAddress = clientAddress(
         request.headers,
         request.socket.remoteAddress,
         deps.trustedProxies ?? 0,
       );
-      const spectator = isSpectatorScope(purseScope);
       if (
-        remoteAddress !== "" &&
         hub.socketsFrom(remoteAddress, spectator) >= (spectator ? maxSpectatorsPerIp : maxPerIp)
       ) {
         deps.logger.warn(

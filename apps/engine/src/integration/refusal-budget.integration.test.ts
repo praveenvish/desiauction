@@ -22,9 +22,18 @@ const CONFIG: AuctionConfig = {
 // The engine's clock stands still unless the test moves it, so the budget's
 // refill is exact.
 let clock = Date.now();
+// The engine's log lines, kept so the test can read the unrecorded refusals.
+const logged: Record<string, unknown>[] = [];
 const engine = new AuctionEngine({
   db,
-  logger: pino({ level: "silent" }),
+  logger: pino(
+    { level: "warn" },
+    {
+      write: (line: string) => {
+        logged.push(JSON.parse(line) as Record<string, unknown>);
+      },
+    },
+  ),
   onSnapshot: () => undefined,
   nowMs: () => clock,
 });
@@ -77,6 +86,19 @@ describe("REFUSAL BUDGET (ARCH-07)", () => {
     }
     // ...but only the budget (30) is in the ledger.
     expect(await refusalsBy(noisy)).toBe(30);
+    // The other 15 leave a structured log line each, ids only (audit 2026-12 review).
+    const unrecorded = logged.filter(
+      (line) => line["msg"] === "bid refusal not recorded (refusal budget spent)",
+    );
+    expect(unrecorded).toHaveLength(15);
+    expect(unrecorded[0]).toMatchObject({
+      auctionId: room.auctionId,
+      actor: noisy,
+      lotId: room.lotIds[0],
+      amount: first,
+      code: "BELOW_CURRENT",
+      receivedAtMs: clock, // stamped on arrival by the engine's clock
+    });
     // Another bidder's refusals are their own budget.
     expect(await bid(leader, first)).toMatchObject({ accepted: false, reason: "ALREADY_LEADING" });
     expect(await refusalsBy(leader)).toBe(1);
