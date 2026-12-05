@@ -11,10 +11,30 @@ import { fileURLToPath } from "node:url";
  * the nightly the first day after it was taken. `cricsheet-oracle.pins.json`
  * holds a checksum for each match file the oracle was certified on; matches
  * Cricsheet adds later are ignored, and a pinned match it corrects or removes
- * is reported as upstream drift and counted against the same 1% ceiling as an
- * exclusion. Regenerate the pins from archives that pass:
+ * is reported as upstream drift.
  *
+ * DRIFT IS A WARNING, NOT A FAILURE (audit 2026-12, OPS-08). It used to count
+ * against the same 1% ceiling as a skip, so when Cricsheet republished its
+ * archives on 4 Nov 2026 (6,967 of 7,053 pinned files changed) the nightly
+ * went red at its first step for a month and nothing behind it ran — with no
+ * change in the product. Upstream edits say nothing about our scoring: the
+ * matches that still match their pins are checked as before, and a FAILURE or
+ * too many skips among them still fails. Drift above 1% prints a warning (and
+ * the nightly puts it in its summary): the oracle is then checking fewer
+ * matches than it was certified on, and the pins should be regenerated. If no
+ * pinned match is left at all, that is a failure: nothing was checked.
+ *
+ * REGENERATING THE PINS (when the warning says so). Download both archives
+ * once, then certify them; --write-pins writes the new pins only if every
+ * match passes within the skip ceiling:
+ *
+ *   curl -fsSLO https://cricsheet.org/downloads/t20s_json.zip
+ *   curl -fsSLO https://cricsheet.org/downloads/ipl_json.zip
  *   node scripts/cricsheet-oracle.mjs --zip t20s_json.zip --ipl ipl_json.zip --write-pins
+ *
+ * Read the FAIL and SKIP lines before committing the new
+ * scripts/cricsheet-oracle.pins.json: a new failure is a scoring question,
+ * not a pin to refresh.
  */
 const ARCHIVES = [
   { key: "t20s", url: "https://cricsheet.org/downloads/t20s_json.zip", flag: "--zip" },
@@ -95,17 +115,25 @@ try {
   );
   const summary = JSON.parse(readFileSync(report, "utf8"));
   const total = summary.total + drift.length;
-  const excluded = summary.skips.length + drift.length;
+  const skipped = summary.total === 0 ? 0 : summary.skips.length / summary.total;
+  const drifted = drift.length / total;
   writeFileSync(reportDestination, JSON.stringify({ ...summary, drift }, null, 2));
   console.log(
-    `Cricsheet oracle: ${total} pinned; ${summary.total - summary.failures.length - summary.skips.length} passed; ${summary.failures.length} failures; ${summary.skips.length} skips + ${drift.length} upstream drift (${((100 * excluded) / total).toFixed(4)}%); ${ignored} newer matches ignored; ${summary.adjustedMatches} adjusted matches; ${summary.normalizations} inferred end adjustments.`,
+    `Cricsheet oracle: ${total} pinned; ${summary.total - summary.failures.length - summary.skips.length} passed; ${summary.failures.length} failures; ${summary.skips.length} skips (${(100 * skipped).toFixed(4)}% of those checked); ${drift.length} upstream drift, not checked (${(100 * drifted).toFixed(4)}%); ${ignored} newer matches ignored; ${summary.adjustedMatches} adjusted matches; ${summary.normalizations} inferred end adjustments.`,
   );
   console.log(`Report: ${reportDestination}`);
   for (const skip of summary.skips)
     console.log(`SKIP ${basename(skip.file)} ${skip.reason}: ${skip.evidence}`);
   for (const entry of drift) console.log(`DRIFT ${entry}`);
   for (const failure of summary.failures) console.log(`FAIL ${failure}`);
-  const passed = result.status === 0 && !summary.failures.length && excluded / total <= CEILING;
+  if (drifted > CEILING) {
+    // The `::warning::` prefix is a GitHub Actions annotation; elsewhere it is
+    // just a loud line.
+    console.log(
+      `::warning::Cricsheet oracle: ${drift.length} of ${total} pinned matches changed or vanished upstream and were NOT checked; only ${summary.total} were. Regenerate the pins (scripts/cricsheet-oracle.mjs header).`,
+    );
+  }
+  const passed = result.status === 0 && !summary.failures.length && skipped <= CEILING;
   if (!passed) process.exitCode = 1;
   else if (writePins) {
     writeFileSync(pinsPath, `${JSON.stringify(written, null, 2)}\n`);

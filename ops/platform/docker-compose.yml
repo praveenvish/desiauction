@@ -83,6 +83,12 @@ services:
   #   ssh -L 3001:localhost:3001 da-vps   →   http://localhost:3001
   # A public Grafana is another login to secure and another way into a box
   # that serves money.
+  #
+  # ANONYMOUS IS A VIEWER, NOT AN ADMIN (audit 2026-12, OPS-N2). The tunnel
+  # is enough to read logs and alert state. Changing anything (a silence, a
+  # contact-point test, a rule) needs signing in as Grafana's `admin` user, so
+  # anything else that reaches the loopback port on the host cannot edit the
+  # alerting that is meant to watch it.
   grafana:
     image: grafana/grafana@sha256:f772d434e8fab0049deb2b1b30abd43342bcfca1537614aa8d36080232cf4283
     <<: *logs
@@ -90,7 +96,7 @@ services:
     ports: ["127.0.0.1:3001:3000"]
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_AUTH_BASIC_ENABLED: "false"
       GF_SECURITY_ALLOW_EMBEDDING: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -121,6 +127,11 @@ services:
       AUTOHEAL_CONTAINER_LABEL: autoheal
       AUTOHEAL_INTERVAL: "10"
       AUTOHEAL_START_PERIOD: "60"
+    # THE DOCKER SOCKET, READ-WRITE: restarting a container is the whole job,
+    # so this one cannot even pretend to be read-only. Whatever controls this
+    # container controls Docker on the host (every stack, every volume). Same
+    # trust decision as alloy above: pinned by digest, no published port, no
+    # network peer that needs it; revisit before hosting anything less trusted.
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     deploy:

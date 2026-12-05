@@ -199,13 +199,22 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   (2026-09-23): service/engine unhealthy (via `autoheal`), error rate, fatal,
   runner crash loop, webhook 5xx/4xx, backup + mirror failure AND silence,
   scheduled jobs failing or silent — [ALERTS](ALERTS.md) has the map and the gaps.
+  ☑ (2026-12, audit OPS-02) `da-engine-restart-live`: the engine started while
+  an auction was live or paused (a crash or a kill for memory, which writes no
+  fatal line). ☐E A rule for sign-in codes that fail to send arrives with the
+  sign-in fix (audit OPS-03); until then only Sentry sees it.
   ☐F `ALERT_WEBHOOK_URL` in `/srv/platform/.env` (Grafana refuses to start without it).
   ☐F External uptime check on `/readyz` + engine `/healthz` + TLS expiry
-  ([ALERTS](ALERTS.md) "Outside the box"). ☐F Sentry alert rules on the DSNs.
+  ([ALERTS](ALERTS.md) "Outside the box", which also says how to prove it rings
+  the phone). Without it a dead host is silent. Date done: ____
+  ☐F Sentry alert rules on the DSNs (including the `area:otp-send` tag).
 - ☐E Metrics-backed alerts still absent: bid-ack p95, WS fan-out, runner tick
   age / queue age, settlement meters, DB connections (docs/56 SLOs) — nothing
   measures them yet.
-- ☐E Alert-validation drill: kill the staging runner, verify the page fires.
+- ☐F Alert-validation drill: fire a test alert from Grafana's contact point
+  ([ALERTS](ALERTS.md) "Fire a test alert") and hear it arrive on the phone
+  with sound. (Killing a staging service proves nothing: the rules watch
+  `da-prod` only and staging never pages.) Date done: ____
 
 ## 5 · Operational automation (PRP-1 §5)
 

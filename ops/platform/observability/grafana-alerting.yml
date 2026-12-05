@@ -222,6 +222,50 @@ groups:
         annotations:
           summary: "The engine stopped an auction because its record and its live state disagreed. Nothing is accepted in that room until Recover succeeds."
           action: "docs/auction/RUNBOOKS.md - open the cockpit, Recover engine. If Recover answers replay_failed, stop and restore: the event log itself is damaged."
+      # THE ENGINE CAME BACK WHILE AN AUCTION WAS RUNNING (audit 2026-12, OPS-02).
+      # An engine killed for memory (its limit is ENGINE_MEM) is restarted by
+      # Docker and writes no fatal line, and no rule above sees an autoheal
+      # restart that did not happen. Every boot that finds a live or paused
+      # auction says so: apps/engine/src/index.ts logs "rehydrated in-flight
+      # auctions" only when it found at least one, and "auction rehydration
+      # failed" when it could not look. Either, in production, is a restart in
+      # the middle of a room. A deploy does not cause it (unless deploy_anyway
+      # was ticked): the freeze refuses while an auction is live or paused.
+      # Practice rooms are the exception the freeze allows, and so the one
+      # false page this can give.
+      - uid: da-engine-restart-live
+        title: "Engine restarted during a live auction"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({project="da-prod", service="engine"} |~ "rehydrated in-flight auctions|auction rehydration failed" [5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: page }
+        annotations:
+          summary: "The engine started while an auction was live or paused: it crashed, was killed (memory) or was restarted, and the room saw Reconnecting."
+          action: "docs/operations/ALERTS.md - Engine restarted during a live auction. Read the engine log for the reason; the auctioneer must not open the next player until the room is back."
       # A Complete that outlived the web tier's budget used to tell no player
       # their result and leave no line. It now announces on the retry and says
       # so; this is how somebody hears that it happened, or that telling the

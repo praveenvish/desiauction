@@ -207,8 +207,11 @@ before a club does.
    in 3 h, no successful scheduled job in 15 min, plus runner crash loops. Runner
    tick/queue AGE is still not in the logs (ALERTS table). **F** —
    `ALERT_WEBHOOK_URL`.
-3. **E** — Drill it: stop the staging runner and confirm the page arrives.
-   **Proof:** the page arrives, with a timestamp in the deploy log.
+3. **F** — Drill it: fire a test alert from Grafana's contact point (ALERTS
+   "Fire a test alert"). Stopping a staging service does not work: the rules
+   watch `da-prod` only, and staging never pages.
+   **Proof:** the test arrives on the phone with sound; the date goes in
+   PRODUCTION_CHECKLIST "Alert-validation drill".
 
 ## G · Email posture (S-7)
 

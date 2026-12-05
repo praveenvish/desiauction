@@ -20,16 +20,64 @@ on:
 # `list` and nothing was uploaded. The drills that DID pass (restore-verify
 # among them) were invisible behind a red that meant only "ran out of time".
 #
-#   drills   migrations, integration, RLS probe, restore-verify.
+#   oracle   the Cricsheet scoring oracle, in its OWN job (audit 2026-12,
+#            OPS-08). As the first step of `drills` it went red on 4 Nov 2026
+#            because Cricsheet republished its archives, and for a month the
+#            migrations, integration, RLS and restore checks behind it never
+#            ran. Upstream drift is now a warning; a scoring failure still fails.
+#   drills   migrations, integration, RLS probe, restore-verify. Each check
+#            after the roles runs even when the one before it failed, so one
+#            red cannot hide the others' answers.
 #   e2e      one job per browser engine, in parallel, each with its own
 #            database and its own budget. A slow WebKit night no longer
 #            cancels Chromium's answer.
-#   report   runs when either did not pass — cancelled included — and says so
-#            where a person will see it.
+#   auction-lab  the five auction recovery / stale-tab / narrow-money specs
+#            the normal suite leaves out (UI_LAB_E2E; audit 2026-12, QA-04).
+#   simulation   the full-season simulation in apps/web/e2e-sim (setup,
+#            live auction, results), which no workflow ran (QA-04).
+#   report   runs when any of them did not pass — cancelled included — says
+#            so on the run page, and posts to ALERT_WEBHOOK_URL; without that
+#            secret it says, as an error, that nobody was notified.
 permissions:
   contents: read
 
 jobs:
+  # Needs no database: the matches are folded in memory by packages/core.
+  oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      drift: ${{ steps.oracle.outputs.drift }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cricsheet scoring oracle (pinned matches)
+        id: oracle
+        run: |
+          set +e
+          node scripts/cricsheet-oracle.mjs --report "$RUNNER_TEMP/oracle.json"
+          status=$?
+          set -e
+          drift=0
+          if [ -f "$RUNNER_TEMP/oracle.json" ]; then
+            drift="$(jq '.drift | length' "$RUNNER_TEMP/oracle.json")"
+          fi
+          echo "drift=${drift}" >> "$GITHUB_OUTPUT"
+          if [ "$drift" -gt 0 ]; then
+            {
+              echo "### Cricsheet oracle: ${drift} pinned matches changed upstream and were not checked"
+              echo ""
+              echo "A warning, not a failure: the matches that still match their pins were checked."
+              echo "Regenerate the pins when this grows (header of scripts/cricsheet-oracle.mjs)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+
   drills:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -80,17 +128,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      - name: Cricsheet scoring oracle (pinned archives)
-        run: node scripts/cricsheet-oracle.mjs
-
       # Fresh migrations on a fresh database — the §36 proof, nightly.
       - run: pnpm --filter @desiauction/db db:migrate
       - run: pnpm --filter @desiauction/engine db:migrate
 
       # The production role recipe, BEFORE the integration suites: apps/live's
       # reads as its own role (F07) and refuses to run without its URL, as the
-      # per-commit job already arranges. Until the oracle step stopped failing
-      # first, this job had never reached the suites to find that out.
+      # per-commit job already arranges. Until the oracle stopped failing first
+      # (it is its own job now), this job had never reached the suites to find
+      # that out.
       #
       # The invocation once passed TWO passwords to a script that requires them
       # all and sets ON_ERROR_STOP — so it aborted at the engine-role statement
@@ -99,6 +145,7 @@ jobs:
       # The same throwaway passwords as ci.yml: integration tests that prove
       # every runtime role is refused (finalize.regression) connect with them.
       - name: Create the five production roles
+        id: roles
         run: |
           PGPASSWORD=desiauction psql -h localhost -p 5433 -U desiauction -d desiauction \
             --single-transaction -v ON_ERROR_STOP=1 \
@@ -107,7 +154,13 @@ jobs:
             -v live_password='ci-live' \
             -f ops/db/create-app-role.sql
 
-      - run: pnpm test:integration --force --concurrency=1
+      # The three checks below are independent of each other, so each runs
+      # once the database and roles exist, whatever the one before it said: a
+      # red integration suite must not hide the RLS probe's or the restore's
+      # answer (audit 2026-12, OPS-08). The job still fails if any did.
+      - name: Integration suites under the production roles
+        if: ${{ !cancelled() && steps.roles.outcome == 'success' }}
+        run: pnpm test:integration --force --concurrency=1
         env:
           APP_DATABASE_URL: postgres://desiauction_app:ci-app@localhost:5433/desiauction
           SYSTEM_DATABASE_URL: postgres://desiauction_system:ci-system@localhost:5433/desiauction
@@ -116,16 +169,25 @@ jobs:
 
       # RLS runtime verification under the production role recipe.
       - name: RLS probe under non-BYPASSRLS role
+        if: ${{ !cancelled() && steps.roles.outcome == 'success' }}
         run: pnpm --filter @desiauction/web rls:verify
         env:
           APP_DATABASE_URL: postgres://desiauction_app:ci-app@localhost:5433/desiauction
 
       # Snapshot-consistent backup restore drill (host pg tools match the
       # service major via the postgres apt repo).
+      #
+      # The repo key goes in its own keyring file named by `signed-by`, the
+      # PGDG-documented way. `apt-key add` is deprecated on the current runner
+      # image and failed on 1 Nov 2026 ("gpg: no valid OpenPGP data found").
       - name: Restore-verify
+        if: ${{ !cancelled() && steps.roles.outcome == 'success' }}
         run: |
-          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
-          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo apt-key add -
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
           RESTORE_VERIFY_CONTAINER="" pnpm --filter @desiauction/web db:restore-verify
 
@@ -256,19 +318,180 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # THE AUCTION-NIGHT SPECS THE NORMAL SUITE LEAVES OUT (audit 2026-12, QA-04).
+  #
+  # A bid whose answer was lost staying single, a stale End dialog, two
+  # conductor tabs, the purse at 320 px: five specs in playwright.config.ts's
+  # UI_LAB_SPECS, skipped unless UI_LAB_E2E=1, and nothing set it. They seed
+  # their own seasons (seedScoringFixture), but e2e/env.ts refuses any
+  # database except 127.0.0.1:15437/ls1_c29_clean, so this job's Postgres is
+  # published exactly there and every URL names it.
+  auction-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: desiauction
+          POSTGRES_PASSWORD: desiauction
+          POSTGRES_DB: ls1_c29_clean
+        ports:
+          - 15437:5432
+        options: >-
+          --health-cmd "pg_isready -U desiauction"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://desiauction:desiauction@127.0.0.1:15437/ls1_c29_clean
+      APP_DATABASE_URL: postgres://desiauction_app:ci-app@127.0.0.1:15437/ls1_c29_clean
+      SYSTEM_DATABASE_URL: postgres://desiauction_system:ci-system@127.0.0.1:15437/ls1_c29_clean
+      RUNNER_DATABASE_URL: postgres://desiauction_runner:ci-runner@127.0.0.1:15437/ls1_c29_clean
+      UI_LAB_E2E: "1"
+      OTP_PROVIDER: dev
+      PLAYWRIGHT_PRECOMPILED: "1"
+      NEXT_DIST_DIR: .next-e2e
+      PUBLIC_BASE_URL: http://localhost:3050
+      ALLOW_INSECURE_LOCAL_PRODUCTION: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @desiauction/db db:migrate
+      - run: pnpm --filter @desiauction/engine db:migrate
+      - name: Create the five production roles
+        run: |
+          PGPASSWORD=desiauction psql -h 127.0.0.1 -p 15437 -U desiauction -d ls1_c29_clean \
+            --single-transaction -v ON_ERROR_STOP=1 \
+            -v app_password='ci-app' -v system_password='ci-system' \
+            -v engine_password='ci-engine' -v runner_password='ci-runner' \
+            -v live_password='ci-live' \
+            -f ops/db/create-app-role.sql
+      - name: Seed the demo exemplar
+        run: pnpm seed:demo
+      - name: Build the server the suite will run against
+        run: pnpm --filter @desiauction/web exec next build
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Auction recovery, status, gesture and money specs
+        working-directory: apps/web
+        env:
+          CI: "true"
+        run: >-
+          npx playwright test --project=chromium
+          e2e/ui-auction-gesture.spec.ts e2e/ui-auction-money.spec.ts
+          e2e/ui-auction-recovery.spec.ts e2e/ui-auction-status.spec.ts
+          e2e/ui-real-auction-recovery.spec.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !success() }}
+        with:
+          name: playwright-report-auction-lab
+          path: apps/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # THE FULL-SEASON SIMULATION (apps/web/e2e-sim, audit 2026-12, QA-04): an
+  # organiser sets up a 43-player points season with three teams, the owners
+  # run the live auction, the results are checked. Its config owns no servers
+  # ("we own the servers"), so this job starts the same pair the suite does —
+  # a built web server on :3000 and the engine on :4000 — and its config loads
+  # the repo-root .env.local, so one is written here (fictional, CI-only
+  # values). The screen census in the same folder reads one developer's local
+  # seasons by slug and is not run.
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: desiauction
+          POSTGRES_PASSWORD: desiauction
+          POSTGRES_DB: desiauction
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U desiauction"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://desiauction:desiauction@localhost:5433/desiauction
+      OTP_PROVIDER: dev
+      EMAIL_PROVIDER: dev
+      LOGIN_DEFAULT_METHOD: phone
+      NEXT_DIST_DIR: .next-e2e
+      PUBLIC_BASE_URL: http://localhost:3000
+      ALLOW_INSECURE_LOCAL_PRODUCTION: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @desiauction/db db:migrate
+      - run: pnpm --filter @desiauction/engine db:migrate
+      - name: Build the web server
+        run: pnpm --filter @desiauction/web exec next build
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Start the engine and the web server
+        run: |
+          printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > .env.local
+          (cd apps/engine && nohup node node_modules/tsx/dist/cli.mjs src/index.ts \
+            > "$RUNNER_TEMP/engine.log" 2>&1 &)
+          (cd apps/web && nohup node node_modules/next/dist/bin/next start --port 3000 \
+            > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for url in http://127.0.0.1:4000/healthz http://127.0.0.1:3000/healthz; do
+            for _ in $(seq 1 60); do
+              curl -fsS "$url" >/dev/null 2>&1 && break
+              sleep 2
+            done
+            curl -fsS "$url" >/dev/null || { echo "::error::${url} never answered"; tail -50 "$RUNNER_TEMP/engine.log" "$RUNNER_TEMP/web.log"; exit 1; }
+          done
+      - name: Simulation — setup, live auction, results
+        working-directory: apps/web
+        run: >-
+          npx playwright test --config playwright.sim.config.ts
+          e2e-sim/sim-1-setup.spec.ts e2e-sim/sim-2-live.spec.ts e2e-sim/sim-3-results.spec.ts
+      - name: Server logs (on failure)
+        if: ${{ !success() }}
+        run: tail -n 100 "$RUNNER_TEMP/engine.log" "$RUNNER_TEMP/web.log" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !success() }}
+        with:
+          name: simulation-report
+          path: apps/web/test-results-sim/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # SAID WHERE SOMEBODY WILL SEE IT. `!success()` rather than `failure()`: a job
   # that ran out of time is CANCELLED, which `failure()` does not match and
   # which is exactly the outcome that went unnoticed for four nights.
   report:
-    needs: [drills, e2e]
-    if: ${{ always() && (needs.drills.result != 'success' || needs.e2e.result != 'success') }}
+    needs: [oracle, drills, e2e, auction-lab, simulation]
+    if: >-
+      ${{ always() && (needs.oracle.result != 'success' || needs.drills.result != 'success' ||
+      needs.e2e.result != 'success' || needs.auction-lab.result != 'success' ||
+      needs.simulation.result != 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Say what did not pass
+      - name: Say what did not pass, and tell somebody
         env:
+          ORACLE: ${{ needs.oracle.result }}
+          DRIFT: ${{ needs.oracle.outputs.drift }}
           DRILLS: ${{ needs.drills.result }}
           E2E: ${{ needs.e2e.result }}
+          LAB: ${{ needs.auction-lab.result }}
+          SIM: ${{ needs.simulation.result }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -277,17 +500,27 @@ jobs:
             echo ""
             echo "| job | result |"
             echo "|---|---|"
+            echo "| oracle (Cricsheet scoring; ${DRIFT:-0} pinned matches drifted upstream, a warning only) | ${ORACLE} |"
             echo "| drills (migrations, integration, RLS, restore-verify) | ${DRILLS} |"
             echo "| e2e (chromium, firefox, webkit) | ${E2E} |"
+            echo "| auction-lab (recovery, status, gesture, money specs) | ${LAB} |"
+            echo "| simulation (e2e-sim: setup, live auction, results) | ${SIM} |"
             echo ""
             echo "\`cancelled\` means a job ran out of its time budget, not that it was stopped by hand."
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "${ALERT_WEBHOOK_URL}" ]; then
-            curl -fsS -m 20 -X POST -H 'content-type: application/json' \
-              --data "{\"title\":\"DesiAuction nightly verification did not pass\",\"drills\":\"${DRILLS}\",\"e2e\":\"${E2E}\",\"run\":\"${RUN_URL}\"}" \
-              "${ALERT_WEBHOOK_URL}" >/dev/null \
-              || echo "::warning::the alert webhook did not accept the report"
-          else
-            echo "::warning::ALERT_WEBHOOK_URL is not set as a repository secret — this failure was reported on the run page only"
+          if [ -z "${ALERT_WEBHOOK_URL}" ]; then
+            # NOT a warning: for two months the nightly was red every night and
+            # this line was the only trace (audit 2026-12, OPS-08).
+            echo "::error::NOBODY WAS NOTIFIED: ALERT_WEBHOOK_URL is not set as a repository secret, so this failure exists only on this run page. Add the secret (Settings → Secrets and variables → Actions)."
+            {
+              echo ""
+              echo "**Nobody was notified.** \`ALERT_WEBHOOK_URL\` is not set as a repository secret."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif ! curl -fsS -m 20 -X POST -H 'content-type: application/json' \
+            --data "{\"title\":\"DesiAuction nightly verification did not pass\",\"oracle\":\"${ORACLE}\",\"drills\":\"${DRILLS}\",\"e2e\":\"${E2E}\",\"auction_lab\":\"${LAB}\",\"simulation\":\"${SIM}\",\"run\":\"${RUN_URL}\"}" \
+            "${ALERT_WEBHOOK_URL}" >/dev/null; then
+            echo "::error::NOBODY WAS NOTIFIED: the alert webhook did not accept the report."
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Nobody was notified.** The alert webhook refused the report." >> "$GITHUB_STEP_SUMMARY"
           fi
           exit 1

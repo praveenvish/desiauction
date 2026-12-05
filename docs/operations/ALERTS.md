@@ -32,11 +32,13 @@ say is marked, with who owns closing it.
 | 4a | Engine halted an auction | `da-engine-halted` (page): any `… — auction halted` line from the engine (replay failed, projection mismatch). Added 2026-09-29: a halt is ONE error line, so the error-rate rule never saw it | — |
 | 4b | Engine getting slow | `da-engine-slow-command` (ticket): any `SLOW COMMAND` line (a command over 1 s; the web tier gives up at 2 s) | — |
 | 4c | Results not announced cleanly | `da-auction-announce` (ticket): any `auction.announce_*` line from web — telling the players failed, or had to be recovered on a retry | — |
+| 4d | Engine restarted during a live auction | `da-engine-restart-live` (page): the engine booted and found a live or paused auction (`rehydrated in-flight auctions`, or `auction rehydration failed`). Added 2026-12 (audit OPS-02): an engine killed for memory and restarted by Docker writes no fatal line, so rules 4 and 2 never saw it | A live PRACTICE room also triggers it |
 | 5 | Webhook refusals | `da-webhook-5xx` (page), `da-webhook-4xx` (>3 / 15 min) from Caddy's webhook-only access log | — |
 | 6 | Backups | `da-backup-failed`, `da-backup-stale` (no `BACKUP_OK` in 26 h), `da-mirror-failed`, `da-mirror-stale` (3 h) | Off-box targets — founder (`pgbackrest.env`, `mirror.env`) |
 | 7 | Jobs went silent | `da-jobs-failed`, `da-jobs-silent` (no `job.ok` in 15 min) | — |
 | 8 | Disk | `da-disk-filling` (page): any filesystem over 85 % by space or inodes. `da-disk-watch-silent` (ticket): no measurement in 30 min. Added 2026-09-29 with the `disk-watch` sidecar | — |
 | 9 | Certificates | `da-certificate-renewal` (ticket): Caddy logged an error obtaining or renewing | EXPIRY itself: **external uptime check** below — founder |
+| 10 | Sign-in codes not sent | **None yet.** A failed code send goes to Sentry only and writes no log line (audit OPS-03), so no rule here can see it. The log line and its rule arrive with the sign-in fix package (audit D1) | Until then: Sentry's alerting on the `area:otp-send` tag — founder, in Sentry |
 
 Every rule's no-data state is OK: a quiet count and a present heartbeat both
 return nothing, which is not an incident.
@@ -132,6 +134,26 @@ Outside a live window the same condition is a ticket.
 **Action:** the single-writer lease is the usual cause. `DEPLOYMENT.md` covers a
 wedged lease; note the production database needs the TCP keepalives from
 checklist §2 or an orphaned lease is not reaped at all.
+
+### Engine restarted during a live auction
+
+**Rule:** `da-engine-restart-live` (page). **Source:** the engine's own boot:
+`apps/engine/src/index.ts` logs `rehydrated in-flight auctions — timers
+resumed` only when it starts and finds at least one `live` or `paused` auction,
+and `auction rehydration failed` when it could not look.
+
+**Why:** an engine killed by the kernel for memory (limit `ENGINE_MEM`, 768 MB
+by default) is restarted by Docker without a `fatal` line and without autoheal,
+so nothing else here noticed. Every owner's phone shows "Reconnecting" while it
+is down.
+
+**Action:** on the host, `docker compose logs --tail 100 engine` in the stack
+directory: the lines just before the new boot say why. Nothing at all before it
+usually means it was killed from outside; a kill for memory is in the kernel
+log: `sudo journalctl -k --since "-1h" | grep -i -E "oom|killed process"`. Tell the auctioneer not to
+open the next player until every phone is back, and to check the last result on
+the cockpit before carrying on. A deploy does not cause this page unless
+`deploy_anyway` was ticked.
 
 ---
 
@@ -240,6 +262,31 @@ a cron on a second machine) to:
 
 Both probes are public and answer with a status, their checks and the release
 version — nothing personal — so an external probe needs no credentials.
+
+Nothing in this repository can create that check or prove it exists: it lives
+in a third-party account. Until it is set up and has once rung the phone, a
+dead host is silent (audit 2026-12, OPS-02). To prove it: stop nothing in
+production; instead point a second monitor of the same service at a URL that
+cannot answer (for example `https://<PUBLIC_DOMAIN>/readyz-test-404`), wait for
+the alert to arrive on the phone with sound, then delete that monitor.
+
+## Fire a test alert (do this once, and after any change to the webhook)
+
+Every rule above ends in ONE webhook, `ALERT_WEBHOOK_URL` in
+`/srv/platform/.env`. Nothing on record shows a message from it ever reaching
+the phone (audit 2026-12, OPS-02), so test the last step by hand:
+
+1. Open the tunnel: `ssh -L 3001:localhost:3001 da-vps`, then
+   `http://localhost:3001`.
+2. Sign in as Grafana's `admin` user (anonymous visitors can only look; see
+   ops/platform/docker-compose.yml). If nobody has signed in before, the
+   password is Grafana's default and Grafana asks for a new one at once; keep it
+   with the other host secrets. _(Not verified on the host: the audit could not
+   look at its Grafana.)_
+3. Alerting → Contact points → `operator` → **Test** → Send test notification.
+4. The phone must make a sound within a minute or two. If it does not, the
+   webhook target (ntfy topic, chat bridge…) is the thing to fix, not Grafana.
+5. Write the date in PRODUCTION_CHECKLIST.md, "Alert-validation drill".
 
 ---
 
