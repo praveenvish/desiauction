@@ -15,9 +15,10 @@ import type { IncomingHttpHeaders } from "node:http";
  * that is never read. A chain shorter than the declared hops has no trustworthy
  * entry. With 0 there is no proxy, and the TCP peer is the client.
  *
- * Returns "" when there is no trustworthy address; the caller then skips the
- * per-client cap (the per-room cap still holds) rather than lumping unknown
- * clients together under one key.
+ * Returns "" when there is no trustworthy address. The caller counts every such
+ * client in ONE shared bucket under the per-client cap (audit 2026-12 review):
+ * skipping the cap for them meant an unbounded allowance for anyone the proxy
+ * chain could not attribute.
  */
 export function clientAddress(
   headers: IncomingHttpHeaders,

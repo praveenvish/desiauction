@@ -7,7 +7,7 @@
 // first. Creating the new auction now clears those placements.
 import { createAuction } from "@desiauction/auction";
 import { DEFAULT_AUCTION_CONFIG, type AuctionConfig } from "@desiauction/core";
-import { lots, newId, registrations } from "@desiauction/db";
+import { auditLog, lots, newId, registrations } from "@desiauction/db";
 import { eq, inArray } from "drizzle-orm";
 import { pino } from "pino";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -53,11 +53,20 @@ async function teamsOf(ids: string[]) {
   return new Map(rows.map((row) => [row.id, row.teamId]));
 }
 
+async function priceOf(id: string) {
+  const [row] = await db
+    .select({ price: registrations.offlinePrice })
+    .from(registrations)
+    .where(eq(registrations.id, id));
+  return row?.price ?? null;
+}
+
 describe("ABORT AFTER SALES (ARCH-01)", () => {
   it("a new auction for the season clears the aborted night's sales from the team sheets", async () => {
-    // Night 1: two players sold, one to each team, then the night is aborted.
+    // Night 1: three players sold (teams 0, 1, 0), then the night is aborted.
     const sold: string[] = [];
-    for (const [i, owner] of room.ownerIds.entries()) {
+    const buyers = [room.ownerIds[0], room.ownerIds[1], room.ownerIds[0]] as string[];
+    for (const [i, owner] of buyers.entries()) {
       const lotId = room.lotIds[i] as string;
       expect((await send("OpenLot", room.organizerId, { lotId }, true)).accepted).toBe(true);
       const amount = engine.snapshotOf(room.auctionId)?.snapshot?.currentLot?.nextMinimumBid;
@@ -91,6 +100,24 @@ describe("ABORT AFTER SALES (ARCH-01)", () => {
       .update(registrations)
       .set({ teamId: room.teamIds[0] })
       .where(eq(registrations.id, sold[1] as string));
+    // Audit 2026-12 review: the third is placed by hand on the SAME team it was
+    // sold to. Only the audit row (as `assignTeam` writes it) tells this apart
+    // from the sale, and it must stay too.
+    await db.insert(auditLog).values({
+      id: newId(),
+      actor: room.organizerId,
+      action: "registration.team_assigned",
+      scopeType: "org",
+      scopeId: room.orgId,
+      subject: sold[2] as string,
+      meta: { teamId: room.teamIds[0] as string },
+    });
+    // A price typed for the first BEFORE its sale (no later hand row) goes
+    // with the cleared placement rather than lingering on the player.
+    await db
+      .update(registrations)
+      .set({ offlinePrice: 500_000 })
+      .where(eq(registrations.id, sold[0] as string));
 
     // Night 2: created for the same season, with the full pool.
     const created = await createAuction(
@@ -109,6 +136,10 @@ describe("ABORT AFTER SALES (ARCH-01)", () => {
     expect(afterCreate.get(sold[0] as string), "a stale sale is still on the team sheet").toBe(
       null,
     );
+    expect(await priceOf(sold[0] as string)).toBeNull();
     expect(afterCreate.get(sold[1] as string)).toBe(room.teamIds[0]);
+    expect(afterCreate.get(sold[2] as string), "a same-team hand placement was cleared").toBe(
+      room.teamIds[0],
+    );
   });
 });

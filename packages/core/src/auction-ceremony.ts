@@ -61,7 +61,9 @@ export function deriveCeremony(
   const lot = next.currentLot;
   if (lot === null) {
     const outcome = next.lastOutcome;
-    if (outcome !== null && outcome.kind !== "reopened") {
+    // Undo leaves the lot held, off the block (audit 2026-12 QA-02), so the
+    // undo moment arrives with no current lot: it is still "reopened".
+    if (outcome !== null) {
       const phase: CeremonyPhase = outcome.kind === "held" ? "hold" : outcome.kind;
       return { phase, key: `${outcome.kind}-${String(outcome.atSeq)}` };
     }

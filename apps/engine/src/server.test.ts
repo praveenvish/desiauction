@@ -463,6 +463,81 @@ describe("engine transport", () => {
     }
   });
 
+  // Audit 2026-12 review: the per-room ceiling and an unattributable address.
+  const opener = (port: number, sockets: WebSocket[]) => async (scope: string) => {
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${String(port)}/ws?auction=a1&ticket=${wsTicket("a1", "test-secret-123", Date.now(), scope)}&scope=${encodeURIComponent(scope)}`,
+    );
+    sockets.push(ws);
+    const ok = await new Promise<boolean>((resolve) => {
+      ws.once("open", () => {
+        resolve(true);
+      });
+      ws.once("error", () => {
+        resolve(false);
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30)); // the join lands
+    return ok;
+  };
+
+  it("the per-room ceiling bounds spectators only: a full audience never locks out the room", async () => {
+    built = buildServer({
+      logger: silentLogger,
+      version: "test",
+      checkDb: () => Promise.resolve(true),
+      engine: stubEngine(),
+      engineSecret: "test-secret-123",
+      nodeEnv: "test",
+      maxSocketsPerRoom: 2,
+      maxSocketsPerIp: 10,
+      maxSpectatorSocketsPerIp: 10,
+    });
+    await built.server.listen({ port: 0, host: "127.0.0.1" });
+    const { port } = built.server.server.address() as AddressInfo;
+    const sockets: WebSocket[] = [];
+    const open = opener(port, sockets);
+    expect([await open("t:"), await open("t:"), await open("t:")]).toEqual([true, true, false]);
+    // The room is at its spectator ceiling; the auctioneer and owners still join.
+    expect([await open("all"), await open("t:team-1"), await open("all")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(built.hub.spectatorsIn("a1")).toBe(2);
+    expect(built.hub.roomSize("a1")).toBe(5);
+    for (const ws of sockets) {
+      ws.terminate();
+    }
+  });
+
+  it("clients with no trustworthy address share ONE bucket under the per-client cap", async () => {
+    built = buildServer({
+      logger: silentLogger,
+      version: "test",
+      checkDb: () => Promise.resolve(true),
+      engine: stubEngine(),
+      engineSecret: "test-secret-123",
+      nodeEnv: "test",
+      // One proxy declared, but these upgrades carry no X-Forwarded-For: the
+      // address is "" for every one of them.
+      trustedProxies: 1,
+      maxSocketsPerIp: 1,
+      maxSpectatorSocketsPerIp: 2,
+    });
+    await built.server.listen({ port: 0, host: "127.0.0.1" });
+    const { port } = built.server.server.address() as AddressInfo;
+    const sockets: WebSocket[] = [];
+    const open = opener(port, sockets);
+    expect([await open("t:"), await open("t:"), await open("t:")]).toEqual([true, true, false]);
+    expect([await open("all"), await open("all")]).toEqual([true, false]);
+    expect(built.hub.socketsFrom("", true)).toBe(2);
+    expect(built.hub.socketsFrom("", false)).toBe(1);
+    for (const ws of sockets) {
+      ws.terminate();
+    }
+  });
+
   it("only a ticket that sees no purse is a spectator", () => {
     expect(isSpectatorScope(parsePurseScope("t:"))).toBe(true);
     expect(isSpectatorScope(parsePurseScope("all"))).toBe(false);

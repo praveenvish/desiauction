@@ -231,12 +231,21 @@ export async function createAuction(
        * still showed on the team that bought them in the aborted one. So the
        * placement a sale in an abandoned real auction of this season made is
        * cleared here, for the players this pool draws, and only while it is
-       * still exactly that sale's team (a later hand placement stays).
+       * still exactly that sale's team.
+       *
+       * A LATER HAND PLACEMENT STAYS, even on the same team (audit 2026-12
+       * review). Every hand write to a player's team or price leaves an audit
+       * row (`registration.team_assigned`, `.marks_set`, `.offline_price_set`);
+       * one dated after the sale's own `auction.LotSold` row means the
+       * organiser has placed or priced this player since, and it is theirs.
+       * The one thing that leaves no row is confirming the SAME team on the
+       * results tab, which writes nothing (nothing changed), so the placement
+       * is still the sale's. A price typed BEFORE the sale goes with it.
        */
       const poolIds = ready.pool.map((entry) => entry.registrationId);
       if (poolIds.length > 0) {
         await tx.execute(sql`
-          update ${registrations} r set team_id = null
+          update ${registrations} r set team_id = null, offline_price = null
           from ${lots} l
           join ${auctions} a on a.id = l.auction_id
           join ${paddles} p on p.id = l.sold_to_paddle_id
@@ -249,7 +258,23 @@ export async function createAuction(
             and r.id in (${sql.join(
               poolIds.map((id) => sql`${id}`),
               sql`, `,
-            )})`);
+            )})
+            and not exists (
+              select 1 from ${auditLog} h
+              where h.scope_id = ${competition.orgId}
+                and h.subject = r.id
+                and h.action in (
+                  'registration.team_assigned',
+                  'registration.marks_set',
+                  'registration.offline_price_set'
+                )
+                and h.at > (
+                  select max(s.at) from ${auditLog} s
+                  where s.scope_id = ${competition.orgId}
+                    and s.subject = l.id
+                    and s.action = 'auction.LotSold'
+                )
+            )`);
       }
       const scope = { id: auctionId, orgId: competition.orgId };
       await appendEvent(

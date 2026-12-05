@@ -95,6 +95,15 @@ const DEFAULT_RATE_REFILL_PER_SEC = 50;
  * it, so it can never refuse or delay a bid that would have been accepted.
  */
 const REFUSAL_RECORD_BURST = 30;
+
+/**
+ * How soon after loading an auction a deadline still counts as missed (audit
+ * 2026-12 review of ARCH-02). An engine back 300 ms before a lot's deadline
+ * was "running" when it passed, yet nobody could bid in those 300 ms: owners'
+ * screens were still reconnecting and their bids during the outage had been
+ * refused. Env ENGINE_OUTAGE_GRACE_MS.
+ */
+const DEFAULT_OUTAGE_GRACE_MS = 10_000;
 const REFUSAL_RECORD_PER_SEC = 1;
 
 /**
@@ -191,6 +200,12 @@ export interface AuctionState {
   lastTouchMs: number;
   /** A rebuild after a failed command failed too: `version` may trail the log. */
   behind?: boolean;
+  /**
+   * The lot that was already on the clock when this process loaded the
+   * auction (boot rehydration or a later lazy load), and when it loaded it.
+   * Only this lot can be outage-paused; a lot this process opened never is.
+   */
+  inheritedLot?: { lotId: string; endsAtMs: number; loadedAtMs: number };
 }
 
 /** What the engine is currently holding in memory (audit 2026-08-26, P3-1). */
@@ -238,6 +253,8 @@ export interface EngineDeps {
   rateBurst?: number;
   rateRefillPerSec?: number;
   nowMs?: () => number;
+  /** Outage-pause grace after load (ms); see `tick`. Default 10 s. */
+  outageGraceMs?: number;
 }
 
 const ACK_CACHE_LIMIT = 512;
@@ -321,11 +338,13 @@ export class AuctionEngine {
    * lease, so before this instant no engine could have closed a lot.
    */
   private readonly bootMs: number;
+  private readonly outageGraceMs: number;
 
   constructor(deps: EngineDeps) {
     this.deps = deps;
     this.now = deps.nowMs ?? (() => Date.now());
     this.bootMs = this.now();
+    this.outageGraceMs = deps.outageGraceMs ?? DEFAULT_OUTAGE_GRACE_MS;
     this.rateBurst = deps.rateBurst ?? DEFAULT_RATE_BURST;
     this.rateRefillPerSec = deps.rateRefillPerSec ?? DEFAULT_RATE_REFILL_PER_SEC;
   }
@@ -635,6 +654,14 @@ export class AuctionEngine {
     if (mine.length === 0) {
       return null;
     }
+    // A Recover that threw proved nothing, whatever else this actor wrote:
+    // only its own AuctionRecovered event says it ran (audit 2026-12 review).
+    if (
+      envelope.type === "RecoverAuction" &&
+      !mine.some((row) => row.type === "AuctionRecovered")
+    ) {
+      return null;
+    }
     const last = rows.at(-1)?.seq ?? version;
     const ack: CommandAck = {
       commandId: envelope.commandId,
@@ -755,6 +782,18 @@ export class AuctionEngine {
     }
     this.loading.delete(auctionId);
     if (state !== null) {
+      // Boot rehydration and a lazy load after it (say, rehydration failed)
+      // both come through here: whatever lot is on the clock right now was
+      // not watched by this process until this instant.
+      const lot = state.snapshot?.currentLot;
+      if (
+        state.snapshot?.auctionStatus === "live" &&
+        lot !== null &&
+        lot !== undefined &&
+        lot.endsAtMs !== null
+      ) {
+        state.inheritedLot = { lotId: lot.lotId, endsAtMs: lot.endsAtMs, loadedAtMs: this.now() };
+      }
       this.states.set(auctionId, state);
     }
     return state;
@@ -1104,6 +1143,21 @@ export class AuctionEngine {
         if (!result.ok && recordRefusal && result.code !== "not_found") {
           this.refusalBudget(actor, true);
         }
+        if (!result.ok && !recordRefusal) {
+          // Past the actor's refusal budget nothing is written to the log, so
+          // this line is the only trace (audit 2026-12 review). Ids only.
+          this.deps.logger.warn(
+            {
+              auctionId: auction.id,
+              actor,
+              lotId,
+              amount: amountRaw,
+              code: result.code,
+              receivedAtMs: envelope.receivedAtMs ?? null,
+            },
+            "bid refusal not recorded (refusal budget spent)",
+          );
+        }
         return result.ok
           ? accept({ bidId: result.bidId, amount: result.amount, extended: result.extended })
           : rejected(result.code);
@@ -1376,7 +1430,13 @@ export class AuctionEngine {
       if (lot === null || lot.endsAtMs === null) {
         continue;
       }
-      if (now >= lot.endsAtMs && lot.endsAtMs < this.bootMs) {
+      const inherited = state.inheritedLot;
+      const missedWhileDown =
+        inherited !== undefined &&
+        inherited.lotId === lot.lotId &&
+        inherited.endsAtMs === lot.endsAtMs &&
+        lot.endsAtMs < inherited.loadedAtMs + this.outageGraceMs;
+      if (now >= lot.endsAtMs && missedWhileDown) {
         /*
          * THE DEADLINE PASSED WHILE NO ENGINE WAS RUNNING (audit 2026-12
          * ARCH-02, founder decision D1). Closing here sold the player to
@@ -1386,14 +1446,17 @@ export class AuctionEngine {
          * the lot then gets a fresh clock (`transitionAuction`, outage).
          *
          * How "while I was down" is told apart from "while I was running": the
-         * one fact this process knows for certain is when it started. It is
-         * built only after it holds the single-writer lease, and `rehydrate`
-         * makes every live auction resident at boot, so a deadline later than
-         * `bootMs` was watched by this tick and closes as it always has. A
-         * deadline earlier than `bootMs` fell in a gap no engine covered. The
-         * gap between two ticks is NOT used: a busy event loop or a test
-         * driving the clock looks the same as a frozen process, and treating
-         * every slow tick as an outage would pause healthy nights.
+         * one fact this process knows for certain is when it loaded the
+         * auction (boot rehydration, or a lazy load later). Only the lot that
+         * was ALREADY on the clock then (`inheritedLot`, same deadline: a bid
+         * since makes it an ordinary running lot) can be paused, and only if
+         * its deadline fell before load + a grace (`outageGraceMs`, 10 s):
+         * back 300 ms before the deadline is still an outage for the room,
+         * whose screens are reconnecting. A lot this process opened is never
+         * inherited, so it closes as it always has. The gap between two ticks
+         * is NOT used: a busy event loop or a test driving the clock looks the
+         * same as a frozen process, and treating every slow tick as an outage
+         * would pause healthy nights.
          */
         void this.enqueue({
           commandId: `outage-pause-${lot.lotId}-${String(lot.endsAtMs)}`,

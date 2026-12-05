@@ -497,7 +497,9 @@ describe("COMPENSATING UNDO — history immutable, replay identical", () => {
     expect(heldRow).toEqual({ status: "frozen", held: 10_000 });
     const paddle = snap.paddles.find((entry) => entry.paddleId === paddleA);
     expect(paddle?.committed).toBe(0);
-    expect(snap.lastOutcome).toMatchObject({ kind: "held", lotNumber: "L001" });
+    // The room's last result is the UNDO, not the hold that comes with it
+    // (audit 2026-12 review): the announcer and stage say "undone".
+    expect(snap.lastOutcome).toMatchObject({ kind: "reopened", lotNumber: "L001" });
 
     // The squad placement is undone, and the armband with it (go-live gate
     // P2): a captain with no team would collide with the next buyer's own
@@ -627,7 +629,7 @@ describe("COMPENSATING UNDO — history immutable, replay identical", () => {
     );
     expect(undone.accepted).toBe(true);
     expect(snapshot().currentLot).toBeNull(); // reopened and held, no clock
-    expect(snapshot().lastOutcome).toMatchObject({ kind: "held" });
+    expect(snapshot().lastOutcome).toMatchObject({ kind: "reopened" });
     // Resolve it again so the auction can complete later.
     expect(
       (await command("CloseLot", organizerId, { lotId: lot2 }, { conduct: true })).accepted,
