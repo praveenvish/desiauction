@@ -653,7 +653,7 @@ export function PlanDialogs({
       >
         <div className="fx-dialog-body">
           <p>
-            Every draft fixture is cancelled and its slot released. Scheduled, published and played
+            Every draft fixture is canceled and its slot released. Scheduled, published and played
             fixtures are untouched. This is how you start a generation over.
           </p>
           <Button

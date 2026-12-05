@@ -60,7 +60,7 @@ export function TossReminder({
               });
               if (result.ok) {
                 setRequested(!requested);
-                setMessage(requested ? "Reminder cancelled" : "Reminder requested");
+                setMessage(requested ? "Reminder canceled" : "Reminder requested");
               } else setMessage("error" in result ? result.error : "That did not save. Try again.");
             } catch {
               setMessage("That did not save. Try again.");

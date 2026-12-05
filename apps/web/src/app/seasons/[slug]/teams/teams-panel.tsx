@@ -1074,7 +1074,7 @@ function TeamIdentityEditor({
   if (locked) {
     return (
       <p className="teams-notice" data-testid="team-identity-locked">
-        The auction has started, so this team&apos;s name, short name and colour are locked with it.
+        The auction has started, so this team&apos;s name, short name and color are locked with it.
       </p>
     );
   }
@@ -1100,7 +1100,7 @@ function TeamIdentityEditor({
         }}
       />
       <Field
-        label="Colour"
+        label="Color"
         name="edit-team-color"
         type="color"
         value={color}

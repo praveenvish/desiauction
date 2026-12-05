@@ -1,4 +1,5 @@
 import { ButtonLink, ErrorState } from "@desiauction/ui";
+import type { Metadata } from "next";
 
 import { PageTitleHidden } from "../../components/shell/page-title";
 
@@ -11,6 +12,9 @@ import { PageTitleHidden } from "../../components/shell/page-title";
  * copy neither confirms nor denies what exists behind the gate, it names the
  * one mechanism (a separate grant) that governs every desk here.
  */
+// Next adds `noindex` on a 404; drop the root's second robots tag (CONT-N3).
+export const metadata: Metadata = { robots: null };
+
 export default function AdminNotFound() {
   return (
     <main>

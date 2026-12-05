@@ -613,17 +613,18 @@ function bookingConfirmationMail(input: BookingMailInput): ComposedMail {
   };
 }
 
+// Changed on purpose (audit CONT-04): American spelling, "canceled".
 function bookingCancellationMail(input: BookingMailInput): ComposedMail {
   const when = whenWords(input.slotStart);
   return {
-    subject: `Cancelled: your DesiAuction demo — ${when}`,
+    subject: `Canceled: your DesiAuction demo — ${when}`,
     ...renderEmail({
-      preheader: `The demo on ${when} is cancelled.`,
-      heading: "Your demo is cancelled",
-      paragraphs: ["Hello,", `The demo on ${when} is cancelled and nobody will call.`],
+      preheader: `The demo on ${when} is canceled.`,
+      heading: "Your demo is canceled",
+      paragraphs: ["Hello,", `The demo on ${when} is canceled and nobody will call.`],
       action: { label: "Pick another time", url: `${PUBLIC}/schedule-demo` },
       footnote:
-        "You received this because a DesiAuction demo booked with this address was cancelled.",
+        "You received this because a DesiAuction demo booked with this address was canceled.",
     }),
   };
 }

@@ -395,7 +395,7 @@ export function DeliveriesPanel({
                     current.kind === "cancel"
                       ? cancelDeliveryAction(slug, current.row.dispatchId, note)
                       : confirmDeliveryAction(slug, current.row.dispatchId, note),
-                  current.kind === "cancel" ? "Delivery cancelled." : "Delivery confirmed by hand.",
+                  current.kind === "cancel" ? "Delivery canceled." : "Delivery confirmed by hand.",
                 ).then((ok) => {
                   if (ok) {
                     setDialog(null);
@@ -411,7 +411,7 @@ export function DeliveriesPanel({
       >
         <p className="section-note">
           {dialog?.kind === "cancel"
-            ? "Cancelling stops a delivery that has not gone out. It is recorded against your name with the reason you give."
+            ? "Canceling stops a delivery that has not gone out. It is recorded against your name with the reason you give."
             : "Some channels never tell us they arrived. Confirming by hand records YOUR word that it did — as a human note, never as provider truth."}
         </p>
         <Field

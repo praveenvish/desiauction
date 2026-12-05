@@ -553,7 +553,7 @@ export function DeliverySetupFlow({
             />
             {conditions.ball?.type === "leather" && (
               <Tiles
-                label="Colour"
+                label="Color"
                 prefix="cond-colour"
                 selected={conditions.ball.colour}
                 values={[

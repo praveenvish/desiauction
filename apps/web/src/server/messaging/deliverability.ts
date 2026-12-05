@@ -55,7 +55,7 @@ export function checkSpf(name: string, txt: readonly string[], mustInclude: stri
     return {
       check: `SPF on ${name}`,
       verdict: "fail",
-      detail: `"${record}" does not authorise ${mustInclude}`,
+      detail: `"${record}" does not authorize ${mustInclude}`,
       fix: `Add include:${mustInclude} to that record.`,
     };
   }

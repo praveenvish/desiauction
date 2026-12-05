@@ -491,7 +491,7 @@ function RecentChanges({ recent }: { recent: readonly RecentChange[] }) {
           size="compact"
           headingLevel={3}
           title="Nothing changed yet"
-          description="Every switch starts as the catalogue sets it. Changes appear here with who made them and why."
+          description="Every switch starts as the catalog sets it. Changes appear here with who made them and why."
         />
       ) : (
         <RecentFold items={recent} className="msg-recent-list">

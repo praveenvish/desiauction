@@ -80,17 +80,17 @@ export const TOOL_PAGES: readonly ToolPage[] = [
       {
         question: "Why does the wording of each question matter?",
         answer:
-          "The importer matches columns by their heading. A question titled as shown here is recognised on its own, so nobody has to map columns by hand.",
+          "The importer matches columns by their heading. A question titled as shown here is recognized on its own, so nobody has to map columns by hand.",
       },
       {
         question: "What if our form is already running?",
         answer:
-          "You can still import it. Headings that are not recognised can be matched to the right field by hand during the import, and each row is checked before anything is saved.",
+          "You can still import it. Headings that are not recognized can be matched to the right field by hand during the import, and each row is checked before anything is saved.",
       },
       {
         question: "Can players upload a photo?",
         answer:
-          "Yes. Add a file-upload question for the photo; the import recognises the Google Drive links it produces and fetches each player's own file.",
+          "Yes. Add a file-upload question for the photo; the import recognizes the Google Drive links it produces and fetches each player's own file.",
       },
     ],
     updatedOn: "2026-10-01",

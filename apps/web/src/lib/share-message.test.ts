@@ -104,7 +104,7 @@ describe("teamShareMessage", () => {
       "Rajgarh Royals: our squad for Vishnoi Premier League — 12 players, ₹1,08,500 spent. Top buy: Sameer Khan at ₹25,000.",
     );
     expect(teamShareMessage(facts, "hi")).toBe(
-      "Rajgarh Royals: Vishnoi Premier League के लिए हमारी टीम — 12 खिलाड़ी, ₹1,08,500 खर्च। सबसे बड़ी खरीद: Sameer Khan, ₹25,000।",
+      "Rajgarh Royals: Vishnoi Premier League के लिए हमारी टीम — 12 खिलाड़ी, ₹1,08,500 ख़र्च। सबसे बड़ी ख़रीद: Sameer Khan, ₹25,000।",
     );
   });
 

@@ -1095,7 +1095,7 @@ function Editor({
                     testIdPrefix="template-preview-"
                   />
                   <Segmented
-                    label="Colours"
+                    label="Colors"
                     options={[
                       { id: "light", label: "Light" },
                       { id: "dark", label: "Dark" },
@@ -1108,8 +1108,8 @@ function Editor({
               ) : null}
               {layout && theme === "dark" ? (
                 <p className="tpl-hint">
-                  An approximation: many mail apps invert a light email&rsquo;s colours in dark
-                  mode, as here. Some leave it light, and a few do something in between.
+                  An approximation: many mail apps invert a light email&rsquo;s colors in dark mode,
+                  as here. Some leave it light, and a few do something in between.
                 </p>
               ) : null}
               {previewState === "failed" ? (
@@ -1128,7 +1128,7 @@ function Editor({
                     <div className="tpl-frame-wrap" data-width={width} data-theme-preview={theme}>
                       <iframe
                         className="tpl-frame"
-                        title={`Preview of the email, ${width === "desktop" ? "desktop" : "mobile"} width, ${theme} colours`}
+                        title={`Preview of the email, ${width === "desktop" ? "desktop" : "mobile"} width, ${theme} colors`}
                         srcDoc={preview.html}
                         sandbox=""
                         data-testid="template-preview-frame"

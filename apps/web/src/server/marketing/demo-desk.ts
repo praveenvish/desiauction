@@ -91,7 +91,7 @@ export async function cancelDemoAsOrganizer(requestId: string): Promise<AnswerRe
   }
   const result = await cancelBooking(tokenForRequest(requestId), "organizer");
   if (!result.ok) {
-    return { ok: false, error: "That booking was already cancelled." };
+    return { ok: false, error: "That booking was already canceled." };
   }
-  return { ok: true, summary: "Cancelled. The requester can book another time." };
+  return { ok: true, summary: "Canceled. The requester can book another time." };
 }

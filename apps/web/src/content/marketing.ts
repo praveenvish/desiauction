@@ -508,7 +508,7 @@ export const PRICING = {
         // tier (entitlements.ts gates no overlay); what Pro does unlock in
         // code is the poster mark (competition/posters.ts showBranding) and
         // the captain's brief (entitlements.ts captain_brief).
-        "Posters without the DesiAuction mark",
+        "Posters without the desiauction.in address line",
         "The captain’s brief before each match",
         "Larger tournaments",
       ],
@@ -550,7 +550,7 @@ export const PRICING = {
       { label: "Settlement and numbered receipts", cells: [true, true, true] },
       { label: "Immutable ledger and audit trail", cells: [true, true, true] },
       { label: "Venue board and broadcast overlay", cells: [true, true, true] },
-      { label: "Posters without the DesiAuction mark", cells: [false, true, true] },
+      { label: "Posters without the desiauction.in address line", cells: [false, true, true] },
       { label: "The captain’s brief before each match", cells: [false, true, true] },
     ] satisfies readonly ComparisonRow[],
     // TODO(founder): the two "By agreement" cells are the honest reading of the

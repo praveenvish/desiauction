@@ -30,7 +30,7 @@ export function BookingManager({ token, days }: { token: string; days: readonly 
   if (state.status === "cancelled") {
     return (
       <p className="demo-cancelled" role="status">
-        Cancelled. Nobody will call — and you can ask for another time whenever suits.
+        Canceled. Nobody will call — and you can ask for another time whenever suits.
       </p>
     );
   }

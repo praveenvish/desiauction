@@ -63,7 +63,7 @@ export default function HelpIndexPage() {
         eyebrow="Support"
         title={
           <>
-            Help <em>centre</em>
+            Help <em>center</em>
           </>
         }
         lede="Everything you need to run a tournament on DesiAuction — described exactly as the platform works."

@@ -73,11 +73,11 @@ const KIND_LABEL: Record<PosterKind, { label: string; hint: string }> = {
  * so the picker can never advertise a colour the poster does not use.
  */
 const THEME_LABEL: Record<PosterTheme, { name: string; hint: string }> = {
-  stadium: { name: "Stadium", hint: "Each team in its own colours" },
-  broadcast: { name: "Broadcast", hint: "TV graphic, team colour and list" },
+  stadium: { name: "Stadium", hint: "Each team in its own colors" },
+  broadcast: { name: "Broadcast", hint: "TV graphic, team color and list" },
   scorecard: { name: "Scorecard", hint: "A clean team sheet table" },
   floodlight: { name: "Floodlight", hint: "The night look" },
-  matchday: { name: "Matchday", hint: "The team's own colour" },
+  matchday: { name: "Matchday", hint: "The team's own color" },
   minimal: { name: "Minimal", hint: "Light and editorial" },
   gold: { name: "Gold", hint: "The trophy look" },
   arena: { name: "Arena", hint: "Bold and high-contrast" },

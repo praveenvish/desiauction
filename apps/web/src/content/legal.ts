@@ -200,7 +200,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
             text: "Sign-in and security records: the one-time codes we send you (kept only in a form that cannot be read back) and the network address each was asked from, the sessions you are signed in on and the browser each is on, and a history of changes to your account's security.",
           },
           {
-            text: "Your player profile, if you fill it in: date of birth, gender (or that you prefer not to say, or your own words for it), city, preferred jersey name and number, your playing role and styles in each sport, and any earlier playing record you choose to add.",
+            text: "Your player profile, if you fill it in: date of birth, gender (or that you prefer not to say, or your own words for it), city, preferred jersey name and number, your playing role and styles in each sport, and any earlier playing record you choose to add, with a screenshot of it if you attach one.",
           },
           {
             text: "What you submit when you register for a season — your playing role and styles and your date of birth — and what the organizer records about your entry: its status, your team, the entry fee, the payment reference you gave, their notes, and any details they type in or import from their own list, such as father's name, jersey and kit sizes. An organizer can also add a player to a season themselves, by name or by mobile number.",
@@ -222,6 +222,9 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
           },
           {
             text: "If you turn on notifications in your browser, the address your browser gives us for delivering them.",
+          },
+          {
+            text: "A do-not-send list: an email address or mobile number we must not message — because its owner sent STOP, the address bounced or marked our email as spam, or someone asked us — with the reason.",
           },
           {
             text: "What you send us: problem reports (with a screenshot and a reply address if you add them), reviews you write when we ask how a season went, demo requests and product-news sign-ups (both described below).",
@@ -259,6 +262,17 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
         // (server/media/actions.ts records it as organizer attestation), once
         // the player is a confirmed adult (core mayPublishPhoto; public.ts).
         text: "When they publish, these become readable by anyone with the link, with no account and no sign-in: the season's own page, listing the approved player pool, the teams and their squads with the price each player was bought for, and any fixtures published; a page for each team; a page of their own for each approved player, carrying their name, registration number, playing role, age where a date of birth was given, playing styles where given, which team signed them and for how much, and a photo if the player or the organizer added one and the player is a confirmed adult; a preview card generated for each of those pages, so a name and a playing role travel with the link into a messaging app; the live auction, the venue board and the broadcast overlay while the auction is running; and the page of each match, with its live score, scorecard and the players who took part.",
+      },
+      {
+        // public-page.ts pageGate: a `/m/[shareToken]` address skips the
+        // season-visibility check.
+        kind: "paragraph",
+        text: "Each match also has a share link of its own. Anyone who has that link can follow the match — its score and the names of the players who took part — without signing in, even when the season is not published.",
+      },
+      {
+        // server/reviews/voices.ts: published, quotable, signed reviews only.
+        kind: "paragraph",
+        text: "If you write us a review and agree that we may quote it, we may show it on our home page with the name you signed it with, once we have checked it.",
       },
       {
         kind: "paragraph",
@@ -324,7 +338,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
           },
           {
             term: "Meta (WhatsApp)",
-            def: "Delivers WhatsApp messages to people who have agreed to receive them, and passes us the replies sent to our WhatsApp number.",
+            def: "Delivers WhatsApp messages to people who have agreed to receive them, delivers sign-in codes when you sign in with a mobile number, and passes us the replies sent to our WhatsApp number.",
           },
           {
             term: "Sentry",
@@ -342,7 +356,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
       },
       {
         kind: "paragraph",
-        text: "We do not take payments: organizers record the cash, UPI and bank payments made to them, and no payment company receives your data from us. We do not send SMS messages today.",
+        text: "We do not take payments today: organizers record the cash, UPI and bank payments made to them, and no payment company receives your data from us. If we switch on online payments, they will go through Razorpay, and this list will name it first. We do not send SMS messages today; if we do, they will go through MSG91, and this list will name it first.",
       },
       // DEMO-1 added a collection point that has nothing to do with having an
       // account: a public form that takes a name and a mobile number from
@@ -356,7 +370,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
       },
       {
         kind: "paragraph",
-        text: "We use it to arrange and hold that one conversation, and for nothing else. It is not added to any mailing list, it is not used to advertise to you, and it is not shared or sold. If you book a time, we send you a confirmation and up to two reminders about that booking; you can cancel it at any point from the link in those messages, and cancelling stops the reminders.",
+        text: "We use it to arrange and hold that one conversation, and for nothing else. It is not added to any mailing list, it is not used to advertise to you, and it is not shared or sold. If you book a time, we send you a confirmation and up to two reminders about that booking; you can cancel it at any point from the link in those messages, and canceling stops the reminders.",
       },
       // The footer's product-news sign-up collected addresses that no policy
       // mentioned. Stated here with the same honesty as the demo form above.
@@ -454,7 +468,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
     slug: "code-of-conduct",
     title: "Code of Conduct",
     summary:
-      "What we expect from everyone on the platform, what we do not tolerate, and how to report behaviour that crosses the line.",
+      "What we expect from everyone on the platform, what we do not tolerate, and how to report behavior that crosses the line.",
     effective: "16 Jul 2026",
     versions: [BETA_DRAFT],
     blocks: [
@@ -560,7 +574,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
        * /api/jobs/feedback run is what applies them.
        *
        * Where NOTHING enforces a period (account, profile, registrations,
-       * photos, dates of birth, guardian consent, match records), the page
+       * photos, dates of birth, match records, do-not-send list), the page
        * says so in plain words rather than inventing a number. A number there
        * is a founder decision, and then a job that enforces it.
        */
@@ -598,7 +612,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
           },
           {
             term: "Your account, player profile and registrations",
-            def: "No fixed period: kept until you delete your account or ask us to delete them. This includes your date of birth, your photo, and a guardian's consent for a player under 18. A season's registrations are not deleted when the season ends. Withdrawing from a season takes you off its public pages, but the registration stays with the season's records.",
+            def: "No fixed period: kept until you delete your account or ask us to delete them. This includes your date of birth and your photo. A season's registrations are not deleted when the season ends. Withdrawing from a season takes you off its public pages, but the registration stays with the season's records. When your account is deleted, the personal details on each registration are emptied, but the entry itself — its role, status, team and fee — stays in the season's records.",
           },
           {
             term: "Photos",
@@ -610,7 +624,12 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
           },
           {
             term: "Consent records and security history",
-            def: "Kept permanently, as described under Account deletion below.",
+            def: "Kept permanently, as described under Account deletion below. For a player under 18, the consent record includes the guardian's name and the wording they agreed to.",
+          },
+          {
+            // suppressions: lifted, never deleted; erasure.ts does not touch it.
+            term: "Do-not-send list",
+            def: "No fixed period, and kept after your account is deleted, so that an address or number that asked us to stop is never messaged again.",
           },
         ],
       },

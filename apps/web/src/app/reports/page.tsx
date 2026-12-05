@@ -136,7 +136,7 @@ export default async function ReportsPage({
             headingLevel={2}
             description={
               <>
-                Reports summarise the seasons you run — registrations, fees and auction spend. Once
+                Reports summarize the seasons you run — registrations, fees and auction spend. Once
                 you review registrations for a season, its report appears here.
               </>
             }

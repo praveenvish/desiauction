@@ -1508,7 +1508,7 @@ export function OverviewPanel({
                 <strong>Teams without a logo</strong>
                 <span>
                   {teamBadge === "shield"
-                    ? "Show a team shield in the team's colour — on every page, poster and share card."
+                    ? "Show a team shield in the team's color — on every page, poster and share card."
                     : "Show their initials — on every page, poster and share card."}
                 </span>
               </span>

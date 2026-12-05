@@ -303,7 +303,7 @@ export function MenuSheet({
           </label>
           {conditions.ball?.type === "leather" && (
             <label>
-              Ball colour
+              Ball color
               <select
                 value={conditions.ball.colour ?? "white"}
                 onChange={(event) => {

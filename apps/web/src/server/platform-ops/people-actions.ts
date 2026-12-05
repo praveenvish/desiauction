@@ -252,5 +252,5 @@ export async function cancelInviteAction(
     inviteId,
     reason: gate.operator.reason,
   });
-  return result.ok ? { ok: true, message: "Invitation cancelled." } : result;
+  return result.ok ? { ok: true, message: "Invitation canceled." } : result;
 }
