@@ -21,6 +21,9 @@ patchedDependencies:
   next@15.5.29:
     hash: 42645b2710a4fa3f8068194881d75d194e6d869981f8e21f28e82c9a632ff7df
     path: patches/next@15.5.29.patch
+  postgres@3.4.9:
+    hash: 3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719
+    path: patches/postgres@3.4.9.patch
 
 importers:
 
@@ -61,7 +64,7 @@ importers:
         version: 10.65.0(@opentelemetry/core@2.9.0(@opentelemetry/api@1.9.1))
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
+        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719))
       fastify:
         specifier: ^5.12.6
         version: 5.12.8
@@ -70,7 +73,7 @@ importers:
         version: 9.14.0
       postgres:
         specifier: ^3.4.0
-        version: 3.4.9
+        version: 3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719)
       ulidx:
         specifier: ^2.4.0
         version: 2.4.1
@@ -128,13 +131,13 @@ importers:
         version: 10.65.0(@opentelemetry/core@2.9.0(@opentelemetry/api@1.9.1))
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
+        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719))
       pino:
         specifier: ^9.9.0
         version: 9.14.0
       postgres:
         specifier: ^3.4.0
-        version: 3.4.9
+        version: 3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719)
       ulidx:
         specifier: ^2.4.0
         version: 2.4.1
@@ -174,7 +177,7 @@ importers:
         version: link:../../packages/db
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
+        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719))
       fastify:
         specifier: ^5.12.6
         version: 5.12.8
@@ -183,7 +186,7 @@ importers:
         version: 9.14.0
       postgres:
         specifier: ^3.4.0
-        version: 3.4.9
+        version: 3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719)
       ulidx:
         specifier: ^2.4.0
         version: 2.4.1
@@ -256,7 +259,7 @@ importers:
         version: 13.3.2
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
+        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719))
       harfbuzzjs:
         specifier: 1.6.2
         version: 1.6.2
@@ -344,7 +347,7 @@ importers:
         version: link:../db
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
+        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719))
     devDependencies:
       '@desiauction/config':
         specifier: workspace:*
@@ -410,10 +413,10 @@ importers:
     dependencies:
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
+        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719))
       postgres:
         specifier: ^3.4.0
-        version: 3.4.9
+        version: 3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719)
       ulidx:
         specifier: ^2.4.0
         version: 2.4.1
@@ -444,7 +447,7 @@ importers:
         version: link:../settlement
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
+        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719))
     devDependencies:
       '@desiauction/config':
         specifier: workspace:*
@@ -469,7 +472,7 @@ importers:
         version: link:../financial-operations
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
+        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719))
     devDependencies:
       '@desiauction/config':
         specifier: workspace:*
@@ -559,7 +562,7 @@ importers:
         version: 5.12.8
       postgres:
         specifier: ^3.4.0
-        version: 3.4.9
+        version: 3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719)
       ulidx:
         specifier: ^2.4.0
         version: 2.4.1
@@ -6638,10 +6641,10 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.0
 
-  drizzle-orm@0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9):
+  drizzle-orm@0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719)):
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
-      postgres: 3.4.9
+      postgres: 3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719)
 
   dunder-proto@1.0.1:
     dependencies:
@@ -7780,7 +7783,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  postgres@3.4.9: {}
+  postgres@3.4.9(patch_hash=3837f54215bc9ea79464e375583b288ac516a37f16a10186947f14a732aa6719): {}
 
   prelude-ls@1.2.1: {}
 

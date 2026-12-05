@@ -26,6 +26,7 @@ Scheduled → Live ⇄ Paused → Completed → Reconciled
 ```
 
 - `Live→Paused`: conduct capability; broadcast with reassurance (21). All bid commands rejected while Paused except none — pause is total (money quiesces, invariant 17 posture).
+- `Live→Paused` by the engine itself: when it restarts and finds the lot's deadline already passed while it was down, it pauses instead of closing the lot (41, audit 2026-12 ARCH-02). `Paused→Live` is then the auctioneer's Resume, and the lot gets a fresh opening window.
 - `Completed→Reconciled`: the post-auction verification step (receipts issued, ledger checksum verified, results published) — the organizer's exhale has a machine state (04 beat 5).
 - `Abandoned`: catastrophic exit (venue lost power and the night is off): freezes ledger as-is, releases nothing automatically; recovery/resumption decisions are explicit overrides.
 
@@ -41,7 +42,7 @@ Unsold(final) when rounds exhausted
 - `OnBlock→ClosingSoon`: timer under threshold (visual state, 11) — same machine so surfaces agree on urgency.
 - `ClosingSoon→OnBlock`: anti-snipe extension (41; timer never shrinks, invariant 14).
 - `Sold` requires a durable Purchase (invariant 13); `Frozen` is the non-deterministic-money state (invariant 17): held for human resolution in Cockpit, exits only via override to Sold/Unsold/Requeued.
-- Reopening a `Sold` lot (undo) is not a backward transition — it is a **compensating event** (`lot.reopened` with reversal purchase, 41 undo) creating a new OnBlock state; history stays intact (C-9).
+- Reopening a `Sold` lot (undo) is not a backward transition — it is a **compensating event** (`lot.reopened` with reversal purchase, 41 undo) creating a new OnBlock state that is held (`Frozen`) in the same transaction, so its clock never runs (audit 2026-12 QA-02); history stays intact (C-9).
 
 ## Registration
 

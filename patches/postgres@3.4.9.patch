@@ -1,0 +1,234 @@
+diff --git a/cf/src/connection.js b/cf/src/connection.js
+index 8e79170aeb13efe8c3c77ccede0cd3a115b5e1b5..e0227f02c7d9687cae0bc3057a2d1fb48b355e70 100644
+--- a/cf/src/connection.js
++++ b/cf/src/connection.js
+@@ -254,6 +254,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function nextWrite(fn) {
++    // desiauction patch (audit 2026-12 ARCH-03): the socket can close between
++    // write() scheduling this and it running; fail the queries, not the process.
++    if (!socket) {
++      chunk = nextWriteTimer = null
++      error(Errors.connection('CONNECTION_CLOSED', options))
++      return false
++    }
+     const x = socket.write(chunk, fn)
+     nextWriteTimer !== null && clearImmediate(nextWriteTimer)
+     chunk = nextWriteTimer = null
+@@ -449,10 +456,23 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     socket.removeAllListeners()
+     socket = null
+ 
+-    if (initial)
+-      return reconnect()
++    // desiauction patch (audit 2026-12 ARCH-03; upstream #1250, #1226, fixed in v4):
++    // everything below belonged to the socket that just closed.
++    // - bytes still buffered for it, and the flush timer that would never be
++    //   rescheduled: the reconnect's StartupMessage was never sent and the
++    //   connection timed out (CONNECT_TIMEOUT) instead of reconnecting;
++    // - a query handed to it between the socket's 'error' and 'close' was
++    //   failed by neither and hung for ever, with its caller;
++    // - a stale query/errorResponse could answer the next session's query.
++    chunk = nextWriteTimer = null
++    const reconnecting = !!initial
++    if (!reconnecting && (query || sent.length))
++      error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
+ 
+-    !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    if (reconnecting)
++      return reconnect()
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+diff --git a/cf/src/index.js b/cf/src/index.js
+index ffbe7aef075d6037c540cbd5e8f7e298d4345cc3..e34f27a13572e5aad97564d984006378632001db 100644
+--- a/cf/src/index.js
++++ b/cf/src/index.js
+@@ -238,12 +238,18 @@ function Postgres(a, b) {
+     let savepoints = 0
+       , connection
+       , prepare = null
++      , lost = null
+ 
+     try {
+       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
+       return await Promise.race([
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        // desiauction patch (audit 2026-12 ARCH-03; upstream #1248, fixed in
++        // v4): once the connection is lost the callback keeps running, and
++        // its later statements reached whatever session the connection had
++        // next: outside the transaction, so half of it could commit. They
++        // are refused instead (`lost`, checked in `handler`).
++        new Promise((_, reject) => connection.onclose = e => reject(lost = e || Errors.connection('CONNECTION_CLOSED', options)))
+       ])
+     } catch (error) {
+       throw error
+@@ -291,6 +297,8 @@ function Postgres(a, b) {
+ 
+       function handler(q) {
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        if (lost)
++          return q.reject(lost)
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)
+diff --git a/cjs/src/connection.js b/cjs/src/connection.js
+index 07f6716702ac888215c86ad6e0071aaf55ae519c..83283bd11582a715703a42a6b52ab5aea6b78003 100644
+--- a/cjs/src/connection.js
++++ b/cjs/src/connection.js
+@@ -252,6 +252,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function nextWrite(fn) {
++    // desiauction patch (audit 2026-12 ARCH-03): the socket can close between
++    // write() scheduling this and it running; fail the queries, not the process.
++    if (!socket) {
++      chunk = nextWriteTimer = null
++      error(Errors.connection('CONNECTION_CLOSED', options))
++      return false
++    }
+     const x = socket.write(chunk, fn)
+     nextWriteTimer !== null && clearImmediate(nextWriteTimer)
+     chunk = nextWriteTimer = null
+@@ -447,10 +454,23 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     socket.removeAllListeners()
+     socket = null
+ 
+-    if (initial)
+-      return reconnect()
++    // desiauction patch (audit 2026-12 ARCH-03; upstream #1250, #1226, fixed in v4):
++    // everything below belonged to the socket that just closed.
++    // - bytes still buffered for it, and the flush timer that would never be
++    //   rescheduled: the reconnect's StartupMessage was never sent and the
++    //   connection timed out (CONNECT_TIMEOUT) instead of reconnecting;
++    // - a query handed to it between the socket's 'error' and 'close' was
++    //   failed by neither and hung for ever, with its caller;
++    // - a stale query/errorResponse could answer the next session's query.
++    chunk = nextWriteTimer = null
++    const reconnecting = !!initial
++    if (!reconnecting && (query || sent.length))
++      error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
+ 
+-    !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    if (reconnecting)
++      return reconnect()
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+diff --git a/cjs/src/index.js b/cjs/src/index.js
+index f09c61c7e998f411560b95c9a8e1ed6a97972c11..a118b4b683ae0e11edf7750861b20d0cb212879c 100644
+--- a/cjs/src/index.js
++++ b/cjs/src/index.js
+@@ -237,12 +237,18 @@ function Postgres(a, b) {
+     let savepoints = 0
+       , connection
+       , prepare = null
++      , lost = null
+ 
+     try {
+       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
+       return await Promise.race([
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        // desiauction patch (audit 2026-12 ARCH-03; upstream #1248, fixed in
++        // v4): once the connection is lost the callback keeps running, and
++        // its later statements reached whatever session the connection had
++        // next: outside the transaction, so half of it could commit. They
++        // are refused instead (`lost`, checked in `handler`).
++        new Promise((_, reject) => connection.onclose = e => reject(lost = e || Errors.connection('CONNECTION_CLOSED', options)))
+       ])
+     } catch (error) {
+       throw error
+@@ -290,6 +296,8 @@ function Postgres(a, b) {
+ 
+       function handler(q) {
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        if (lost)
++          return q.reject(lost)
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)
+diff --git a/src/connection.js b/src/connection.js
+index 1b1cccde43b4570d5d071d6ffaab2669b3c2065a..c4a273ca1e085ebf124f2df38acda11f78f3412c 100644
+--- a/src/connection.js
++++ b/src/connection.js
+@@ -252,6 +252,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function nextWrite(fn) {
++    // desiauction patch (audit 2026-12 ARCH-03): the socket can close between
++    // write() scheduling this and it running; fail the queries, not the process.
++    if (!socket) {
++      chunk = nextWriteTimer = null
++      error(Errors.connection('CONNECTION_CLOSED', options))
++      return false
++    }
+     const x = socket.write(chunk, fn)
+     nextWriteTimer !== null && clearImmediate(nextWriteTimer)
+     chunk = nextWriteTimer = null
+@@ -447,10 +454,23 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     socket.removeAllListeners()
+     socket = null
+ 
+-    if (initial)
+-      return reconnect()
++    // desiauction patch (audit 2026-12 ARCH-03; upstream #1250, #1226, fixed in v4):
++    // everything below belonged to the socket that just closed.
++    // - bytes still buffered for it, and the flush timer that would never be
++    //   rescheduled: the reconnect's StartupMessage was never sent and the
++    //   connection timed out (CONNECT_TIMEOUT) instead of reconnecting;
++    // - a query handed to it between the socket's 'error' and 'close' was
++    //   failed by neither and hung for ever, with its caller;
++    // - a stale query/errorResponse could answer the next session's query.
++    chunk = nextWriteTimer = null
++    const reconnecting = !!initial
++    if (!reconnecting && (query || sent.length))
++      error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
+ 
+-    !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    if (reconnecting)
++      return reconnect()
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+diff --git a/src/index.js b/src/index.js
+index c7fba3dace20173f4cb13f3f138bb6d213b43683..4f9d5a111e4e23408e5ff63f708d53022462ddb3 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -237,12 +237,18 @@ function Postgres(a, b) {
+     let savepoints = 0
+       , connection
+       , prepare = null
++      , lost = null
+ 
+     try {
+       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
+       return await Promise.race([
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        // desiauction patch (audit 2026-12 ARCH-03; upstream #1248, fixed in
++        // v4): once the connection is lost the callback keeps running, and
++        // its later statements reached whatever session the connection had
++        // next: outside the transaction, so half of it could commit. They
++        // are refused instead (`lost`, checked in `handler`).
++        new Promise((_, reject) => connection.onclose = e => reject(lost = e || Errors.connection('CONNECTION_CLOSED', options)))
+       ])
+     } catch (error) {
+       throw error
+@@ -290,6 +296,8 @@ function Postgres(a, b) {
+ 
+       function handler(q) {
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        if (lost)
++          return q.reject(lost)
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)

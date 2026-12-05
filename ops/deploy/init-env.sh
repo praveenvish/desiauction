@@ -184,6 +184,14 @@ DATABASE_URL=postgres://desiauction_engine:$ENGINE_PW@db:5432/$DB
 ENGINE_SECRET=$ENGINE_SECRET
 ENGINE_ALLOWED_ORIGINS=$ORIGINS
 TRUSTED_PROXY_COUNT=1
+# Live sockets per client address, in two counts (audit 2026-12 SEC-05): the
+# room's own (auctioneer, board, owners) and spectators. A hall on one Wi-Fi
+# is one address, so spectators never crowd the room out.
+WS_MAX_SOCKETS_PER_IP=200
+WS_MAX_SPECTATOR_SOCKETS_PER_IP=500
+# Compressed live-room frames (audit 2026-12 ARCH-06): at a 100-player night
+# each bid costs a phone about 3 KiB instead of 17 KiB (DEPLOYMENT.md).
+WS_COMPRESSION=on
 
 # ---- FOUNDER ----
 # SENTRY_DSN=

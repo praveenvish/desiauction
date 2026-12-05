@@ -221,6 +221,36 @@ export async function createAuction(
         config,
         createdBy: actorId,
       });
+      /*
+       * A RE-RUN AFTER AN ABORT STARTS FROM CLEAN TEAM SHEETS (audit 2026-12
+       * ARCH-01). A sale stamps `registrations.team_id`, and aborting the night
+       * deliberately leaves it (doc 39: abandoning releases nothing; the
+       * organiser may finish that night on paper from where it stopped). But
+       * once a NEW auction is created, the old night does not count: its
+       * players are back in this pool, and a player the new night left unsold
+       * still showed on the team that bought them in the aborted one. So the
+       * placement a sale in an abandoned real auction of this season made is
+       * cleared here, for the players this pool draws, and only while it is
+       * still exactly that sale's team (a later hand placement stays).
+       */
+      const poolIds = ready.pool.map((entry) => entry.registrationId);
+      if (poolIds.length > 0) {
+        await tx.execute(sql`
+          update ${registrations} r set team_id = null
+          from ${lots} l
+          join ${auctions} a on a.id = l.auction_id
+          join ${paddles} p on p.id = l.sold_to_paddle_id
+          where a.competition_id = ${competition.id}
+            and a.kind = 'real'
+            and a.status = 'abandoned'
+            and l.status = 'sold'
+            and l.registration_id = r.id
+            and r.team_id = p.team_id
+            and r.id in (${sql.join(
+              poolIds.map((id) => sql`${id}`),
+              sql`, `,
+            )})`);
+      }
       const scope = { id: auctionId, orgId: competition.orgId };
       await appendEvent(
         tx,
@@ -784,7 +814,17 @@ export async function transitionAuction(
   reason?: string,
   /** Conductor's explicit override of the soft squad-minimum guard (DA-06). */
   override = false,
+  /**
+   * The engine's own pause after an outage (audit 2026-12 ARCH-02, founder
+   * decision D1): the open lot's deadline passed while no engine was running.
+   * Pause only. The lot banks a FRESH opening window instead of the zero that
+   * is left of its old one, so Resume gives the room a real clock again.
+   */
+  outage?: { missedEndsAtMs: number },
 ): Promise<AuctionMutationResult> {
+  if (outage !== undefined && command !== "pause") {
+    return { ok: false, reason: "illegal_transition" };
+  }
   // A practice ends by abort, never by completion: completing is what
   // announces results, and a rehearsal has none to announce.
   if (auction.kind === "practice" && command === "complete") {
@@ -837,15 +877,20 @@ export async function transitionAuction(
         correlationId,
         atMs,
         AUCTION_EVENT_OF[command],
-        { from: auction.status },
+        outage === undefined
+          ? { from: auction.status }
+          : { from: auction.status, cause: "engine_outage", missedEndsAtMs: outage.missedEndsAtMs },
         auction.id,
         reason,
       );
       if (command === "pause" && openLot !== undefined && openLot.endsAtMs !== null) {
-        const remaining = holdRemainingMs(
-          { opensAtMs: 0, endsAtMs: openLot.endsAtMs, extensions: openLot.timerExtensions },
-          atMs,
-        );
+        const remaining =
+          outage === undefined
+            ? holdRemainingMs(
+                { opensAtMs: 0, endsAtMs: openLot.endsAtMs, extensions: openLot.timerExtensions },
+                atMs,
+              )
+            : auction.config.timer.initialSeconds * 1000;
         await tx
           .update(lots)
           .set({ heldRemainingMs: remaining, endsAtMs: null })
@@ -1202,6 +1247,14 @@ export interface PlaceBidInput {
    * a deep queue delivers to the reducer AFTER the deadline.
    */
   receivedAtMs?: number;
+  /**
+   * Write the BidRejected event if the bid is refused. Default true. The
+   * engine passes false once the actor's refusal budget is spent (audit
+   * 2026-12 ARCH-07): the refusal is still answered, with its real reason, but
+   * a bidder repeating a refused bid no longer grows the ledger without end.
+   * An accepted bid is unaffected either way.
+   */
+  recordRefusal?: boolean;
 }
 
 export type PlaceBidResult =
@@ -1352,6 +1405,9 @@ export async function placeBid(
   const correlationId = newId();
 
   if (!decision.ok) {
+    if (input.recordRefusal === false) {
+      return { ok: false, code: decision.code };
+    }
     // Rejected bids still produce audit evidence (directive): event + audit.
     await db.transaction(async (tx) => {
       await appendEvent(
@@ -2385,6 +2441,14 @@ export type UndoLastActionResult =
  * (the purse restores by projection — committed money is derived, never
  * stored), and returns the lot to the block with a fresh opening window.
  * Legal only until the next lot opens (doc 41) and only while live.
+ *
+ * AND HELD, IN THE SAME TRANSACTION (audit 2026-12 QA-02). The reopened lot
+ * used to land with that fresh window RUNNING, and the cockpit froze it with a
+ * second command once the room caught up — 3 to 4 seconds of live clock in the
+ * audit's runs, in which a bid could re-sell the player or the clock could
+ * pass them. `LotHeld` now follows `LotReopened` atomically, banking the whole
+ * window, so no clock ever runs; restarting the lot is the conductor's own act
+ * (requeue, then open), exactly as after the old two-step.
  */
 export async function undoLastAction(
   db: Db,
@@ -2436,11 +2500,11 @@ export async function undoLastAction(
     await tx
       .update(lots)
       .set({
-        status: "on_block",
+        status: "frozen",
         soldToPaddleId: null,
         soldPrice: null,
         endsAtMs,
-        heldRemainingMs: null,
+        heldRemainingMs: endsAtMs - atMs,
         timerExtensions: 0,
       })
       .where(eq(lots.id, target.lotId));
@@ -2473,6 +2537,17 @@ export async function undoLastAction(
       atMs,
       "LotReopened",
       { lotId: target.lotId, compensatesSeq: target.atSeq, endsAtMs },
+      target.lotId,
+      reason,
+    );
+    await appendEvent(
+      tx,
+      auction,
+      actorId,
+      correlationId,
+      atMs,
+      "LotHeld",
+      { lotId: target.lotId, heldRemainingMs: endsAtMs - atMs },
       target.lotId,
       reason,
     );

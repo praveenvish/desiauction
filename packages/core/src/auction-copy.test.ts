@@ -30,6 +30,9 @@ const NOT_SHOWN: ReadonlySet<string> = new Set([
   "nobody_placed",
   // `reason: "undo"` is the audit reason written on a reversal, not a refusal.
   "undo",
+  // The engine's own outage pause, refused when the room moved on first: its
+  // only sender is the engine's watchdog, so no person ever reads it.
+  "outage_pause_stale",
 ]);
 
 function reasonsIn(path: string, pattern: RegExp): string[] {

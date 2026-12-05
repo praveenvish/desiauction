@@ -385,6 +385,15 @@ export function EnginePanel({
                   testId="diag-processed"
                 />
                 <Tile
+                  label="Last command"
+                  value={
+                    diagnostics.lastCommandAtMs === 0
+                      ? "—"
+                      : `${(Math.max(0, diagnostics.serverNowMs - diagnostics.lastCommandAtMs) / 1000).toFixed(1)} s ago`
+                  }
+                  testId="diag-last-command"
+                />
+                <Tile
                   label="Throughput"
                   value={`${diagnostics.commandsPerMinute.toFixed(1)}/min`}
                   testId="diag-throughput"
