@@ -13,7 +13,7 @@ import "../schedule-demo/demo.css";
 export const metadata: Metadata = {
   title: "Founding 25",
   description:
-    "Twenty-five organisers run a real player auction with DesiAuction. Apply with your tournament — we set it up with you and stay with you through the night.",
+    "Twenty-five organizers run a real player auction with DesiAuction. Apply with your tournament — we set it up with you and stay with you through the night.",
   alternates: { canonical: `${env.PUBLIC_BASE_URL}/founding-25` },
 };
 
@@ -43,7 +43,7 @@ export default function FoundingTwentyFivePage() {
           The Founding <em>25</em>
         </>
       }
-      lede="We're picking twenty-five organisers to run a real player auction on DesiAuction — set up with us, run with us on the night, and the first to shape what we build next."
+      lede="We're picking twenty-five organizers to run a real player auction on DesiAuction — set up with us, run with us on the night, and the first to shape what we build next."
       prose={false}
       aside={
         <>

@@ -15,7 +15,7 @@ export const REJECT_MESSAGES: Record<RejectReason, string> = {
   innings_over: "This innings is complete.",
   no_open_innings: "Start the innings first.",
   target_reached: "The target is reached. Finish the match.",
-  already_finished: "This match is finished. Corrections go through the organiser.",
+  already_finished: "This match is finished. Corrections go through the organizer.",
   unknown_target: "That ball no longer exists.",
   amend_type_mismatch: "A correction must keep the same kind of entry.",
   amend_breaks_later_events: "That change makes a later ball impossible. Fix the later ball first.",

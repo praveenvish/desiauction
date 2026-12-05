@@ -107,7 +107,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       /*
        * DO NOT LIST THE MENU ITEM BY ITEM HERE. This section used to name "the
        * four places you'll work" — and before that five, naming a Money page
-       * that had been withdrawn — so the help centre was a second, stale copy
+       * that had been withdrawn — so the help center was a second, stale copy
        * of an array in components/shell/nav.ts, wrong every time the array
        * moved and read by the people least able to tell.
        *
@@ -131,7 +131,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       },
       {
         kind: "paragraph",
-        text: "{0} is always the first item, and it is the one page that shows everything you have at once — so anything your menu is too short to list is one tap away there. Notifications, your account and this help centre sit together underneath, on every screen.",
+        text: "{0} is always the first item, and it is the one page that shows everything you have at once — so anything your menu is too short to list is one tap away there. Notifications, your account and this help center sit together underneath, on every screen.",
         links: [{ text: "Home", href: "/home" }],
       },
       {
@@ -222,7 +222,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     summary: "The whole journey, end to end: from creating a season to closing the books.",
     category: "getting-started",
     readMinutes: 8,
-    updatedOn: "2026-08-03",
+    updatedOn: "2026-12-05",
     blocks: [
       {
         kind: "paragraph",
@@ -271,7 +271,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
         kind: "steps",
         items: [
           {
-            text: "The settlement case opens automatically with every obligation computed. Record collections, handle any waivers, and close the case. See {0}.",
+            text: "The Money page opens a record of what each team owes, worked out from the auction. Record what comes in, handle any waivers, and close the books. See {0}.",
             links: [{ text: "money after the gavel", href: "/help/money-after-the-gavel" }],
           },
           {
@@ -357,7 +357,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   },
   {
     // NEW. The product has four capability partitions and eight named roles and
-    // the help centre named none of them. The specific trap this article exists
+    // the help center named none of them. The specific trap this article exists
     // to prevent: `org:staff` (packages/core/src/capabilities.ts) holds neither
     // `auction.conduct` nor `auction.override`, so a "staff" secretary can
     // follow the whole auction guide and be refused at go-live.
@@ -365,8 +365,8 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     title: "Who can do what: roles and grants",
     summary: "The four separate keys — organization, auction, settlement and finance.",
     category: "getting-started",
-    readMinutes: 5,
-    updatedOn: "2026-08-03",
+    readMinutes: 6,
+    updatedOn: "2026-12-05",
     blocks: [
       {
         kind: "paragraph",
@@ -387,10 +387,23 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
           { term: "Viewer", def: "Can see the workspace and change nothing." },
         ],
       },
+      // The Auctioneer (capability set auction:conductor, issued on one season)
+      // shipped without a help line, and the callout below said only an owner
+      // could run the gavel (audit CONT-08). Checked against
+      // auction/auctioneer-panel.tsx and server/auction/auctioneer-actions.ts.
+      { kind: "heading", level: 2, text: "Running one auction night: the Auctioneer" },
+      {
+        kind: "paragraph",
+        text: "An owner can appoint an Auctioneer for one season: someone who runs that season's auction room without owning the club. On the season's Auction page, an owner finds the Auctioneer card, picks a club member and presses Make auctioneer. The person must already be a member of the club (invite them from the club page first), and cannot own a team in that season, because the auctioneer sees every team's purse.",
+      },
+      {
+        kind: "paragraph",
+        text: "An Auctioneer can open the auction, call players and bring the hammer down. Undoing a sale, ending the auction for good, issuing paddles and sending owner links stay with the club's owners, and an Auctioneer sees no money and nothing outside that season. An owner removes the appointment from the same card.",
+      },
       {
         kind: "callout",
         tone: "warning",
-        text: "This is the one that catches people out. Staff can build the whole auction — teams, purses, paddles, lots — and will be refused at go-live, because conducting the auction is an owner capability. Decide who is holding the gavel before the night, not on it.",
+        text: "This is the one that catches people out. Staff can build the whole auction — teams, purses, paddles, players to call — but cannot run it. On auction night the gavel is held by a club owner or by an Auctioneer an owner appoints on the Auction page. Decide who is holding the gavel before the night, not on it.",
       },
       { kind: "heading", level: 2, text: "The money is a separate key" },
       {
@@ -422,6 +435,105 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       {
         kind: "paragraph",
         text: "If a desk isn't there, you don't hold its grant — the platform hides what you cannot use rather than showing you a locked door. Ask an owner of the organization; grants are issued from the organization page and can be revoked the same way.",
+      },
+      CONTACT_FOOTER,
+    ],
+  },
+  {
+    // NEW (audit CONT-S2). The product's own words — season vs tournament,
+    // purse, paddle, lot, grant — were explained only deep inside other
+    // articles. One short page, every definition true of the product as built.
+    slug: "words-you-will-see",
+    title: "Words you'll see: a short glossary",
+    summary:
+      "Tournament, season, pool, purse, paddle and the other words DesiAuction uses, explained in plain English for organizers, owners and players.",
+    category: "getting-started",
+    readMinutes: 3,
+    updatedOn: "2026-12-05",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "DesiAuction uses a handful of words in a particular way. Here is what each one means.",
+      },
+      { kind: "heading", level: 2, text: "Your league" },
+      {
+        kind: "definitions",
+        items: [
+          {
+            term: "Club",
+            def: "Your organization on DesiAuction: the people who run things, and everything they run.",
+          },
+          {
+            term: "Tournament",
+            def: "Your league's name, such as “Malad Premier League”. It stays the same from year to year.",
+          },
+          {
+            term: "Season",
+            def: "One year of a tournament, with its own dates, teams, players and auction. You add a new season each time you run it.",
+          },
+          {
+            term: "Organizer",
+            def: "Anyone who runs a season for the club: its owners and staff.",
+          },
+        ],
+      },
+      { kind: "heading", level: 2, text: "The auction" },
+      {
+        kind: "definitions",
+        items: [
+          {
+            term: "Pool",
+            def: "The approved players who can be bought at the auction. Icon and retained players are already on a team, so they are not in it.",
+          },
+          {
+            term: "Purse",
+            def: "The money, or points, each team has to spend at the auction. Every team starts with the same purse, and nobody can bid past what they have left.",
+          },
+          { term: "Base price", def: "The price at which bidding for a player starts." },
+          {
+            term: "Owner",
+            def: "The person who bids for a team. An owner joins by a link the organizer sends them.",
+          },
+          {
+            term: "Paddle",
+            def: "A team's right to bid, held on the owner's phone. Accepting the owner link does not give it: the organizer grants the paddle, and the owner then claims it in the auction room.",
+          },
+          {
+            term: "Auctioneer",
+            def: "The person running the room on the night: a club owner, or someone an owner appoints for that season.",
+          },
+          {
+            term: "Cockpit",
+            def: "The screen the auctioneer runs the night from: calling each player, taking bids and marking the result.",
+          },
+          {
+            term: "Lot",
+            def: "The word the auction setup and the cockpit use for one player put up for bidding, in the order you queue them.",
+          },
+          {
+            term: "SOLD and not sold",
+            def: "SOLD: the highest bid wins the player for that team. Not sold: nobody bid when the player was called.",
+          },
+        ],
+      },
+      { kind: "heading", level: 2, text: "Who can do what" },
+      {
+        kind: "definitions",
+        items: [
+          {
+            term: "Grant",
+            def: "Permission to do a particular thing, given to a person by a club owner.",
+          },
+          {
+            term: "Money",
+            def: "Where what each team owes after the auction is recorded and receipts are issued. It needs its own grant: owning the club is not enough.",
+          },
+        ],
+      },
+      {
+        kind: "paragraph",
+        text: "More on who can do what is in {0}.",
+        links: [{ text: "roles and grants", href: "/help/roles-and-grants" }],
       },
       CONTACT_FOOTER,
     ],
@@ -871,7 +983,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     summary: "Run the room with confidence — including when something goes wrong.",
     category: "auction",
     readMinutes: 7,
-    updatedOn: "2026-08-03",
+    updatedOn: "2026-12-05",
     blocks: [
       { kind: "heading", level: 2, text: "The cockpit" },
       {
@@ -909,7 +1021,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "After the last lot" },
       {
         kind: "paragraph",
-        text: "Complete the auction to close the night. The results — squads and spend — become available, and the settlement case opens automatically. The full record stays available as a ledger and a replay.",
+        text: "Complete the auction to close the night. The results — squads and spend — become available, and the Money page opens a record of what each team owes. The full record stays available as a ledger and a replay.",
       },
       CONTACT_FOOTER,
     ],

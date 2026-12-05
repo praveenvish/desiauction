@@ -60,7 +60,7 @@ export default function RulesGuidelinesPage() {
         >
           <p>
             Purse, base price, squad size and bidding format are set per tournament by its
-            organizer. The help centre shows where each one lives.
+            organizer. The help center shows where each one lives.
           </p>
           <p>
             <Link href="/help/category/auction">Read the auction guide</Link>

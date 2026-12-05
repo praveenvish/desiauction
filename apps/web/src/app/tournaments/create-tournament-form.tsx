@@ -48,7 +48,7 @@ export function CreateTournamentForm({ orgs }: { orgs: { id: string; name: strin
         name="name"
         required
         placeholder="e.g. Bandra Premier League"
-        help="The recurring competition. Its seasons are the editions that run."
+        help="Your league's name. You add a season to it for each year you run it."
         {...(state.error !== undefined ? { error: state.error } : {})}
       />
       {/* Busy THROUGH the navigation: `pending` clears when the action

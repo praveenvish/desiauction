@@ -94,7 +94,7 @@ export function ResponsibilityHome({
             <TaskRows tasks={finance} />
           ) : (
             <p>
-              No organisation desk is available through your current membership and permissions.
+              No organization desk is available through your current membership and permissions.
               Open My money for your permitted documents and status.
             </p>
           )}

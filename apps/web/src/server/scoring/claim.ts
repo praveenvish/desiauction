@@ -61,7 +61,7 @@ export async function claimScoring(
     return {
       ok: false as const,
       error: "claim_held",
-      message: "This match is finished. Corrections go through the organiser.",
+      message: "This match is finished. Corrections go through the organizer.",
       holder,
       lastSeq: match.lastSeq,
     };

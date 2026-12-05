@@ -95,7 +95,7 @@ export function ResultPanel({
           </div>
           {pom.source === "organizer" ? (
             <p className="result-selection">
-              Organiser’s choice
+              Organizer’s choice
               {pom.computedName ? ` · Computed pick: ${pom.computedName}` : " · No computed pick"}
             </p>
           ) : null}
@@ -146,7 +146,7 @@ export function ResultPanel({
           <AwardIdentity award={fighter} />
           {fighter.source === "organizer" ? (
             <p className="result-selection">
-              Organiser’s choice
+              Organizer’s choice
               {fighter.computedName ? ` · Computed pick: ${fighter.computedName}` : ""}
             </p>
           ) : null}

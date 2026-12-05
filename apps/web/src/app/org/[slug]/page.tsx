@@ -373,7 +373,8 @@ export default async function OrgHomePage({ params }: { params: Promise<{ slug: 
       key: "tournament",
       step: 2,
       title: "Name your tournament",
-      blurb: "The recurring competition — your league, not one edition of it.",
+      blurb:
+        "Your league’s name, e.g. “Malad Premier League”. You add a season to it for each year you run it.",
       done: stats.tournaments > 0,
       cta: (
         <FormDialog
@@ -390,7 +391,7 @@ export default async function OrgHomePage({ params }: { params: Promise<{ slug: 
       key: "season",
       step: 3,
       title: "Add this year's season",
-      blurb: "The edition that actually runs, with its own dates and teams.",
+      blurb: "One year of your tournament, with its own dates and teams.",
       done: stats.seasons > 0,
       cta: (
         <ButtonLink href={`/org/${slug}#tournaments`} size="touch">

@@ -134,7 +134,7 @@ export function bidStory(facts: SoldFacts, language: MessageLanguage = "en"): st
 
 /** The highlights the auction writes (auction/outcome-mail.ts), in Hindi. */
 const HIGHLIGHT_HI: Readonly<Record<string, string>> = {
-  "You were the most expensive buy of the night": "आप इस रात की सबसे महंगी खरीद रहे",
+  "You were the most expensive buy of the night": "रात की सबसे महंगी ख़रीद आप ही रहे",
 };
 
 function multipleNote(multiple: number | null, language: MessageLanguage): string {
@@ -522,7 +522,7 @@ export function ownerSummaryMail(
     {
       details: [
         ...facts.squad.map((line) => localLine(line, language)),
-        [hi ? "खर्च" : "Spent", facts.spent],
+        [hi ? "ख़र्च" : "Spent", facts.spent],
         [hi ? "बचा हुआ पर्स" : "Purse left", facts.purseLeft],
         [hi ? "टीम" : "Squad", hi ? `${range} में से ${size}` : `${size} of ${range}`],
       ],

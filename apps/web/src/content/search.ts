@@ -182,18 +182,18 @@ export const SEARCH_INDEX: readonly SearchDoc[] = [
       ]
     : []),
   doc(
-    "Legal centre",
+    "Legal center",
     "/legal",
     "Legal",
     "All documents",
-    "legal centre terms privacy refunds cookies retention disclaimer conduct policies",
+    "legal center terms privacy refunds cookies retention disclaimer conduct policies",
   ),
   doc(
-    "Help centre",
+    "Help center",
     "/help",
     "Help",
     "All guides",
-    "help centre guides articles support how to documentation",
+    "help center guides articles support how to documentation",
   ),
   doc(
     "Browse tournaments",

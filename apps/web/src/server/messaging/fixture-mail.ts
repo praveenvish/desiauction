@@ -1,6 +1,6 @@
 import type { MessageLanguage } from "@desiauction/messaging/email-templates";
 
-import { leafDate, timeWords } from "./auction-schedule-mail";
+import { hindiClock, leafDate, timeWords } from "./auction-schedule-mail";
 import type { EmailFixture, EmailMatchup } from "./email-layout";
 import { renderNotificationEmail, type NotificationMail } from "./notification-email";
 import { monogramOf, seasonBand, type SeasonFacts } from "./player-mail";
@@ -327,7 +327,10 @@ export function matchDayMail(
       teamName: facts.teamName,
       matchTitle: matchTitle(first, language),
       dayWord: facts.when === "today" ? w.today : w.tomorrowWord,
-      time: timeWords(wallInstant(first.kickoffAt)).replace(/ IST$/, ""),
+      time:
+        language === "hi"
+          ? hindiClock(wallInstant(first.kickoffAt))
+          : timeWords(wallInstant(first.kickoffAt)).replace(/ IST$/, ""),
       placeClause,
       matchCount: w.matches(facts.matches.length),
       lineupLine: facts.inLineup ? w.inLineup : "",

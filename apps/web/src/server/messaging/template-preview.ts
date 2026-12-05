@@ -73,7 +73,7 @@ function details(
     case "auction.owner_summary":
       return [
         ...SQUAD[language],
-        [hi ? "खर्च" : "Spent", "₹1,00,000"],
+        [hi ? "ख़र्च" : "Spent", "₹1,00,000"],
         [hi ? "बचा हुआ पर्स" : "Purse left", "₹50,000"],
         [hi ? "टीम" : "Squad", hi ? "8–15 में से 2" : "2 of 8–15"],
       ];
