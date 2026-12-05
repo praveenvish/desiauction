@@ -44,6 +44,7 @@ export function EmailSignIn({
   honoredNext,
   returning,
   phoneDoor = true,
+  seasonName,
 }: {
   next?: string;
   initialStep: "email" | "code";
@@ -52,6 +53,8 @@ export function EmailSignIn({
   returning: boolean;
   /** False under email-only sign-in: no "Use mobile number" door. */
   phoneDoor?: boolean;
+  /** The league of a live registration link, read by the server (PROD-07). */
+  seasonName?: string;
 }) {
   const [step, setStep] = useState(initialStep);
   const [email, setEmail] = useState(initialEmail);
@@ -126,7 +129,9 @@ export function EmailSignIn({
           ? isStartClub(next)
             ? "Create your club"
             : isRegisterNext(next)
-              ? "Register to play"
+              ? seasonName !== undefined
+                ? `Register for ${seasonName}`
+                : "Register to play"
               : returning
                 ? "Welcome back"
                 : "Continue to DesiAuction"
