@@ -6,6 +6,7 @@ import {
   type PosterSize,
 } from "@desiauction/core";
 
+import { teamInitials } from "../../../../lib/team-initials";
 import { mix, WHITE, withAlpha } from "./poster-color";
 import {
   Backlight,
@@ -389,7 +390,7 @@ export function ResultPanel({
             ctx={ctx}
             size={heroCoin}
             colour={model.teamColor ?? palette.accent}
-            label={monogramOf(model.teamName ?? "")}
+            label={teamInitials(model.teamName ?? "")}
             src={model.teamCrestUrl}
             layer="stamp"
             team
@@ -427,7 +428,7 @@ export function ResultPanel({
             ctx={ctx}
             size={p.coin}
             colour={model.teamColor ?? palette.accent}
-            label={monogramOf(model.teamName ?? "")}
+            label={teamInitials(model.teamName ?? "")}
             src={model.teamCrestUrl}
             layer="stamp"
             team

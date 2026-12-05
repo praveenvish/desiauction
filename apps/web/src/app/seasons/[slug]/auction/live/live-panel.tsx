@@ -167,6 +167,7 @@ export function LivePanel({
       router.refresh();
     }
   };
+  const [releaseOpen, setReleaseOpen] = useState(false);
 
   // DA-06/DA-16: the live room conducts too, so closing the night here follows
   // the same rule as the cockpit — confirm, and if squads are short, take a
@@ -839,7 +840,16 @@ export function LivePanel({
                   ) : null}
                   <Button
                     variant="ghost"
-                    onClick={() => void release()}
+                    onClick={() => {
+                      // A player on the block: handing back now means no bid
+                      // on them until the paddle is claimed again — ask first
+                      // (UX-Q3). Between lots it is harmless and stays one tap.
+                      if (lot !== null) {
+                        setReleaseOpen(true);
+                      } else {
+                        void release();
+                      }
+                    }}
                     loading={commands.pending("release")}
                     data-testid="release-paddle"
                   >
@@ -1156,6 +1166,41 @@ export function LivePanel({
             be undone.
           </p>
         )}
+      </Dialog>
+      <Dialog
+        open={releaseOpen}
+        onClose={() => {
+          setReleaseOpen(false);
+        }}
+        title="Hand back your paddle?"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setReleaseOpen(false);
+              }}
+            >
+              Keep my paddle
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setReleaseOpen(false);
+                void release();
+              }}
+              loading={commands.pending("release")}
+              data-testid="confirm-release"
+            >
+              Hand back paddle
+            </Button>
+          </>
+        }
+      >
+        <p data-testid="release-warning">
+          {lot?.playerName ?? "A player"} is on the block. Without your paddle you can&apos;t bid
+          until you claim it again here.
+        </p>
       </Dialog>
     </div>
   );

@@ -23,6 +23,7 @@ import { CrestImage } from "../../../../../components/team/crest-image";
 
 import type { LotMedia, ResolvedLot } from "../../../../../server/auction/live-summary";
 import { useMoney } from "../../../../../components/money-unit";
+import { teamInitials } from "../../../../../lib/team-initials";
 
 // The public live board: the lot on the block, standings, headline economy
 // tiles and recent sales, ALL derived from the read-only AuctionSnapshot. No
@@ -62,16 +63,7 @@ const BOARD_KICKER: Record<AuctionStatus, string> = {
  * the SCALE is the shared one.
  */
 function crestInitials(team: TeamIdentity | undefined, fallback: string): string {
-  if (team?.shortName != null && team.shortName !== "") {
-    return team.shortName.slice(0, 3).toUpperCase();
-  }
-  return (team?.name ?? fallback)
-    .trim()
-    .split(/\s+/)
-    .slice(0, 3)
-    .map((word) => word.charAt(0))
-    .join("")
-    .toUpperCase();
+  return teamInitials(team?.name ?? fallback, team?.shortName);
 }
 
 /**
