@@ -90,8 +90,8 @@ export default function SecurityPage() {
             icon={<IconLock size={20} weight="duotone" />}
           >
             <p>
-              Sign-in is a one-time code to your email, or a passkey on your device. There is no
-              password stored anywhere to steal.
+              Sign-in is a one-time code sent to your email or mobile, whichever your sign-in screen
+              offers, or a passkey on your device. There is no password stored anywhere to steal.
             </p>
           </SideCard>
           <SideCard

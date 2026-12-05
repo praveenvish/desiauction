@@ -180,7 +180,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "signing-in",
     title: "Signing in, passkeys and account safety",
-    summary: "Email + one-time code, then add a passkey — and keeping your account secure.",
+    summary: "A one-time code, then add a passkey — and keeping your account secure.",
     category: "getting-started",
     readMinutes: 3,
     updatedOn: "2026-09-25",
@@ -188,15 +188,16 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Signing in with a one-time code" },
       {
         kind: "paragraph",
-        text: "DesiAuction signs you in with your email address and a one-time code — no password. Enter your email, and we send a 6-digit code to it. Enter the code and you're in; after that, add a passkey so the next sign-in is a single tap. The first time, we ask your name; it appears on team sheets and the auction stage.",
+        text: "DesiAuction signs you in with a one-time code — no password. Enter your email or mobile number, whichever your sign-in screen offers, and we send a 6-digit code to it. Enter the code and you're in; after that, add a passkey so the next sign-in is a single tap. The first time, we ask your name; it appears on team sheets and the auction stage.",
       },
       {
         kind: "callout",
         tone: "info",
         // The real numbers, from server/auth/otp.ts: CODE_TTL_MS (5 min),
-        // RESEND_COOLDOWN_MS (30s), MAX_PER_HOUR (5), MAX_ATTEMPTS (5). A reader
-        // stuck at the phone step could not previously find out why.
-        text: "A code is valid for five minutes. You can ask for another after 30 seconds, and for up to five in an hour; five wrong entries lock that number briefly. Those limits protect your account — and once you have a passkey you never wait for a code again.",
+        // RESEND_COOLDOWN_MS (30s), MAX_PER_HOUR (5), MAX_ATTEMPTS (5),
+        // WRONG_GUESSES_PER_HOUR (25). A reader stuck at the code step could
+        // not previously find out why.
+        text: "A code is valid for five minutes. You can ask for another after 30 seconds, and for up to five in an hour; five wrong entries lock that code, and a run of wrong entries pauses sign-in for up to an hour. Those limits protect your account — and once you have a passkey you never wait for a code again.",
       },
       { kind: "heading", level: 2, text: "Add a passkey" },
       {
@@ -218,7 +219,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
             text: "See every device signed into your account under {0} → Active sessions, and sign out any you don't recognize.",
             links: [{ text: "Account", href: "/account" }],
           },
-          { text: "Your sign-in email is your way in here — keep that mailbox safe." },
+          { text: "The email or number you sign in with is your way in here — keep it safe." },
         ],
       },
       CONTACT_FOOTER,
@@ -582,7 +583,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
         items: [
           { text: "Open registration from the season's Overview." },
           {
-            text: "Share the register link with players. They sign up with their email and their details.",
+            text: "Share the register link with players. They sign in and fill in their details.",
           },
           { text: "Applications arrive on the Registrations tab for you to approve." },
         ],
@@ -898,7 +899,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Signing up" },
       {
         kind: "paragraph",
-        text: "Your organizer shares a register link. Open it, sign in with your email, and fill in your details. If you started and got interrupted, your draft is saved — come back to the same link and pick up where you left off.",
+        text: "Your organizer shares a register link. Open it, sign in, and fill in your details. If you started and got interrupted, your draft is saved — come back to the same link and pick up where you left off.",
       },
       { kind: "heading", level: 2, text: "What happens next" },
       {
@@ -1273,7 +1274,7 @@ export const FAQS: readonly FaqItem[] = [
   {
     question: "Do players need an email address?",
     answer:
-      "To sign in themselves, yes: sign-in is a one-time code to your email — there's no password to remember. Players without one can be imported into the season by the organizer.",
+      "To sign in themselves, they need the email address or mobile number the sign-in screen asks for: a one-time code goes to it, and there's no password to remember. Players without one can be imported into the season by the organizer.",
   },
   {
     question: "How much does it cost?",

@@ -88,9 +88,12 @@ paddle **before** the night, so a code problem at 8 pm touches as few people as
 possible. If codes fail now: read the web log (as above) and look for
 `auth.otp_send_failed`, which gives the provider's reason, and ask the person
 to check spam. Three failures in ten minutes page (`da-otp-send-failed`,
-ALERTS.md row 10). Someone told "Too many codes": a platform admin opens
-**/admin/people → Clear sign-in code limit**, types their email or number and a
-reason, and they can ask for a new code at once. If owners still cannot get in,
+ALERTS.md row 10). Someone told "Too many codes" or "Too many wrong codes": a
+platform admin opens **/admin/people → Clear sign-in code limit**, types their
+email or number and a reason. That resets **that person's** limit and they can
+ask for a new code at once. It does not reset a **network's** limit (20 codes an
+hour from one address): if several people on the venue Wi-Fi all get "Too many
+codes", ask them to switch to mobile data. If owners still cannot get in,
 switch to paper (below).
 
 ## The disk is full

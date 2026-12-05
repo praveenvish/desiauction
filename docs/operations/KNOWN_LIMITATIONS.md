@@ -31,6 +31,14 @@ dependency. Track closure in [PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md).
   (§24); it is now a stated boundary.
 
 
+- **Sign-in code lock-out is reduced, not removed** (audit 2026-12 SEC-04).
+  The five-codes-an-hour cap counts per contact AND network address, so a
+  stranger on one address no longer blocks the owner elsewhere. But a stranger
+  on the owner's own network (venue Wi-Fi) still shares that address's five,
+  three or more addresses together can reach the per-contact ceiling (15 an
+  hour), and 25 wrong guesses in an hour pause that contact's sign-in. Remedy:
+  a platform admin's **/admin/people → Clear sign-in code limit**, or mobile
+  data for a capped network ([AUCTION_NIGHT](AUCTION_NIGHT.md)).
 - **Free tier caps**: 4 teams / 40 players per tournament (paid tiers publish at GA).
 - **Single host**: self-hosted Postgres 17 and the apps on one VPS (`ops/deploy/docker-compose.production.yml`), backups off the box in S3 Mumbai. No multi-region failover.
 - **No self-serve platform-admin grant**: `platform.admin` is seeded by script only (`seed:admin`); there is no UI to issue it. Intentional (PX-9).

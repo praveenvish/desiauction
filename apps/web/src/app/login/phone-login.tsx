@@ -155,13 +155,13 @@ export function PhoneSignIn({
       sub={
         atStart
           ? isStartClub(next)
-            ? "First, your number — we'll text you a 6-digit code. No password. Then you name your club."
+            ? "First, your number — we'll send you a 6-digit code. No password. Then you name your club."
             : isRegisterNext(next)
-              ? "First, your number — we'll text you a 6-digit code. Then your player details."
+              ? "First, your number — we'll send you a 6-digit code. Then your player details."
               : honoredNext
                 ? "Sign in to continue where you were headed."
                 : returning
-                  ? "Use your passkey, or we'll text you a code."
+                  ? "Use your passkey, or we'll send you a code."
                   : "New here or coming back — one code does both."
           : `We sent a 6-digit code to ${formatPhone(phone)}. It can take up to 30 seconds.`
       }
@@ -235,7 +235,7 @@ export function PhoneSignIn({
               onPaste={pasteDigits}
               onChange={submitWholeCode}
               {...(state.error !== undefined ? { error: state.error } : {})}
-              help="Valid for 5 minutes. Didn't get it? Check your SMS, then resend."
+              help="Valid for 5 minutes. Didn't get it? Check your messages, then resend."
             />
           </>
         )}

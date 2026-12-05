@@ -12,7 +12,7 @@ import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { codeDigest } from "./code-digest";
 import { withSendLock } from "./send-lock";
 import { normalizeEmail } from "./email-change";
-import { DEFAULT_GLOBAL_PER_HOUR, MAX_PER_HOUR_PER_PHONE } from "./otp";
+import { DEFAULT_GLOBAL_PER_HOUR, MAX_PER_HOUR_PER_PHONE, WRONG_GUESSES_PER_HOUR } from "./otp";
 
 /**
  * SIGNING IN WITH A MAILBOX (Phase 1).
@@ -55,12 +55,15 @@ import { DEFAULT_GLOBAL_PER_HOUR, MAX_PER_HOUR_PER_PHONE } from "./otp";
 /** Fifteen minutes, matching email verification — mail is slower than SMS. */
 const CODE_TTL_MS = 15 * 60 * 1000;
 /**
- * Per address AND per requester (IP + browser) — mirrors the phone path's cap
- * (otp.ts, SEC-04): a stranger asking for somebody's mailbox spends their own
- * allowance, not the owner's.
+ * Per mailbox AND client address — mirrors the phone path's cap (otp.ts,
+ * SEC-04): a stranger asking for somebody's mailbox spends the allowance of
+ * their own network address, not the owner's.
  */
 const MAX_PER_HOUR = 5;
-/** The per-address cost backstop shared by every requester (otp.ts). */
+/**
+ * The per-mailbox ceiling shared by every address (otp.ts). Several addresses
+ * together can still reach it; the admin clear is the remedy.
+ */
 const MAX_PER_HOUR_PER_ADDRESS = MAX_PER_HOUR_PER_PHONE;
 /** Per IP, so one host cannot enumerate or spray across many addresses. */
 const MAX_PER_HOUR_PER_IP = 20;
@@ -114,8 +117,6 @@ export async function requestEmailLogin(
   input: {
     email: string;
     requestIp?: string | null;
-    /** The browser asking, hashed (auth/actions.ts `requestDevice`). */
-    requestDevice?: string | null;
     globalPerHour?: number;
   },
 ): Promise<EmailLoginRequest> {
@@ -130,8 +131,6 @@ export async function requestEmailLogin(
     input.requestIp !== undefined && input.requestIp !== null && input.requestIp !== ""
       ? input.requestIp
       : null;
-  const requestDevice =
-    input.requestDevice !== undefined && input.requestDevice !== "" ? input.requestDevice : null;
   return withSendLock(
     db,
     { subject: email, requestIp },
@@ -155,9 +154,6 @@ export async function requestEmailLogin(
             requestIp === null
               ? isNull(emailVerifications.requestIp)
               : eq(emailVerifications.requestIp, requestIp),
-            requestDevice === null
-              ? isNull(emailVerifications.requestDevice)
-              : eq(emailVerifications.requestDevice, requestDevice),
           ),
         )) as [{ count: number }];
       if (count >= MAX_PER_HOUR) {
@@ -234,7 +230,6 @@ export async function requestEmailLogin(
         ...(input.requestIp !== undefined && input.requestIp !== null
           ? { requestIp: input.requestIp }
           : {}),
-        requestDevice,
       });
       return person === undefined
         ? { ok: true, sent: true, email, code, isNew: true }
@@ -248,7 +243,13 @@ export async function requestEmailLogin(
 
 export type EmailLoginResult =
   | { ok: true; personId: string; created: boolean }
-  | { ok: false; reason: "invalid" | "expired" | "locked" | "taken"; attemptsLeft?: number };
+  | {
+      ok: false;
+      reason: "invalid" | "expired" | "locked" | "taken";
+      attemptsLeft?: number;
+      /** With `locked`: the mailbox's hourly guess budget is spent. */
+      exhausted?: boolean;
+    };
 
 /**
  * Consume a code and say who it proves — creating that person if this is a
@@ -298,20 +299,53 @@ export async function verifyEmailLogin(
    * rest are refused without their guess ever being compared. Guarding only the
    * WRONG branch let the right guess in a burst of thousands pass the snapshot
    * read above and consume the code past the cap.
+   *
+   * The mailbox's hourly guess budget (otp.ts WRONG_GUESSES_PER_HOUR) is
+   * checked under the same row lock: the code's row is locked first, so each
+   * guess counts the budget only after the one before it committed.
    */
-  const [reserved] = await db
-    .update(emailVerifications)
-    .set({ attempts: sql`${emailVerifications.attempts} + 1` })
-    .where(
-      and(
-        eq(emailVerifications.id, candidate.id),
-        lt(emailVerifications.attempts, MAX_ATTEMPTS),
-        isNull(emailVerifications.consumedAt),
-      ),
-    )
-    .returning({ attempts: emailVerifications.attempts });
-  if (reserved === undefined) {
+  const reserved = await db.transaction(async (tx) => {
+    const [held] = await tx
+      .select({ id: emailVerifications.id })
+      .from(emailVerifications)
+      .where(
+        and(
+          eq(emailVerifications.id, candidate.id),
+          lt(emailVerifications.attempts, MAX_ATTEMPTS),
+          isNull(emailVerifications.consumedAt),
+        ),
+      )
+      .for("update");
+    if (held === undefined) {
+      return "lost" as const;
+    }
+    const [{ wrong }] = (await tx
+      .select({
+        wrong: sql<number>`coalesce(sum(${emailVerifications.attempts} - case when ${emailVerifications.consumedAt} is null then 0 else 1 end), 0)::int`,
+      })
+      .from(emailVerifications)
+      .where(
+        and(
+          eq(emailVerifications.email, email),
+          eq(emailVerifications.purpose, "login"),
+          gt(emailVerifications.createdAt, new Date(Date.now() - 60 * 60 * 1000)),
+        ),
+      )) as [{ wrong: number }];
+    if (wrong >= WRONG_GUESSES_PER_HOUR) {
+      return "exhausted" as const;
+    }
+    const [row] = await tx
+      .update(emailVerifications)
+      .set({ attempts: sql`${emailVerifications.attempts} + 1` })
+      .where(eq(emailVerifications.id, candidate.id))
+      .returning({ attempts: emailVerifications.attempts });
+    return row === undefined ? ("lost" as const) : row;
+  });
+  if (reserved === "lost") {
     return { ok: false, reason: "locked" };
+  }
+  if (reserved === "exhausted") {
+    return { ok: false, reason: "locked", exhausted: true };
   }
   if (candidate.codeHash !== codeDigest("email:login", email, input.code)) {
     if (reserved.attempts >= MAX_ATTEMPTS) {

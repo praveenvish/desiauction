@@ -222,7 +222,11 @@ void rehydrateRunningAuctions()
     logger.error({ err: error }, "auction rehydration failed — falling back to lazy load");
   })
   .finally(() => {
-    server.listen({ host: "0.0.0.0", port: env.PORT }).catch((error: unknown) => {
+    // Loopback in development (audit 2026-12, SEC-S1): a dev engine on a laptop
+    // must not answer the café Wi-Fi. The image sets NODE_ENV=production, so
+    // containers still bind every interface, as the compose network needs.
+    const host = env.NODE_ENV === "development" ? "127.0.0.1" : "0.0.0.0";
+    server.listen({ host, port: env.PORT }).catch((error: unknown) => {
       void die("engine failed to bind", error);
     });
   });
