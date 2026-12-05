@@ -44,6 +44,7 @@ import { StatusRibbon } from "../status-ribbon";
 import { useAuctionSocket } from "../use-auction-socket";
 import { useCeremonySound } from "../use-ceremony-sound";
 import { useHydrated } from "../../../../../lib/use-hydrated";
+import { ClaimPaddleForm, HandBackPaddle } from "./paddle-desk";
 import "./live.css";
 import { useMoney } from "../../../../../components/money-unit";
 
@@ -87,7 +88,6 @@ export function LivePanel({
   // The device being offline is as good a reason to stop taking bids as the
   // socket being down — both mean the snapshot on screen is a memory.
   const readOnly = stale;
-  const [claimTeam, setClaimTeam] = useState(view.myPaddle?.teamId ?? "");
   /**
    * DA: ONE global `busy` flag used to disable every button on the page while
    * any command was in flight — including the gavel. Waiting on "Queue lots"
@@ -145,15 +145,9 @@ export function LivePanel({
   const myPaddle =
     view.myPaddles.find((entry) => entry.paddleId === activePaddleId) ?? view.myPaddle;
 
-  // PROD-03: an owner granted exactly one team has nothing to choose — the
-  // team is pre-selected, so claiming is one tap. Two or more still choose.
-  const grantedTeamIds = view.myGrantTeamIds.filter((id) =>
-    view.teams.some((team) => team.id === id),
-  );
-  const claimChoice =
-    claimTeam !== "" ? claimTeam : grantedTeamIds.length === 1 ? (grantedTeamIds[0] ?? "") : "";
-  const claim = async () => {
-    if (await send("claim", "ClaimPaddle", { teamId: claimChoice }, "Paddle claimed")) {
+  // PROD-03: the one-tap claim lives in ClaimPaddleForm (paddle-desk.tsx).
+  const claim = async (teamId: string) => {
+    if (await send("claim", "ClaimPaddle", { teamId }, "Paddle claimed")) {
       router.refresh();
       // The claim form sits at the foot of the room and the paddle at its
       // head: on a phone the owner was left ~2,000px below the Raise button.
@@ -174,7 +168,6 @@ export function LivePanel({
       router.refresh();
     }
   };
-  const [releaseOpen, setReleaseOpen] = useState(false);
 
   // DA-06/DA-16: the live room conducts too, so closing the night here follows
   // the same rule as the cockpit — confirm, and if squads are short, take a
@@ -606,7 +599,7 @@ export function LivePanel({
                       {/* The team names the figures below; the night's
                             count is its own sentence (round-5 review: "Mumbai
                             Mavericks · 30 sold" read as Mumbai's 30). */}
-                      {myOutcome.teamName}. The night: {soldCount} sold · {unsoldCount} unsold. Your
+                      {myOutcome.teamName}. The night: {soldCount} sold · {unsoldCount} passed. Your
                       squad is below, open.
                     </p>
                     <dl className="live-over-figures" data-testid="live-over-mine">
@@ -639,7 +632,7 @@ export function LivePanel({
                   </>
                 ) : (
                   <p className="competitions-hint">
-                    {soldCount} sold · {unsoldCount} unsold. Every squad below is final.
+                    {soldCount} sold · {unsoldCount} passed. Every squad below is final.
                   </p>
                 )}
                 {view.viewer.canConduct ? (
@@ -845,50 +838,19 @@ export function LivePanel({
                       ))}
                     </Select>
                   ) : null}
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      // A player on the block: handing back now means no bid
-                      // on them until the paddle is claimed again — ask first
-                      // (UX-Q3). Between lots it is harmless and stays one tap.
-                      if (lot !== null) {
-                        setReleaseOpen(true);
-                      } else {
-                        void release();
-                      }
-                    }}
+                  <HandBackPaddle
+                    onBlock={lot !== null}
+                    playerName={lot?.playerName ?? null}
+                    onRelease={() => void release()}
                     loading={commands.pending("release")}
-                    data-testid="release-paddle"
-                  >
-                    Hand back paddle
-                  </Button>
+                  />
                 </div>
               ) : grantedTeams.length > 0 ? (
-                <div className="date-row">
-                  <Select
-                    label="Team"
-                    name="claimTeam"
-                    value={claimChoice}
-                    onChange={(event) => {
-                      setClaimTeam(event.target.value);
-                    }}
-                  >
-                    <option value="">Choose…</option>
-                    {grantedTeams.map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {team.name}
-                      </option>
-                    ))}
-                  </Select>
-                  <Button
-                    onClick={() => void claim()}
-                    loading={commands.pending("claim")}
-                    disabled={claimChoice === ""}
-                    data-testid="claim-paddle"
-                  >
-                    Claim paddle
-                  </Button>
-                </div>
+                <ClaimPaddleForm
+                  teams={grantedTeams}
+                  onClaim={(teamId) => void claim(teamId)}
+                  loading={commands.pending("claim")}
+                />
               ) : (
                 /* DERIVED, not asserted. This told a freshly-accepted owner to
                    "accept your owner invitation" — the act they had just
@@ -1169,45 +1131,10 @@ export function LivePanel({
           </>
         ) : (
           <p data-testid="complete-summary">
-            {snapshot?.lotsResolved ?? 0} of {snapshot?.lotsTotal ?? 0} lots resolved. This cannot
-            be undone.
+            {snapshot?.lotsResolved ?? 0} of {snapshot?.lotsTotal ?? 0} players done. This cannot be
+            undone.
           </p>
         )}
-      </Dialog>
-      <Dialog
-        open={releaseOpen}
-        onClose={() => {
-          setReleaseOpen(false);
-        }}
-        title="Hand back your paddle?"
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setReleaseOpen(false);
-              }}
-            >
-              Keep my paddle
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setReleaseOpen(false);
-                void release();
-              }}
-              loading={commands.pending("release")}
-              data-testid="confirm-release"
-            >
-              Hand back paddle
-            </Button>
-          </>
-        }
-      >
-        <p data-testid="release-warning">
-          {lot?.playerName ?? "A player"} is on the block. Without your paddle you can&apos;t bid
-          until you claim it again here.
-        </p>
       </Dialog>
     </div>
   );

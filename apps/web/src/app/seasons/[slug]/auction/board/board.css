@@ -883,178 +883,207 @@
    size on the board is in `cqw` of that frame rather than `vw` of the window,
    so the scaled frame is the 1080p frame exactly. Portrait and phones keep the
    ordinary scrolling page. `tan(atan2(a, b))` is a/b as a plain number — the
-   one way CSS can divide two lengths for `scale()` without script. */
-.board-frame {
-  container-type: inline-size;
-}
-@media (orientation: landscape) and (min-width: 1024px) {
-  .board-fit {
-    position: fixed;
-    inset: 0;
-    overflow: hidden;
-    background: var(--surface-sunken);
-  }
-  .board-frame {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 1920px;
-    height: 1080px;
-    transform: translate(-50%, -50%)
-      scale(min(tan(atan2(100vw, 1920px)), tan(atan2(100dvh, 1080px))));
-  }
-  .board {
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-  }
-  /* If anything has to give at projector size it is the sales HISTORY, never
-     the standings and never the lot on the block. */
-  .board-recent {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .board-recent-list {
-    min-height: 0;
-    overflow: hidden;
-  }
+   one way CSS can divide two lengths for `scale()` without script.
 
-  /* A LOT ON THE BLOCK COSTS 297px, and it is worth every one of them — but it
+   Audit B review: the fit starts at 1280 wide — below that a landscape tablet
+   keeps the scrolling page, where a 1920 frame scaled under 0.53 would turn
+   the type to dust. The container lives INSIDE the fit, so the scrolling page
+   resolves `cqw` against the viewport as before. And a browser that cannot
+   divide lengths (no `tan(atan2())`) gets the scrolling page too, rather than
+   an unscaled 1920x1080 frame cropped by `overflow: hidden`. */
+@media (orientation: landscape) and (min-width: 1280px) {
+  @supports (transform: scale(tan(atan2(1px, 2px)))) {
+    .board-fit {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: var(--surface-sunken);
+    }
+    .board-frame {
+      container-type: inline-size;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 1920px;
+      height: 1080px;
+      transform: translate(-50%, -50%)
+        scale(min(tan(atan2(100vw, 1920px)), tan(atan2(100dvh, 1080px))));
+    }
+    .board {
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    /* If anything has to give at projector size it is the sales HISTORY, never
+     the standings and never the lot on the block. */
+    .board-recent {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .board-recent-list {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* A LOT ON THE BLOCK COSTS 297px, and it is worth every one of them — but it
      has to come out of somewhere or the bottom row of standings is sliced in
      half (measured: content 1212 against a 1080 frame, the last team card
      ending at 1164). It comes out of the chrome around the numbers, not the
      numbers: tighter gutters, tighter tiles, and the headline figures stepping
      from 64px to 40px for the duration of the lot — still 5m of legibility,
      while the player's name and the live price carry the wall. */
-  .board:has(.board-block) {
-    gap: 22px;
-    padding: 30px clamp(20px, 4cqw, 48px);
-  }
-  .board:has(.board-block) .board-tile {
-    padding: 14px 22px;
-    gap: 4px;
-  }
-  .board:has(.board-block) .board-tile-value {
-    font-size: var(--display-sm-size);
-  }
-  .board:has(.board-block) .board-block-name {
-    font-size: clamp(var(--text-3xl-size), 4.4cqw, var(--display-lg-size));
-  }
-  .board:has(.board-block) .board-block {
-    padding: 22px 28px;
-  }
-  /* The room is watching the block, not the history: the headline tiles stand
+    .board:has(.board-block) {
+      gap: 22px;
+      padding: 30px clamp(20px, 4cqw, 48px);
+    }
+    .board:has(.board-block) .board-tile {
+      padding: 14px 22px;
+      gap: 4px;
+    }
+    .board:has(.board-block) .board-tile-value {
+      font-size: var(--display-sm-size);
+    }
+    .board:has(.board-block) .board-block-name {
+      font-size: clamp(var(--text-3xl-size), 4.4cqw, var(--display-lg-size));
+    }
+    .board:has(.board-block) .board-block {
+      padding: 22px 28px;
+    }
+    /* The room is watching the block, not the history: the headline tiles stand
      down for the duration of a lot (as the recent sales already do) and come
      back between lots, which is when they are read. */
-  .board:has(.board-block) .board-tiles {
-    display: none;
-  }
-  .board:has(.board-block) .board-title {
-    font-size: var(--display-md-size);
-  }
-  /* With a lot open, a full-size card (up to six teams) tightens its chrome
+    .board:has(.board-block) .board-tiles {
+      display: none;
+    }
+    .board:has(.board-block) .board-title {
+      font-size: var(--display-md-size);
+    }
+    /* With a lot open, a full-size card (up to six teams) tightens its chrome
      and sets Spent and Squad on one line, so a two-line franchise name still
      ends inside the 1080 frame (it ended at y=1101 with three teams). */
-  .board:has(.board-block) .board-section-title {
-    margin-bottom: 8px;
-  }
-  .board:has(.board-block) .board-team {
-    gap: 8px;
-    padding: 14px 18px;
-  }
-  .board:has(.board-block) .board-team-stats {
-    display: flex;
-    gap: 24px;
-    padding-top: 8px;
-  }
-  .board:has(.board-block) .board-team-stats > div {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-  .board:has(.board-block) .board-team-stats dd {
-    margin: 0;
-  }
-  .board:has(.board-block) .board-purse-value {
-    line-height: 1.05;
-  }
-  .board:has(.board-block) .board-team-faces {
-    display: none;
-  }
+    .board:has(.board-block) .board-section-title {
+      margin-bottom: 8px;
+    }
+    .board:has(.board-block) .board-team {
+      gap: 8px;
+      padding: 14px 18px;
+    }
+    .board:has(.board-block) .board-team-stats {
+      display: flex;
+      gap: 24px;
+      padding-top: 8px;
+    }
+    .board:has(.board-block) .board-team-stats > div {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .board:has(.board-block) .board-team-stats dd {
+      margin: 0;
+    }
+    .board:has(.board-block) .board-purse-value {
+      line-height: 1.05;
+    }
+    .board:has(.board-block) .board-team-faces {
+      display: none;
+    }
 
-  /* UX-04: THE STANDINGS ALWAYS FIT. A 220px auto-fit grid put 10 teams in
+    /* UX-04: THE STANDINGS ALWAYS FIT. A 220px auto-fit grid put 10 teams in
      three rows of 250px half-cards under the lot, the last three off the
      frame. Up to six teams the card stays as it is (one row). From seven, the
      grid is two rows deep whatever the count — `--board-cols` is half the
      teams, set by the panel — and each card is a compact row: crest and name
      on one line, purse and the squad's numbers under it. The faces stand
      down; Recent sales carries them between lots. */
-  .board-team-grid[data-density="compact"] {
-    grid-template-columns: repeat(var(--board-cols, 5), minmax(0, 1fr));
-    gap: 12px;
-  }
-  .board-team-grid[data-density="compact"] .board-team {
-    gap: 4px;
-    padding: 10px 16px;
-  }
-  .board-team-grid[data-density="compact"] .board-team-name {
-    overflow: hidden;
-    font-size: var(--text-2xl-size);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .board-team-grid[data-density="compact"] .board-paddle {
-    height: 26px;
-    font-size: var(--text-sm-size);
-  }
-  .board-team-grid[data-density="compact"] .board-team-faces {
-    display: none;
-  }
-  .board-team-grid[data-density="compact"] .board-purse-value {
-    font-size: var(--text-2xl-size);
-    line-height: 1.2;
-  }
-  /* Purse and its label share one baseline: a card is three lines tall. */
-  .board-team-grid[data-density="compact"] .board-team-purse {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 10px;
-  }
-  .board-team-grid[data-density="compact"] .board-purse-label,
-  .board-team-grid[data-density="compact"] .board-team-stats dt {
-    line-height: 1.1;
-    letter-spacing: 0.06em;
-  }
-  .board-team-grid[data-density="compact"] .board-crest {
-    --board-crest: 34px;
-  }
-  /* Ten teams under a lot: the identity line under the title stands down for
-     the lot (the title stays) so both rows of standings end inside 1080. */
-  .board:has(.board-block):has(.board-team-grid[data-density="compact"]) .board-sub {
-    display: none;
-  }
-  .board:has(.board-team-grid[data-density="compact"]) .board-block-body {
-    gap: 12px;
-  }
-  .board:has(.board-team-grid[data-density="compact"]) .board-block-row {
-    padding-top: 12px;
-  }
-  .board-team-grid[data-density="compact"] .board-team-stats {
-    display: flex;
-    gap: 16px;
-    padding-top: 6px;
-  }
-  .board-team-grid[data-density="compact"] .board-team-stats > div {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-  .board-team-grid[data-density="compact"] .board-team-stats dd {
-    margin: 0;
-    font-size: var(--text-xl-size);
+    .board-team-grid[data-density="compact"] {
+      grid-template-columns: repeat(var(--board-cols, 5), minmax(0, 1fr));
+      gap: 12px;
+    }
+    .board-team-grid[data-density="compact"] .board-team {
+      gap: 4px;
+      padding: 10px 16px;
+    }
+    /* One line on the fitted frame at every density: a 40-letter franchise
+       wrapped to three lines in a four-team grid and pushed the card's
+       bottom row off a 1080 frame (audit B review, 4 teams). */
+    .board-team-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .board-team-grid[data-density="compact"] .board-team-name {
+      overflow: hidden;
+      font-size: var(--text-2xl-size);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .board-team-grid[data-density="compact"] .board-paddle {
+      height: 26px;
+      font-size: var(--text-sm-size);
+    }
+    .board-team-grid[data-density="compact"] .board-team-faces {
+      display: none;
+    }
+    .board-team-grid[data-density="compact"] .board-purse-value {
+      font-size: var(--text-2xl-size);
+      line-height: 1.2;
+    }
+    /* Purse and its label share one baseline: a card is three lines tall. */
+    .board-team-grid[data-density="compact"] .board-team-purse {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 10px;
+    }
+    .board-team-grid[data-density="compact"] .board-purse-label,
+    .board-team-grid[data-density="compact"] .board-team-stats dt {
+      line-height: 1.1;
+      letter-spacing: 0.06em;
+    }
+    .board-team-grid[data-density="compact"] .board-crest {
+      --board-crest: 34px;
+    }
+    /* Under a lot the identity line under the title stands down (the title
+     stays), so the standings end inside 1080 — with ten teams, and with four
+     under a player whose name takes two lines (audit B review). */
+    .board:has(.board-block) .board-sub {
+      display: none;
+    }
+    .board:has(.board-team-grid[data-density="compact"]) .board-block-body {
+      gap: 12px;
+    }
+    /* Two rows of standings leave the lot less height: a name that takes two
+       lines is set a size smaller so it still ends inside 1080. */
+    .board:has(.board-team-grid[data-density="compact"]) .board-block-name {
+      font-size: 3.2cqw;
+    }
+    .board:has(.board-block):has(.board-team-grid[data-density="compact"]) {
+      gap: 20px;
+    }
+    /* …and the "Team standings" label stands down for the lot (it stays for
+       the ear: the section keeps its aria-label). */
+    .board:has(.board-block) .board-standings:has([data-density="compact"]) .board-section-title {
+      display: none;
+    }
+    .board:has(.board-team-grid[data-density="compact"]) .board-block-row {
+      padding-top: 12px;
+    }
+    .board-team-grid[data-density="compact"] .board-team-stats {
+      display: flex;
+      gap: 16px;
+      padding-top: 6px;
+    }
+    .board-team-grid[data-density="compact"] .board-team-stats > div {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .board-team-grid[data-density="compact"] .board-team-stats dd {
+      margin: 0;
+      font-size: var(--text-xl-size);
+    }
   }
 }
 

@@ -92,4 +92,17 @@ describe("parseAuctionSetup — bid increment", () => {
       );
     }
   });
+
+  it("refuses a step bigger than the purse less the default base price, and names the limit", () => {
+    // Purse 1,000, base 10: a team that opened at 10 could never raise by 995.
+    const over = parseAuctionSetup(form({ bidIncrement: "995" }), "points");
+    expect(over.ok).toBe(false);
+    if (!over.ok) {
+      expect(over.fieldErrors["bidIncrement"]).toBe(
+        "The bid increment can't be more than the purse less the default base price (990 pts).",
+      );
+    }
+    const edge = parseAuctionSetup(form({ bidIncrement: "990" }), "points");
+    expect(edge.ok).toBe(true);
+  });
 });

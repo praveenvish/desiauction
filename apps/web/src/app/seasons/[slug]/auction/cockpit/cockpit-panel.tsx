@@ -707,7 +707,12 @@ export function CockpitPanel({ slug, view }: { slug: string; view: CockpitView }
           !offline
         }
       />
-      <AuctionAnnouncer snapshot={snapshot} ceremony={ceremony} remainingMs={remainingMs} />
+      <AuctionAnnouncer
+        snapshot={snapshot}
+        ceremony={ceremony}
+        remainingMs={remainingMs}
+        vocabulary="desk"
+      />
       {/* One sticky bar, not two. The shell's header and this ribbon both stuck
           at top: 0 and overlapped; the ribbon belongs in the header, which is
           where /spectate has carried it since PX-6. */}
@@ -749,6 +754,7 @@ export function CockpitPanel({ slug, view }: { slug: string; view: CockpitView }
               lotMedia={view.lotMedia}
               resolved={feed.resolved}
               teams={view.teams}
+              vocabulary="desk"
             />
           )}
           {/* THE NIGHT, CLOSED IN ONE CARD (2026-09-28). The finished cockpit

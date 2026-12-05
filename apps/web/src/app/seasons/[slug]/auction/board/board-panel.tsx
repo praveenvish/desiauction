@@ -2,7 +2,7 @@
 
 import { lotSeed } from "../../../../../lib/player-seed";
 import { roleLabeller } from "../../../../../lib/role-label";
-import { type AuctionStatus, type CeremonyState } from "@desiauction/core";
+import { type AuctionSnapshot, type AuctionStatus } from "@desiauction/core";
 import {
   GoldDrift,
   PlayerImage,
@@ -19,6 +19,13 @@ import { useLiveFeed } from "../live-experience";
 import { purseRowKey, teamPurseRows, type TeamIdentity } from "../purse-board";
 import { useAuctionSocket } from "../use-auction-socket";
 import { useCeremonySound } from "../use-ceremony-sound";
+import {
+  VERDICT_HOLD_START,
+  advanceVerdictHold,
+  expireVerdictHold,
+  heldVerdict,
+  type VerdictHold,
+} from "./verdict-hold";
 import { BrandLockup } from "../../../../../components/shell/brand";
 import { SoundToggle } from "../../../../../components/shell/sound-toggle";
 import { CrestImage } from "../../../../../components/team/crest-image";
@@ -126,34 +133,34 @@ function BoardCrest({
  * player the instant the hammer fell — the loudest moment of the night happened
  * on phones, never on the wall. A sale or a pass now holds the full frame for
  * about five seconds: who, for how much, to whom. It is cut short by the next
- * lot opening, and it never replays a verdict that was already on the record
- * when this screen connected (a projector switched on mid-night is not a sale).
+ * player opening or an undo, and it never replays a verdict that was already on
+ * the record when this screen connected, nor one whose five seconds already
+ * ran (see `verdict-hold.ts`).
  */
 const VERDICT_HOLD_MS = 5000;
 
-function useVerdictHold(ceremony: CeremonyState, connected: boolean): boolean {
-  // The moment already on screen when the board connected — never replayed.
-  const [firstKey, setFirstKey] = useState<string | null>(null);
-  if (connected && firstKey === null) {
-    setFirstKey(ceremony.key);
+function useVerdictHold(snapshot: AuctionSnapshot | null): AuctionSnapshot["lastOutcome"] {
+  const [hold, setHold] = useState<VerdictHold>(VERDICT_HOLD_START);
+  const next = advanceVerdictHold(hold, snapshot);
+  if (next !== hold) {
+    setHold(next);
   }
-  // A verdict whose five seconds have run out.
-  const [expiredKey, setExpiredKey] = useState<string | null>(null);
-  const key = ceremony.key;
-  const isVerdict = ceremony.phase === "sold" || ceremony.phase === "unsold";
-  const fresh = firstKey !== null && key !== firstKey;
+  // Keyed on the held SEQ alone: a pause, resume or recovery inside the five
+  // seconds changes the ceremony but not this, so the timer is never cancelled
+  // and restarted into a replay.
+  const held = next.held;
   useEffect(() => {
-    if (!isVerdict || !fresh) {
+    if (held === null) {
       return undefined;
     }
     const timer = setTimeout(() => {
-      setExpiredKey(key);
+      setHold((prev) => expireVerdictHold(prev, held));
     }, VERDICT_HOLD_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [key, isVerdict, fresh]);
-  return isVerdict && fresh && key !== expiredKey;
+  }, [held]);
+  return heldVerdict(next, snapshot);
 }
 
 export function BoardPanel({
@@ -219,7 +226,7 @@ export function BoardPanel({
   const { snapshot, remainingMs, ceremony, stale, offline } = useAuctionSocket(wsUrl);
   useCeremonySound({ ceremony, remainingMs, lotId: snapshot?.currentLot?.lotId ?? null });
   const feed = useLiveFeed(resolved, snapshot);
-  const verdictHeld = useVerdictHold(ceremony, snapshot !== null);
+  const verdict = useVerdictHold(snapshot);
 
   const soldLots = feed.resolved.filter((entry) => entry.status === "sold");
   const unsoldCount = feed.resolved.filter((entry) => entry.status === "unsold").length;
@@ -368,15 +375,6 @@ export function BoardPanel({
   const face = lot === null ? null : (lotMedia[lot.lotId] ?? null);
   const facePhoto = face?.photoUrl ?? null;
   const faceNumber = face?.number ?? null;
-  // The held verdict: only between lots, only for a sale or a pass.
-  const lastOutcome = snapshot?.lastOutcome ?? null;
-  const verdict =
-    verdictHeld &&
-    lot === null &&
-    lastOutcome !== null &&
-    (lastOutcome.kind === "sold" || lastOutcome.kind === "unsold")
-      ? lastOutcome
-      : null;
   // 7+ franchises: the compact row, two rows deep however many there are (UX-04).
   const compactTeams = teamIdentities.length >= 7;
   const seconds = remainingMs === null ? null : Math.max(0, Math.ceil(remainingMs / 1000));
@@ -665,7 +663,7 @@ export function BoardPanel({
                 </div>
               </dl>
               <p className="board-doors-watch">
-                <span className="board-doors-watch-label">Follow every lot on your phone</span>
+                <span className="board-doors-watch-label">Follow every player on your phone</span>
                 <span className="board-doors-watch-url">{watchUrl}</span>
               </p>
             </section>
