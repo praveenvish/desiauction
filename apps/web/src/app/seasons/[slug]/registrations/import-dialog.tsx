@@ -831,6 +831,7 @@ export function ImportDialog({
                       flagged={flagged}
                       withoutPhone={preview.withoutPhone ?? 0}
                       withoutRole={preview.withoutRole ?? 0}
+                      repeatedNames={preview.repeatedNames ?? []}
                       realPhones={realPhones}
                       onRealPhones={setRealPhones}
                     />

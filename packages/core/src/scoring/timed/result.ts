@@ -32,11 +32,13 @@ export function deriveTimedResult(state: TimedState): DerivedResult | null {
       : null;
   }
   const diff = state.points.home - state.points.away;
+  // "1 goal" / "1 point", not "1 goals" (QA-N1).
+  const unit = state.format && timedSport(state.format) === "basketball" ? "point" : "goal";
   return {
     outcome: diff > 0 ? "home_win" : diff < 0 ? "away_win" : "tie",
     winnerTeamId: diff ? state.teams[diff > 0 ? "home" : "away"] : null,
     marginText: diff
-      ? `${String(Math.abs(diff))} ${state.format && timedSport(state.format) === "basketball" ? "points" : "goals"}`
+      ? `${String(Math.abs(diff))} ${unit}${Math.abs(diff) === 1 ? "" : "s"}`
       : "Match tied",
     method: null,
   };

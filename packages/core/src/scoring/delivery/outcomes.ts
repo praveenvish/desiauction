@@ -14,6 +14,10 @@ function winner(
     method,
   };
 }
+/** "1 wicket", "4 wickets": a margin of one is singular (QA-N1). */
+function counted(count: number, unit: string): string {
+  return `${String(count)} ${unit}${count === 1 ? "" : "s"}`;
+}
 function boundaryCount(innings: readonly InningsState[], teamId: string): number {
   return innings
     .filter((innings) => innings.battingTeamId === teamId)
@@ -43,11 +47,16 @@ export function resultOf(state: MatchState): DerivedResult | null {
     return winner(
       state,
       chase.battingTeamId,
-      `by ${String(format.wicketsPerInnings - chase.wickets)} wickets`,
+      `by ${counted(format.wicketsPerInnings - chase.wickets, "wicket")}`,
       method,
     );
   if (chase.runs < target - 1)
-    return winner(state, first.battingTeamId, `by ${String(target - 1 - chase.runs)} runs`, method);
+    return winner(
+      state,
+      first.battingTeamId,
+      `by ${counted(target - 1 - chase.runs, "run")}`,
+      method,
+    );
   const superOvers = state.innings.filter((innings) => innings.superOver);
   if (superOvers.length > 0) {
     if (superOvers.length % 2 !== 0 || superOvers.some((innings) => !innings.closed)) return null;

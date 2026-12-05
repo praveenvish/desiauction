@@ -1333,30 +1333,33 @@ export function RegistrationDashboardPanel({
                 <tr>
                   <th className="pd-col-check">
                     {rows.length > 0 ? (
-                      <input
-                        type="checkbox"
-                        className="pd-row-check"
-                        aria-label="Select all on page"
-                        title="Select all on this page"
-                        checked={allOnPageSelected}
-                        onChange={() => {
-                          setSelected((prev) => {
-                            const next = new Map(prev);
-                            if (allOnPageSelected) {
-                              rows.forEach((row) => next.delete(row.id));
-                            } else {
-                              rows.forEach((row) => {
-                                next.set(row.id, {
-                                  id: row.id,
-                                  number: row.number,
-                                  name: row.name,
+                      // A 44px hit area round a small box (UX-11).
+                      <label className="pd-check-hit">
+                        <input
+                          type="checkbox"
+                          className="pd-row-check"
+                          aria-label="Select all on page"
+                          title="Select all on this page"
+                          checked={allOnPageSelected}
+                          onChange={() => {
+                            setSelected((prev) => {
+                              const next = new Map(prev);
+                              if (allOnPageSelected) {
+                                rows.forEach((row) => next.delete(row.id));
+                              } else {
+                                rows.forEach((row) => {
+                                  next.set(row.id, {
+                                    id: row.id,
+                                    number: row.number,
+                                    name: row.name,
+                                  });
                                 });
-                              });
-                            }
-                            return next;
-                          });
-                        }}
-                      />
+                              }
+                              return next;
+                            });
+                          }}
+                        />
+                      </label>
                     ) : (
                       <VisuallyHidden>Select</VisuallyHidden>
                     )}
@@ -2110,13 +2113,16 @@ function PlayerRow({
       }}
     >
       <td className="pd-col-check">
-        <input
-          type="checkbox"
-          className="pd-row-check"
-          aria-label={`Select ${personLabel(row)}`}
-          checked={checked}
-          onChange={onToggle}
-        />
+        {/* A 44px hit area round a small box (UX-11): the box alone was 20px. */}
+        <label className="pd-check-hit">
+          <input
+            type="checkbox"
+            className="pd-row-check"
+            aria-label={`Select ${personLabel(row)}`}
+            checked={checked}
+            onChange={onToggle}
+          />
+        </label>
       </td>
       <td className="pd-col-player">
         <div className="pd-player">

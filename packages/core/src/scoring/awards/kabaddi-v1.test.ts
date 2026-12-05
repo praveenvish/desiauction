@@ -20,7 +20,7 @@ function line(
 const winner: DerivedResult = {
   outcome: "home_win",
   winnerTeamId: "home",
-  marginText: "1 points",
+  marginText: "1 point",
   method: null,
 };
 const candidate = (id: string, teamId: string, points: number, code = "raid_points") => ({

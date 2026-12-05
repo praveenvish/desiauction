@@ -27,6 +27,7 @@ import {
   LABEL,
   NIGHT,
   Portrait,
+  fitLines,
   fitSize,
   monogramFor,
   splitPrice,
@@ -818,9 +819,17 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
   const priceWord = model.outcome === "pool" ? "BASE" : null;
   const barLabel = model.teamName === null ? null : VERDICT[model.outcome];
   const barLine = model.teamName ?? model.outcomeLine ?? VERDICT[model.outcome];
-  const nameSize = fitSize(model.name, room - L.pad, L.name, Math.round(L.name * 0.5));
+  const nameRoom = room - L.pad;
+  const nameSize = fitLines(
+    model.name,
+    nameRoom,
+    L.name,
+    Math.round(L.name * 0.6),
+    Math.round(L.name * 0.4),
+  );
   const priceRoom =
     price === null ? 0 : estimateTextWidth(price, L.price) + (priceWord === null ? 0 : L.price);
+  const barRoom = room - priceRoom - L.pad * 1.4;
   const sub = [model.roleLine.toUpperCase(), model.lotLabel]
     .filter((part): part is string => part !== null && part !== "")
     .join("  ·  ");
@@ -893,6 +902,7 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
             <div
               style={{
                 display: "flex",
+                width: nameRoom,
                 fontFamily: FACE,
                 fontSize: nameSize,
                 lineHeight: 1.12,
@@ -914,8 +924,10 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              height: L.bar,
-              padding: `0 ${String(Math.round(L.pad * 0.5))}px`,
+              // At least the bar; a team name on two lines makes it taller
+              // rather than spilling over the name card (UX-08).
+              minHeight: L.bar,
+              padding: `${String(Math.round(L.bar * 0.12))}px ${String(Math.round(L.pad * 0.5))}px`,
               backgroundImage: `linear-gradient(90deg, ${tones.shade}, ${INK})`,
               borderLeft: `${String(Math.round(L.pad * 0.2))}px solid ${tones.base}`,
             }}
@@ -932,12 +944,14 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
               <div
                 style={{
                   display: "flex",
+                  width: barRoom,
                   fontFamily: FACE,
-                  fontSize: fitSize(
+                  fontSize: fitLines(
                     barLine,
-                    room - priceRoom - L.pad * 1.4,
+                    barRoom,
                     Math.round(L.bar * 0.36),
-                    Math.round(L.bar * 0.2),
+                    Math.round(L.bar * 0.24),
+                    Math.round(L.bar * 0.18),
                   ),
                   lineHeight: 1.15,
                   color: "#FFFFFF",

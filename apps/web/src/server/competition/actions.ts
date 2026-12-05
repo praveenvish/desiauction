@@ -24,6 +24,7 @@ import {
   type ImportFieldOption,
   type CsvRowError,
   type PlaceholderPhone,
+  type RepeatedName,
   type DateOrder,
   type DetectedMapping,
   type ImportPolicy,
@@ -2797,6 +2798,11 @@ export interface ImportPreview {
    * organizer sees each one by name and can say "that one is real".
    */
   placeholders?: PlaceholderPhone[];
+  /**
+   * Names more than one importable row shares (QA-03) — imported as separate
+   * players, but said first, since a Form export often holds one person twice.
+   */
+  repeatedNames?: RepeatedName[];
   /** Valid players arriving with no phone at all — club-only (0104). */
   withoutPhone?: number;
   /** Valid players arriving with no role — set before approving. */
@@ -3189,6 +3195,14 @@ export async function importPreviewAction(
     errors,
     unplaced,
     placeholders: result.placeholders,
+    // Only rows that will import: a copy the stored screen refused is no
+    // longer half of a pair.
+    repeatedNames: result.repeatedNames
+      .map((entry) => ({
+        ...entry,
+        lines: entry.lines.filter((line) => screened.rows.some((row) => row.line === line)),
+      }))
+      .filter((entry) => entry.lines.length > 1),
     withoutPhone: screened.rows.filter((row) => row.phone === null).length,
     withoutRole: screened.rows.filter((row) => row.role === "").length,
     photoLinks: screened.rows.filter((row) => row.photoDriveId !== null).length,

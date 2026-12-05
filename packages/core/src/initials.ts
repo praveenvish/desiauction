@@ -49,3 +49,18 @@ export function initialsOf(name: string, options: InitialsOptions = {}): string 
   }
   return picked.toUpperCase();
 }
+
+/**
+ * A TEAM'S LETTERS, the same on every surface (QA-N1): the organizer's short
+ * name when they set one (its first three characters), otherwise the first
+ * letters of the first two words, two letters from a one-word name. The posters
+ * built here and the web's crests (`apps/web/src/lib/team-initials.ts`) both
+ * call this, so one franchise wears one badge all night.
+ */
+export function teamInitialsOf(name: string, short?: string | null): string {
+  const trimmed = short?.trim() ?? "";
+  if (trimmed !== "") {
+    return trimmed.slice(0, 3).toUpperCase();
+  }
+  return initialsOf(name, { words: "first-two", singleWord: 2 }) || "?";
+}

@@ -340,7 +340,12 @@ it("TR-13 red players absent at final eligibility, unequal nonzero regulation sk
   winner = add(winner, "period_started", { period: 2 });
   winner = add(winner, "period_ended", { period: 2 });
   expect(winner.shootout).toBeNull();
-  expect(timedEngine.deriveResult(winner)).toMatchObject({ outcome: "home_win", method: null });
+  expect(timedEngine.deriveResult(winner)).toMatchObject({
+    outcome: "home_win",
+    method: null,
+    // QA-N1: a one-goal margin is singular.
+    marginText: "1 goal",
+  });
 });
 it("TR-14 restart removes sporting credit, correction breaking later participation refuses, terminal void remains", () => {
   let s = open();

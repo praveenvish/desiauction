@@ -230,6 +230,29 @@ describe("parseRegistrationCsv — validate before writing, reject partial corru
     ]);
   });
 
+  /*
+   * QA-03: "QA Aditya Sharma" with a phone and again without one became two
+   * approved players and two lots, and the preview said nothing. Two real
+   * players can share a name, so it imports — but the preview names the pair.
+   */
+  it("names a player who appears twice, once with a phone and once without", () => {
+    const result = parseRegistrationCsv(
+      "name,phone,role\nAditya Sharma,9876543201,batter\nRohit Verma,,\naditya  sharma,,\nAmit Singh,9876543202,\nAmit Singh,9876543203,",
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.rows).toHaveLength(5);
+    expect(result.repeatedNames).toEqual([
+      { name: "Aditya Sharma", lines: [2, 4] },
+      { name: "Amit Singh", lines: [5, 6] },
+    ]);
+  });
+
+  it("does not repeat a pair it already refuses", () => {
+    const result = parseRegistrationCsv("name,phone,role\nRohit Verma,,\nRohit Verma,,");
+    expect(result.errors).toHaveLength(1);
+    expect(result.repeatedNames).toEqual([]);
+  });
+
   it("imports a file with no phone column at all", () => {
     const result = parseRegistrationCsv("name\nRohit Sharma");
     expect(result.errors).toEqual([]);

@@ -28,6 +28,7 @@ import {
   LABEL,
   NIGHT,
   Portrait,
+  fitLines,
   fitSize,
   monogramFor,
   tonesFor,
@@ -562,7 +563,14 @@ export function renderScorecardPlayer(model: PlayerPoster, options: PosterRender
         style={{
           display: "flex",
           fontFamily: FACE,
-          fontSize: fitSize(model.name, factsRoom, E.name, Math.round(E.name * 0.5)),
+          width: factsRoom,
+          fontSize: fitLines(
+            model.name,
+            factsRoom,
+            E.name,
+            Math.round(E.name * 0.6),
+            Math.round(E.name * 0.4),
+          ),
           lineHeight: 1.12,
           color: "#FFFFFF",
           ...vis(ctx, "hero"),
@@ -598,8 +606,14 @@ export function renderScorecardPlayer(model: PlayerPoster, options: PosterRender
             <div
               style={{
                 display: "flex",
+                justifyContent: "flex-end",
+                maxWidth: factsRoom * 0.7,
                 fontFamily: FACE,
-                fontSize: fitSize(value, factsRoom * 0.7, E.line, E.line * 0.6),
+                // A long team name wraps to a second line before it shrinks
+                // past reading (UX-08); the row is two lines tall.
+                fontSize: fitLines(value, factsRoom * 0.7, E.line, E.line * 0.6, E.line * 0.5),
+                lineHeight: 1.1,
+                textAlign: "right",
                 color: label === "TEAM" ? tones.light : "#FFFFFF",
               }}
             >

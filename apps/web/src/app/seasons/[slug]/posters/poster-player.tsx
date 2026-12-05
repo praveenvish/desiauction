@@ -294,7 +294,7 @@ export function ResultPanel({
       )
     : p.word;
   const teamSize = teamRow
-    ? fit(model.teamName ?? "", inner - p.coin - p.team * 2, 0.55, p.team, Math.round(p.team * 0.6))
+    ? fit(model.teamName ?? "", inner - p.coin - p.team * 2, 0.55, p.team, Math.round(p.team * 0.7))
     : p.team;
 
   return (
@@ -448,8 +448,15 @@ export function ResultPanel({
           <div
             style={{
               display: "flex",
+              // The rest of the row is the team's: a long name wraps to a
+              // second line here instead of being cut (UX-08).
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: 0,
+              minWidth: 0,
               fontSize: teamSize,
               fontWeight: 600,
+              lineHeight: 1.15,
               color: palette.heading,
               letterSpacing: -teamSize * 0.01,
               ...vis(ctx, "stamp"),
