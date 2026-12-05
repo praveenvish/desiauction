@@ -133,8 +133,9 @@ beforeAll(async () => {
     battingStyle: "right_hand",
   });
   if (!entered.ok) throw new Error("registration");
-  await sql`update registrations set jersey_name = 'ERASEME', note = 'lives near the ground'
-            where person_id = ${target}`;
+  // `contact_phone` (0129): a number typed on the entry while phone codes were off.
+  await sql`update registrations set jersey_name = 'ERASEME', note = 'lives near the ground',
+            contact_phone = ${phone(99)} where person_id = ${target}`;
 
   // In club B as staff: a member with a grant, but not its owner.
   await sql`insert into org_members (org_id, person_id) values (${orgB}, ${target})`;
@@ -242,16 +243,18 @@ describe("POSTURE — erasure under the app role", () => {
         dob: string | null;
         jersey: string | null;
         note: string | null;
+        contact: string | null;
         status: string;
         role: string;
       }[]
-    >`select date_of_birth as dob, jersey_name as jersey, note, status, role
+    >`select date_of_birth as dob, jersey_name as jersey, note, contact_phone as contact, status, role
         from registrations where person_id = ${target}`;
     // The season's record survives; the person's details on it do not.
     expect(entry).toEqual({
       dob: null,
       jersey: null,
       note: null,
+      contact: null,
       status: "submitted",
       role: "batter",
     });

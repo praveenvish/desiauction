@@ -206,6 +206,9 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
             text: "What you submit when you register for a season — your playing role and styles and your date of birth — and what the organizer records about your entry: its status, your team, the entry fee, the payment reference you gave, their notes, and any details they type in or import from their own list, such as father's name, jersey and kit sizes. An organizer can also add a player to a season themselves, by name or by mobile number.",
           },
           {
+            text: "A mobile number you give on a registration rather than on your account is kept with that registration, for its organizer to reach you, and is not verified.",
+          },
+          {
             text: "For a player under 18 who registers, the name of the parent or guardian who consented and the exact wording they agreed to.",
           },
           {

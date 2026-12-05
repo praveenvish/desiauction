@@ -1581,6 +1581,9 @@ export async function submitRegistrationAction(
           undefined,
           profile,
           source,
+          // Only read when the account has no number AND the server's own
+          // environment says phone codes are off — see `submitRegistration`.
+          { phone: formString(formData, "contactPhone") },
         );
         if (entered.ok) {
           await recordRegistrationConsents(db, {
@@ -1632,7 +1635,9 @@ export async function submitRegistrationAction(
               // is the same rule held at the server, for the request that
               // skipped the page.
               "Add a mobile number to your account before registering as a player — organizers text you about your registration and on auction day."
-            : "Choose a valid playing role.",
+            : result.reason === "invalid_contact_phone"
+              ? "Add your mobile number — 10 digits starting 6–9 — so the organizer can reach you."
+              : "Choose a valid playing role.",
     };
   }
   /*

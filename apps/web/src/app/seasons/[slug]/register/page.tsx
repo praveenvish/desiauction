@@ -361,7 +361,12 @@ export default async function RegisterPage({
         aside={<SeasonSummary entryCategory={preview.entryCategory} open />}
       >
         <Card data-testid="register-preview" className="reg-card" elevation="floating">
-          <VerifyStep next={here} defaultMethod={env.LOGIN_DEFAULT_METHOD} />
+          <VerifyStep
+            next={here}
+            defaultMethod={env.LOGIN_DEFAULT_METHOD}
+            // The door /login shows: no phone door while phone codes are off.
+            phoneDoor={env.OTP_PROVIDER !== "none"}
+          />
         </Card>
       </RegisterFrame>
     );
@@ -526,6 +531,9 @@ export default async function RegisterPage({
           attributes: sportProfile.attributes,
         }}
         initialLanguage={settings?.language ?? "en"}
+        // Phone codes off (OTP_PROVIDER=none): the "Mobile" step is a plain,
+        // unverified contact field — `submitRegistration` reads the same env.
+        phoneCodes={env.OTP_PROVIDER !== "none"}
       />
     </RegisterFrame>
   );

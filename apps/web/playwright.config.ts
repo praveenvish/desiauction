@@ -258,8 +258,10 @@ export default defineConfig({
         // Production opens /login on the email door until SMS is live. Some
         // thirty specs sign in through the phone door by its label, so the
         // harness pins it; login-methods.spec.ts proves the email default
-        // itself through `?method=email`.
-        LOGIN_DEFAULT_METHOD: "phone",
+        // itself through `?method=email`. A run with OTP_PROVIDER=none (email-only
+        // sign-in, register-phone-codes-off.spec.ts) must open on email: the env
+        // guard refuses a phone default that cannot send.
+        LOGIN_DEFAULT_METHOD: process.env["OTP_PROVIDER"] === "none" ? "email" : "phone",
         // "Get photos from Google Drive" / "Sync new players" render only when
         // these are set. google-drive-import.spec.ts replaces Google's scripts
         // and the Drive API in the browser, so dummy values are all it needs —

@@ -6,6 +6,7 @@ import {
   isBowlingStyle,
   isRoleIn,
   nameKey,
+  normalizePhone,
   normalizeShareSource,
   registrationNumber,
   registrationTransition,
@@ -43,6 +44,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 
+import { phoneCodesOn } from "../auth/phone-codes";
 import { storage } from "../media";
 import { resolveExportColumns, type ExportRows } from "../../lib/export-columns";
 import { preSignedKind, type PreSignedKind } from "../../lib/pre-signed";
@@ -67,7 +69,10 @@ type Writer = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export type SubmitResult =
   | { ok: true; registrationId: string }
-  | { ok: false; reason: "invalid_role" | "not_open" | "duplicate" | "no_phone" };
+  | {
+      ok: false;
+      reason: "invalid_role" | "not_open" | "duplicate" | "no_phone" | "invalid_contact_phone";
+    };
 
 /** Optional self-declared player profile captured at registration (parity §3.2).
  * Each field is validated here; invalid values are dropped, never persisted. */
@@ -173,6 +178,11 @@ export async function reinstateWithdrawn(
     profile: PlayerProfileInput | undefined;
     /** The season's sport, so a REJOIN routes attributes as a first entry does. */
     sport?: string;
+    /**
+     * The player's own rejoin passes what they typed now (null when their
+     * account holds a verified number). Absent — the import — leaves it alone.
+     */
+    contactPhone?: string | null;
   },
 ): Promise<{ id: string; number: string } | null> {
   const [existing] = await db
@@ -202,6 +212,7 @@ export async function reinstateWithdrawn(
         ? { basePriceBand: fresh.basePriceBand }
         : {}),
       ...validProfile(fresh.profile, fresh.sport),
+      ...(fresh.contactPhone !== undefined ? { contactPhone: fresh.contactPhone } : {}),
       // Back in triage, unreviewed: stale rejection provenance and a stale
       // reviewer would both describe a decision about a different application.
       rejectionReason: null,
@@ -234,6 +245,12 @@ export async function submitRegistration(
   profile?: PlayerProfileInput,
   /** Raw `?ref` share source (bounded to an allowlist before it is persisted). */
   source?: string,
+  /**
+   * The mobile number typed on the registration, for an account that has none
+   * while phone codes are off. `phoneCodes` defaults to the server's own
+   * environment (OTP_PROVIDER); only tests pass it, never a client.
+   */
+  contact?: { phone?: string; phoneCodes?: boolean },
 ): Promise<SubmitResult> {
   /*
    * THE SEASON DECIDES WHAT A ROLE IS, so the season has to be read first.
@@ -267,14 +284,32 @@ export async function submitRegistration(
    * Refused rather than quietly entered, and refused HERE rather than only in
    * the form, because the form is a suggestion and this is the rule. The
    * account page's attach flow is the way through, and the screen says so.
+   *
+   * WHILE PHONE CODES ARE OFF (OTP_PROVIDER=none) there is no attach flow — a
+   * number cannot be verified — so the founder's ruling applies instead: the
+   * number is CONTACT DATA on this registration (`contact_phone`, 0129), for
+   * the organizer to ring. It is never written to `people.phone`, never
+   * unique, and nothing signs in, matches, merges or texts by it. An account
+   * that already holds a verified number keeps using it and stores none.
    */
   const [applicant] = await db
     .select({ phone: people.phone })
     .from(people)
     .where(eq(people.id, personId))
     .limit(1);
-  if (applicant === undefined || applicant.phone === null) {
+  if (applicant === undefined) {
     return { ok: false, reason: "no_phone" };
+  }
+  let contactPhone: string | null = null;
+  if (applicant.phone === null) {
+    if (contact?.phoneCodes ?? phoneCodesOn()) {
+      return { ok: false, reason: "no_phone" };
+    }
+    const typed = normalizePhone(contact?.phone ?? "");
+    if (!typed.ok) {
+      return { ok: false, reason: "invalid_contact_phone" };
+    }
+    contactPhone = typed.phone;
   }
   const pack = sportPackFor(competition.sport);
   // Empty and wrong are different answers — see `evaluateRegistration`.
@@ -294,6 +329,7 @@ export async function submitRegistration(
       registrationNumber: registrationNumber(id),
       ...(basePriceBand !== undefined && basePriceBand !== "" ? { basePriceBand } : {}),
       ...validProfile(profile, competition.sport),
+      contactPhone,
     }),
   );
   // Insert first, ask questions second: the ordinary case stays one statement,
@@ -307,6 +343,7 @@ export async function submitRegistration(
       basePriceBand,
       profile,
       sport: competition.sport,
+      contactPhone,
     });
     if (reinstated === null) {
       return { ok: false, reason: "duplicate" };
@@ -556,6 +593,12 @@ export interface RegistrationRow {
    * is the only channel a season reaches a player on.
    */
   phone: string | null;
+  /**
+   * The number the player typed on this registration while phone codes were
+   * off (0129): NOT VERIFIED, for the organizer to ring, never an identity.
+   * Null when the account has a verified number (`phone`).
+   */
+  contactPhone: string | null;
   /**
    * Added by this club with no real number (0104): no phone, no email, nobody
    * can sign in as them, nothing is sent to them. The sheet offers "Add phone".
@@ -978,7 +1021,8 @@ function registrationFilters(
     // The same render gate the row applies: a photo without consent is not shown.
     filters.push(or(isNull(shownPhotoKey), isNull(shownPhotoConsentAt)) ?? sql`false`);
   } else if (query.missing === "phone") {
-    filters.push(isNull(people.phone));
+    // A number typed on the registration (0129) is a way to reach them.
+    filters.push(and(isNull(people.phone), isNull(registrations.contactPhone)) ?? sql`false`);
   } else if (query.missing === "role") {
     filters.push(or(isNull(registrations.role), eq(registrations.role, "")) ?? sql`false`);
   }
@@ -988,6 +1032,7 @@ function registrationFilters(
     const clause = or(
       ilike(shownName, like),
       ilike(people.phone, like),
+      ilike(registrations.contactPhone, like),
       ilike(registrations.registrationNumber, like),
       ilike(teams.name, like),
     );
@@ -1031,6 +1076,7 @@ export async function queryRegistrations(
       name: shownName,
       typedName: sql<boolean>`${registrations.enteredName} is not null`,
       phone: people.phone,
+      contactPhone: registrations.contactPhone,
       clubOnly: sql<boolean>`${people.clubOrgId} is not null`,
       role: registrations.role,
       status: registrations.status,
@@ -1456,6 +1502,7 @@ export async function exportRegistrationsCsv(
       // different name for — the one read the entered-name fix missed.
       name: shownName,
       phone: people.phone,
+      contactPhone: registrations.contactPhone,
       role: registrations.role,
       band: registrations.basePriceBand,
       dateOfBirth: registrations.dateOfBirth,
@@ -1511,7 +1558,10 @@ export async function exportRegistrationsCsv(
       case "phone":
         // Blank rather than "null" in a spreadsheet cell: an export is read by
         // a person, and an email-anchored player (0062) simply has no number.
-        return row.phone ?? "";
+        // A number typed on the registration (0129) is marked as unverified,
+        // in the cell itself: the header stays byte-for-byte, and a re-import
+        // refuses the marked cell rather than turning it into an account.
+        return row.phone ?? (row.contactPhone === null ? "" : `${row.contactPhone} (not verified)`);
       case "role":
         return row.role ?? "";
       case "base_price_band":

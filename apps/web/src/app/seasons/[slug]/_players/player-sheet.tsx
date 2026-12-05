@@ -16,7 +16,7 @@ import {
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { formatDateTime } from "../../../../lib/format-date";
-import { personContact } from "../../../../lib/person-label";
+import { registrationContact } from "../../../../lib/person-label";
 import { isPreSigned, PRE_SIGNED_LABEL, preSignedKind } from "../../../../lib/pre-signed";
 import {
   addNoteAction,
@@ -253,7 +253,7 @@ export function PlayerSheet({
             </h2>
             <p className="pd-sheet-meta">
               <span className="pd-mono">{row.number}</span>
-              <span data-private>{personContact(row)}</span>
+              <span data-private>{registrationContact(row)}</span>
               {row.age !== null ? <span>{row.age} yrs</span> : null}
             </p>
             <div className="pd-chips">
@@ -585,9 +585,13 @@ function DetailsTab({
                 <span>Contact</span>
               </div>
               <p className="pd-readonly" data-private>
-                {personContact(row)}
+                {registrationContact(row)}
               </p>
-              <p className="pd-setting-hint">A number is who the player is — it can’t be edited.</p>
+              <p className="pd-setting-hint">
+                {row.phone === null && row.contactPhone !== null
+                  ? "Typed on the registration and not verified — use it to reach the player. It isn’t their account number."
+                  : "A number is who the player is — it can’t be edited."}
+              </p>
             </div>
           )}
           <TextSetting
