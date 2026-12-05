@@ -1,4 +1,4 @@
-import { initialsOf } from "@desiauction/core/initials";
+import { teamInitialsOf } from "@desiauction/core/initials";
 
 /**
  * A TEAM'S LETTERS, the same on every surface (QA-N1).
@@ -8,12 +8,9 @@ import { initialsOf } from "@desiauction/core/initials";
  * monogram — so one franchise wore three different badges across one night.
  * One rule now: the organizer's short name when they set one (its first three
  * characters), otherwise the first letters of the first two words, cut on
- * letters rather than code units so a Hindi name keeps whole letters.
+ * letters rather than code units so a Hindi name keeps whole letters. The rule
+ * lives in core (`teamInitialsOf`) so the posters core builds use it too.
  */
 export function teamInitials(name: string, short?: string | null): string {
-  const trimmed = short?.trim() ?? "";
-  if (trimmed !== "") {
-    return trimmed.slice(0, 3).toUpperCase();
-  }
-  return initialsOf(name, { words: "first-two", singleWord: 2 }) || "?";
+  return teamInitialsOf(name, short);
 }

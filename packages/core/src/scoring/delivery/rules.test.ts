@@ -373,6 +373,13 @@ describe("innings closures, targets and super overs", () => {
     state = dotsToEnd(state);
     expect(resultOf(state)).toMatchObject({ winnerTeamId: "home", marginText: "by 4 runs" });
   });
+  it("QA-N1 a one-run margin is singular", () => {
+    let state = fullMatch();
+    state = apply(state, payload(state, 1));
+    state = startNext(dotsToEnd(state));
+    state = dotsToEnd(state);
+    expect(resultOf(state)).toMatchObject({ winnerTeamId: "home", marginText: "by 1 run" });
+  });
   it("R-16 a revised target is not moved by later penalty runs", () => {
     let state = fullMatch();
     state = apply(state, payload(state, 6, {}, 6));

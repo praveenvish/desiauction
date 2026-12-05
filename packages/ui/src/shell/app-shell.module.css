@@ -317,12 +317,12 @@ a.wordmark:hover .wordmark-glyph {
     padding-left: var(--space-4);
   }
 
-  /* 6px, not 16: the last glyph sits 10px inside its 40px button, so it ends
+  /* 3px, not 16: the last glyph sits 13px inside its 44px button, so it ends
      16px from the edge — the lockup's inset, mirrored. */
   .shell .top-actions {
     grid-column: 2;
     margin-left: 0;
-    padding: 0 6px 0 var(--space-2);
+    padding: 0 3px 0 var(--space-2);
   }
 
   .shell .tabbar {
@@ -424,8 +424,9 @@ a.wordmark:hover .wordmark-glyph {
    menu as a side effect of resizing the bar. */
 .top-actions :is(a, button):not([role="menuitem"]) {
   box-sizing: border-box;
-  min-height: 40px;
-  min-width: 40px;
+  /* 44, the platform's thumb target (UX-11); 40 measured short of it. */
+  min-height: 44px;
+  min-width: 44px;
 }
 
 /* ---- section tabs: its own strip, parked flush under the identity bar ---- */

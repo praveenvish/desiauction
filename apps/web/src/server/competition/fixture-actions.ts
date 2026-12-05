@@ -333,6 +333,15 @@ export interface FixtureDashboardParams {
   page?: string;
 }
 
+/** A non-empty string argument, as a server action must be sent one (SEC-N2). */
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value !== "";
+}
+
+/** A plain object argument (the views' filter params). */
+function isRecord(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 /**
  * DA-13's shape, seventh occurrence. `canManage` decided which BUTTONS rendered
  * while the read model shipped the same payload to everyone, so a member with
@@ -408,6 +417,10 @@ export async function fixtureDashboard(
   slug: string,
   params: FixtureDashboardParams,
 ): Promise<FixtureDashboard | null> {
+  // Refused like any bad request, not a TypeError (SEC-N2).
+  if (!isText(slug) || !isRecord(params)) {
+    return null;
+  }
   const session = await requireSession();
   const competition = await resolveMemberCompetition(session.personId, slug);
   if (competition === null) {
@@ -852,6 +865,9 @@ export async function scheduleView(
   slug: string,
   params: ScheduleViewParams,
 ): Promise<ScheduleView | null> {
+  if (!isText(slug) || !isRecord(params)) {
+    return null;
+  }
   const session = await requireSession();
   const competition = await resolveMemberCompetition(session.personId, slug);
   if (competition === null) {
@@ -1148,6 +1164,11 @@ export interface StandingsPageView {
  * only officers can read is not a league table.
  */
 export async function standingsView(slug: string): Promise<StandingsPageView | null> {
+  // Called as an action with no slug it answered "Functions cannot be passed
+  // directly to Client Components" instead of refusing (SEC-N2).
+  if (!isText(slug)) {
+    return null;
+  }
   const session = await requireSession();
   const competition = await resolveMemberCompetition(session.personId, slug);
   if (competition === null) {

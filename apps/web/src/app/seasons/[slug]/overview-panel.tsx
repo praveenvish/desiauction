@@ -907,7 +907,21 @@ export function OverviewPanel({
           title={`The auction is done. Settling it needs money authority for ${
             view.orgName === "" ? "this club" : view.orgName
           } — a separate grant from running the season.`}
-          body="Ask an owner of the club to give you one under Money & roles."
+          body={
+            // PROD-08: the club's owner can grant it to themselves; telling them
+            // to "ask an owner" sent a solo organizer to ask themselves.
+            view.viewer.canGrantMoney && view.orgSlug !== "" ? (
+              <>
+                You own this club, so you can give yourself the money role under{" "}
+                <Link href={`/org/${view.orgSlug}#money`} data-testid="settlement-grant-link">
+                  Money &amp; roles
+                </Link>
+                .
+              </>
+            ) : (
+              "Ask an owner of the club to give you one under Money & roles."
+            )
+          }
           actions={runAgainButton(false)}
         />
       );

@@ -1,3 +1,4 @@
+import { crestMark } from "@desiauction/core";
 import { describe, expect, it } from "vitest";
 
 import { teamInitials } from "./team-initials";
@@ -23,5 +24,20 @@ describe("teamInitials", () => {
 
   it("never returns an empty badge", () => {
     expect(teamInitials("—")).toBe("?");
+  });
+
+  // QA-N1: the posters core builds and the web's crests print the same letters.
+  it("agrees with the core poster monogram for every team", () => {
+    const teams: [string, string | null][] = [
+      ["UX Mumbai Mavericks Cricket Club United", null],
+      ["QA Thane Tuskers Super Long Franchise Name Of The Century XI", null],
+      ["क्यूए श्रीराम ज्ञानी", null],
+      ["Thane", null],
+      ["Royal Challengers", "rcbx"],
+      ["Mumbai Mavericks", "  "],
+    ];
+    for (const [name, short] of teams) {
+      expect(crestMark(short, name)).toBe(teamInitials(name, short));
+    }
   });
 });

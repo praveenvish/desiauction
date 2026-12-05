@@ -50,6 +50,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { noticeLine } from "../../../../lib/decision-notice";
 import { formatDate } from "../../../../lib/format-date";
 import { personLabel, registrationContact } from "../../../../lib/person-label";
 import { useHydrated } from "../../../../lib/use-hydrated";
@@ -572,7 +573,7 @@ export function RegistrationDashboardPanel({
       ...((result.skipped ?? 0) > 0 ? [`${String(result.skipped)} skipped`] : []),
       // Say whether the PEOPLE will be told, not just whether the database
       // changed (DA-35). Delivery itself is recorded on each timeline.
-      ...((result.notifying ?? 0) > 0 ? ["SMS on its way"] : []),
+      ...[noticeLine(result.notice)].filter((line): line is string => line !== null),
     ];
     toast({ title: parts.join(" · "), tone: "success" });
     setSelected(new Map());
@@ -658,7 +659,7 @@ export function RegistrationDashboardPanel({
       title: [
         `${String(result.applied ?? 0)} approved`,
         ...((result.skipped ?? 0) > 0 ? [`${String(result.skipped)} skipped`] : []),
-        ...((result.notifying ?? 0) > 0 ? ["messages on their way"] : []),
+        ...[noticeLine(result.notice)].filter((line): line is string => line !== null),
       ].join(" · "),
       tone: "success",
     });
@@ -1333,30 +1334,33 @@ export function RegistrationDashboardPanel({
                 <tr>
                   <th className="pd-col-check">
                     {rows.length > 0 ? (
-                      <input
-                        type="checkbox"
-                        className="pd-row-check"
-                        aria-label="Select all on page"
-                        title="Select all on this page"
-                        checked={allOnPageSelected}
-                        onChange={() => {
-                          setSelected((prev) => {
-                            const next = new Map(prev);
-                            if (allOnPageSelected) {
-                              rows.forEach((row) => next.delete(row.id));
-                            } else {
-                              rows.forEach((row) => {
-                                next.set(row.id, {
-                                  id: row.id,
-                                  number: row.number,
-                                  name: row.name,
+                      // A 44px hit area round a small box (UX-11).
+                      <label className="pd-check-hit">
+                        <input
+                          type="checkbox"
+                          className="pd-row-check"
+                          aria-label="Select all on page"
+                          title="Select all on this page"
+                          checked={allOnPageSelected}
+                          onChange={() => {
+                            setSelected((prev) => {
+                              const next = new Map(prev);
+                              if (allOnPageSelected) {
+                                rows.forEach((row) => next.delete(row.id));
+                              } else {
+                                rows.forEach((row) => {
+                                  next.set(row.id, {
+                                    id: row.id,
+                                    number: row.number,
+                                    name: row.name,
+                                  });
                                 });
-                              });
-                            }
-                            return next;
-                          });
-                        }}
-                      />
+                              }
+                              return next;
+                            });
+                          }}
+                        />
+                      </label>
                     ) : (
                       <VisuallyHidden>Select</VisuallyHidden>
                     )}
@@ -2110,13 +2114,16 @@ function PlayerRow({
       }}
     >
       <td className="pd-col-check">
-        <input
-          type="checkbox"
-          className="pd-row-check"
-          aria-label={`Select ${personLabel(row)}`}
-          checked={checked}
-          onChange={onToggle}
-        />
+        {/* A 44px hit area round a small box (UX-11): the box alone was 20px. */}
+        <label className="pd-check-hit">
+          <input
+            type="checkbox"
+            className="pd-row-check"
+            aria-label={`Select ${personLabel(row)}`}
+            checked={checked}
+            onChange={onToggle}
+          />
+        </label>
       </td>
       <td className="pd-col-player">
         <div className="pd-player">

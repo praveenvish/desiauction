@@ -397,7 +397,9 @@ export default async function PublicCompetitionPage({
               <ButtonLink
                 href="#players-heading"
                 size="lg"
-                variant={auctionDone ? "secondary" : "primary"}
+                // Second to the table or the results when either leads: one
+                // main action, never two identical gold buttons (UX-12).
+                variant={seasonPhase || auctionDone ? "secondary" : "primary"}
                 data-testid="public-squads-cta"
               >
                 See the squads

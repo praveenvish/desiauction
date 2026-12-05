@@ -21,10 +21,21 @@ const RallyGames = dynamic(() =>
   import("../../../../../components/scoring/rally-panel").then((entry) => entry.RallyGames),
 );
 import { BrandMark } from "../../../../../components/shell/brand";
+import { formatKickoff, formatWallDate } from "../../../../../lib/format-date";
 import { ThemeToggle } from "../../../../../components/shell/theme-toggle";
 import type { PublicPageFacts } from "../../../../../server/scoring/public-page";
 import { connectLive } from "./live-socket";
 import { LivePoll, stale, type LiveObservation } from "./live-poll";
+/**
+ * "Sat, 5 Dec 2026, 7:00 pm", the way every other page says a date (UX-09); a
+ * fixture with only a day set says the day alone, never a made-up midnight.
+ */
+function kickoffLabel(wall: string): string {
+  return wall.length > 10
+    ? formatKickoff(wall.replace(" ", "T").slice(0, 16))
+    : formatWallDate(wall.slice(0, 10));
+}
+
 const Scorecard = dynamic(() => import("./scorecard").then((entry) => entry.Scorecard));
 const Charts = dynamic(() =>
   import("../../../../../components/scoring/charts").then((entry) => entry.Charts),
@@ -212,7 +223,7 @@ export function LiveView({
         </h1>
         <p>
           {facts.venue ?? "Venue to be announced"}
-          {facts.kickoffAt ? ` · ${facts.kickoffAt.replace("T", " ")}` : ""}
+          {facts.kickoffAt ? ` · ${kickoffLabel(facts.kickoffAt)}` : ""}
         </p>
       </header>
       <section

@@ -1,7 +1,73 @@
 import { describe, expect, it } from "vitest";
 
-import { initialsOf } from "./initials";
-import { buildTeamPoster, firstNameOf, monogramOf, shortNameOf } from "./poster";
+import { initialsOf, teamInitialsOf } from "./initials";
+import {
+  buildTeamPoster,
+  buildTopBuysPoster,
+  crestMark,
+  firstNameOf,
+  monogramOf,
+  shortNameOf,
+} from "./poster";
+
+/*
+ * QA-N1: the poster badge said "QX" for a team the cockpit crest called "QTT";
+ * a 39-letter team was "UU" on the poster and "UM" in the room. One rule now,
+ * in core, used by the posters built here and by the web's crests.
+ */
+describe("teamInitialsOf", () => {
+  it("is the first letters of the first two words", () => {
+    expect(teamInitialsOf("UX Mumbai Mavericks Cricket Club United")).toBe("UM");
+    expect(teamInitialsOf("QA Thane Tuskers Super Long Franchise Name Of The Century XI")).toBe(
+      "QT",
+    );
+  });
+
+  it("keeps whole letters in a Hindi name and takes two from one word", () => {
+    expect(teamInitialsOf("क्यूए श्रीराम ज्ञानी")).toBe("कश");
+    expect(teamInitialsOf("Thane")).toBe("TH");
+  });
+
+  it("prints the organizer's short name as itself, three characters at most", () => {
+    expect(teamInitialsOf("Mumbai Mavericks", "mmv")).toBe("MMV");
+    expect(teamInitialsOf("Mumbai Mavericks", "  ")).toBe("MM");
+    expect(teamInitialsOf("—")).toBe("?");
+  });
+
+  it("is what every poster crest prints for a team", () => {
+    const team = "UX Mumbai Mavericks Cricket Club United";
+    expect(crestMark(null, team)).toBe("UM");
+    expect(crestMark("rcb", "Royal Challengers")).toBe("RCB");
+    const poster = buildTeamPoster({
+      competitionName: "Demo",
+      competitionLogoUrl: null,
+      teamName: team,
+      teamCrestUrl: null,
+      unit: "inr",
+      spentPaise: 0,
+      pursePaise: 0,
+      members: [],
+    });
+    expect(poster.teamMonogram).toBe("UM");
+    const top = buildTopBuysPoster({
+      competitionName: "Demo",
+      competitionLogoUrl: null,
+      count: 3,
+      unit: "inr",
+      buys: [
+        {
+          playerName: "Rohit Sharma",
+          role: "batter",
+          photoUrl: null,
+          pricePaise: 100_000,
+          teamName: team,
+          teamCrestUrl: null,
+        },
+      ],
+    });
+    expect(top.rows[0]?.teamMonogram).toBe("UM");
+  });
+});
 
 describe("initialsOf — one idea of a letter, any script", () => {
   it("a person: first and last word", () => {

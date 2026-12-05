@@ -194,7 +194,7 @@ it("KR-08 exact points result including tie, explicit early halves and finish", 
   expect(raidEngine.deriveResult(state)).toMatchObject({
     outcome: "home_win",
     winnerTeamId: "home",
-    marginText: "1 points",
+    marginText: "1 point",
   });
   state = apply(state, "finish", {});
   expect(state.finished).toBe(true);

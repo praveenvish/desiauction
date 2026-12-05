@@ -118,6 +118,16 @@ export function Pad({
     }),
     copy = strings[language];
   const router = useRouter();
+  // The root layout declares lang="en" for every page; a Hindi pad's sheets and
+  // dialogs render outside <main lang>, so the document says it too (UX-10).
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.lang;
+    root.lang = language;
+    return () => {
+      root.lang = before;
+    };
+  }, [language]);
   const [finishDismissed, setFinishDismissed] = useState(false);
   const [handover, setHandover] = useState(false);
   const [takeover, setTakeover] = useState(false);
@@ -211,6 +221,12 @@ export function Pad({
   const live = publicLiveState(state, names);
   const batting = inning ? names.teams[inning.battingTeamId] : undefined;
   const left = live.ballsLeft;
+  const situationRepeatsScore =
+    batting !== undefined &&
+    inning !== undefined &&
+    live.situation.startsWith(`${batting.name} ${String(inning.runs)}/${String(inning.wickets)} (`);
+  // "Match 1" is stored as typed; a Hindi pad says "मैच 1" (UX-10).
+  const fixtureLabel = setup.fixtureNumber.replace(/^match\b/i, copy.match);
   const fraction = left === null ? 0 : left / Math.max(1, left + (inning?.legalBalls ?? 0));
   const finishAction = actions.find((action) => action.kind === "finish");
   const result =
@@ -337,11 +353,15 @@ export function Pad({
       >
         <div className="pad-fixture-context">
           <span>
-            {copy.fixture} {setup.fixtureNumber}
+            {/^match\b/i.test(setup.fixtureNumber)
+              ? fixtureLabel
+              : `${copy.fixture} ${setup.fixtureNumber}`}
           </span>
           <strong>{setup.teams.map((team) => team.name).join(" · ")}</strong>
         </div>
-        <h1 className="pad-title">{setup.fixtureNumber} scoring</h1>
+        <h1 className="pad-title">
+          {fixtureLabel} {copy.scoring}
+        </h1>
         <header className="pad-top">
           <span className="score-cap" data-testid="pad-phase">
             {!match.ready
@@ -358,12 +378,12 @@ export function Pad({
                       : copy.live}
           </span>
           <span data-testid="pad-sync" data-pending={match.pending} aria-live="polite">
-            {match.pending ? `${String(match.pending)} waiting` : copy.allSent}
+            {match.pending ? `${String(match.pending)} ${copy.waiting}` : copy.allSent}
           </span>
         </header>
         {match.offline && (
           <div className="pad-offline" data-testid="pad-offline-banner" role="status">
-            No signal · {match.pending} {copy.offlineSaved}
+            {copy.noSignal} · {match.pending} {copy.offlineSaved}
           </div>
         )}
         <Button
@@ -381,12 +401,12 @@ export function Pad({
             setTakeover(true);
           }}
         >
-          Take over scoring
+          {copy.takeOver}
         </Button>
         {takeover && (
           <Dialog
             open
-            title="Take over scoring?"
+            title={copy.takeOverTitle}
             onClose={() => {
               if (!takingOver) setTakeover(false);
             }}
@@ -402,7 +422,7 @@ export function Pad({
                     })
                     .catch((error: unknown) => {
                       setTakeoverError(
-                        error instanceof Error ? error.message : "Could not take over scoring.",
+                        error instanceof Error ? error.message : copy.takeOverFailed,
                       );
                     })
                     .finally(() => {
@@ -410,15 +430,11 @@ export function Pad({
                     });
                 }}
               >
-                {takingOver ? "Checking match…" : "Confirm takeover"}
+                {takingOver ? copy.takeOverChecking : copy.takeOverConfirm}
               </Button>
             }
           >
-            <p>
-              This phone will become the scoring device. The current scorer must have been quiet for
-              two minutes unless you organize this match. Saved deliveries stay on their original
-              phone.
-            </p>
+            <p>{copy.takeOverBody}</p>
             {takeoverError && <p role="alert">{takeoverError}</p>}
           </Dialog>
         )}
@@ -426,7 +442,7 @@ export function Pad({
           <div>
             <p className="score-cap">
               {batting?.name ?? "Match"}
-              {inning?.target ? ` · Chasing ${String(inning.target)}` : ""}
+              {inning?.target ? ` · ${copy.chasing} ${String(inning.target)}` : ""}
             </p>
             <div className="pad-score-line">
               <strong data-testid="pad-score">
@@ -437,7 +453,9 @@ export function Pad({
                 )
               </span>
             </div>
-            <p data-testid="pad-need">{live.situation}</p>
+            {/* The plain score line repeats the card above it (UX-10): only a
+                chase, a break, a stoppage or a result adds anything. */}
+            {situationRepeatsScore ? null : <p data-testid="pad-need">{live.situation}</p>}
           </div>
           {left !== null && (
             <div className="pad-balls">
@@ -452,7 +470,7 @@ export function Pad({
                 />
               </svg>
               <strong>{left}</strong>
-              <small>balls left</small>
+              <small>{copy.ballsLeft}</small>
             </div>
           )}
         </section>
@@ -477,7 +495,7 @@ export function Pad({
                 <div>
                   <strong>
                     {index === 0 ? "★ " : ""}
-                    {player?.name ?? "Pick batter"}
+                    {player?.name ?? copy.pickBatter}
                   </strong>
                   <small>
                     {line?.runs ?? 0} ({line?.balls ?? 0})
@@ -489,7 +507,7 @@ export function Pad({
           <button
             className="pad-swap"
             type="button"
-            aria-label="Swap strike"
+            aria-label={copy.swapStrike}
             disabled={!canScore}
             onClick={() => {
               match.apply("strike_swapped", {});
@@ -508,7 +526,7 @@ export function Pad({
           />
           <div>
             <strong>{bowler?.name ?? copy.nextBowler}</strong>
-            <small>{bowlerStyle || "Style not set"}</small>
+            <small>{bowlerStyle || copy.styleNotSet}</small>
           </div>
           <span>{inning?.bowlerId ? (live.bowler?.figures ?? "") : ""}</span>
         </section>
@@ -542,7 +560,7 @@ export function Pad({
             setHistoryOpen(true);
           }}
         >
-          Edit an earlier delivery
+          {copy.editEarlier}
         </Button>
         <div className="pad-controls">
           <p className="pad-instruction">{modifier ? copy.nowRuns : copy.tapRuns}</p>

@@ -23,7 +23,10 @@ export function deriveRaidResult(state: RaidState): DerivedResult | null {
   return {
     outcome: difference > 0 ? "home_win" : difference < 0 ? "away_win" : "tie",
     winnerTeamId: difference ? state.teams[difference > 0 ? "home" : "away"] : null,
-    marginText: difference ? `${String(Math.abs(difference))} points` : "Match tied",
+    // "1 point", not "1 points" (QA-N1).
+    marginText: difference
+      ? `${String(Math.abs(difference))} ${Math.abs(difference) === 1 ? "point" : "points"}`
+      : "Match tied",
     method: null,
   };
 }

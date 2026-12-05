@@ -135,6 +135,7 @@ export type {
   CsvParseOptions,
   CsvParseResult,
   PlaceholderPhone,
+  RepeatedName,
   NewPlayerCheck,
   NewPlayerInput,
   PlayerField,

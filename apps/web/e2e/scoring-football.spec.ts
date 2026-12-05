@@ -216,7 +216,7 @@ for (const theme of ["daylight", "floodlight"] as const) {
       expect(terminal.result).toBeTruthy();
       await page.goto(`/c/${fixture.slug}/m/Match%201`);
       await expect(page.getByTestId("live-result")).toContainText(
-        sport === "basketball" ? "3 points" : "1 goals",
+        sport === "basketball" ? "3 points" : "1 goal",
       );
       await capture(page, `${sport}-result-${theme}`);
     });

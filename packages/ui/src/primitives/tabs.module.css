@@ -20,6 +20,8 @@
   border: none;
   border-bottom: 2px solid transparent;
   padding: var(--space-2) var(--space-4);
+  /* A thumb target (UX-11): the padded label measured 38-40px high. */
+  min-height: 44px;
   margin-bottom: -1px;
   cursor: pointer;
   /* Tabs keep their whole label rather than squashing into ellipses. */

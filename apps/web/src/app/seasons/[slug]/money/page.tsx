@@ -1,8 +1,15 @@
-import { AnnouncerProvider, ButtonLink, EmptyState, ToastProvider } from "@desiauction/ui";
+import {
+  AnnouncerProvider,
+  ButtonLink,
+  EmptyState,
+  ErrorState,
+  ToastProvider,
+} from "@desiauction/ui";
 import { notFound } from "next/navigation";
 
 import { currentSession } from "../../../../server/auth/actions";
 import { resolveMemberCompetition } from "../../../../server/competition/resolve";
+import { rolesOf } from "../../../../server/roles/roles";
 import { seasonUnit } from "../../../../server/competition/season-unit";
 import { settlementConsole } from "../../../../server/settlement/actions";
 import { SquadsBySpend, spendNightOf } from "../../../../components/team/squads-by-spend";
@@ -22,6 +29,22 @@ export const metadata = { title: "Money" };
  * they are absent. notFound() is therefore the correct response to both — the
  * screen never confirms that money it may not see exists.
  */
+/** The season's club, when this person owns it (`org:owner` issues grants). */
+async function ownedClubOf(
+  personId: string,
+  slug: string,
+): Promise<{ name: string; slug: string } | null> {
+  const competition = await resolveMemberCompetition(personId, slug);
+  if (competition === null) {
+    return null;
+  }
+  const roles = await rolesOf(personId);
+  const club = roles.organizes.find(
+    (entry) => entry.orgId === competition.orgId && entry.level === "owner",
+  );
+  return club === undefined ? null : { name: club.name, slug: club.slug };
+}
+
 export default async function MoneyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [view, unit, session] = await Promise.all([
@@ -40,7 +63,27 @@ export default async function MoneyPage({ params }: { params: Promise<{ slug: st
     session !== null &&
     (await resolveMemberCompetition(session.personId, slug)) !== null;
   if (view === null && !pointsMember) {
-    notFound();
+    // PROD-08: the club's OWNER may read that these books exist — they can
+    // grant themselves the money role — so they get the way to it, not the
+    // 404 that tells them to "ask the club's owner".
+    const ownerClub = session === null ? null : await ownedClubOf(session.personId, slug);
+    if (ownerClub === null) {
+      notFound();
+    }
+    return (
+      <main className="registrations-dash">
+        <ErrorState
+          headingLevel={1}
+          title="Give yourself the money role"
+          description={`Settlement needs ${ownerClub.name}'s money role — a separate key from running seasons. You own this club, so you can give it to yourself.`}
+          actions={
+            <ButtonLink href={`/org/${ownerClub.slug}#money`} data-testid="season-money-grant">
+              Open Money &amp; roles
+            </ButtonLink>
+          }
+        />
+      </main>
+    );
   }
   if (unit === "points") {
     // A points season (0091) never has books: the tab is gone from its strip

@@ -1,6 +1,7 @@
-import { formatAmount, monogramOf, paise } from "@desiauction/core";
+import { formatAmount, paise } from "@desiauction/core";
 
 import type { PublicTeam } from "../server/competition/public";
+import { teamInitials } from "./team-initials";
 
 /**
  * The squad's headline facts, said the same way on the page, in its link card
@@ -38,11 +39,6 @@ export function teamFacts(team: PublicTeam): TeamFacts {
       top === null
         ? null
         : { name: top.name, priceLabel: formatAmount(paise(top.pricePaise), team.unit) },
-    teamMonogram:
-      team.team.shortName !== null &&
-      team.team.shortName.trim() !== "" &&
-      team.team.shortName.length <= 4
-        ? team.team.shortName.trim().toUpperCase()
-        : monogramOf(team.team.name),
+    teamMonogram: teamInitials(team.team.name, team.team.shortName),
   };
 }

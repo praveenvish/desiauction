@@ -134,10 +134,13 @@ function verify(
     const id = Object.values(expected.names.teams).find((t) => t.name === winner)?.id;
     expect(result?.winnerTeamId).toBe(id);
     if (!json.info.outcome.method && !json.info.outcome.eliminator) {
-      if (json.info.outcome.by?.runs !== undefined)
-        expect(result?.marginText).toBe(`by ${String(json.info.outcome.by.runs)} runs`);
-      if (json.info.outcome.by?.wickets !== undefined)
-        expect(result?.marginText).toBe(`by ${String(json.info.outcome.by.wickets)} wickets`);
+      const by = json.info.outcome.by;
+      if (by?.runs !== undefined)
+        expect(result?.marginText).toBe(`by ${String(by.runs)} run${by.runs === 1 ? "" : "s"}`);
+      if (by?.wickets !== undefined)
+        expect(result?.marginText).toBe(
+          `by ${String(by.wickets)} wicket${by.wickets === 1 ? "" : "s"}`,
+        );
     }
   } else
     expect(result?.outcome).toBe(json.info.outcome.result === "no result" ? "no_result" : "tie");
