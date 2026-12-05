@@ -33,6 +33,19 @@
   font-size: var(--text-md-size);
 }
 
+.st-crest[data-long="true"] {
+  font-size: 0.625rem;
+  letter-spacing: 0;
+}
+
+.st-crest[data-long="true"][data-size="lg"] {
+  font-size: var(--text-xs-size);
+}
+
+.st-crest[data-long="true"][data-size="xl"] {
+  font-size: var(--text-sm-size);
+}
+
 .st-crest img {
   width: 100%;
   height: 100%;

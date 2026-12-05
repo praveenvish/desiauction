@@ -144,7 +144,15 @@ function verify(
     }
   } else
     expect(result?.outcome).toBe(json.info.outcome.result === "no result" ? "no_result" : "tie");
-  const exported = toCricsheet(state, expected.names);
+  const exported = toCricsheet(state, expected.names) as CricsheetJson;
+  // The margin survives export, singular included ("by 1 run", QA-N1).
+  const by = json.info.outcome.by;
+  if (winner && !json.info.outcome.method && !json.info.outcome.eliminator && by) {
+    expect(exported.info.outcome.by).toEqual({
+      ...(by.runs === undefined ? {} : { runs: by.runs }),
+      ...(by.wickets === undefined ? {} : { wickets: by.wickets }),
+    });
+  }
   const imported = fromCricsheet(exported);
   expect(canonical(replayMatch(imported.events))).toEqual(canonical(state));
   return expected;
@@ -163,6 +171,16 @@ const oracleConfig = inject("ls1Oracle");
 describe.skipIf(oracleConfig?.preflight === true)("Cricsheet curated oracle", () => {
   it("has exactly 60 source fixtures", () => {
     expect(fixtures).toHaveLength(60);
+  });
+  it("exports a one-run win with its margin (1041615.json, West Indies by 1 run)", () => {
+    const json = JSON.parse(
+      readFileSync(new URL("1041615.json", fixtureDirectory), "utf8"),
+    ) as CricsheetJson;
+    expect(json.info.outcome.by).toEqual({ runs: 1 });
+    const { events, expected } = fromCricsheet(json);
+    const exported = toCricsheet(replayMatch(events), expected.names) as CricsheetJson;
+    expect(exported.info.outcome.winner).toBe("West Indies");
+    expect(exported.info.outcome.by).toEqual({ runs: 1 });
   });
   for (const file of fixtures)
     it(file, () =>

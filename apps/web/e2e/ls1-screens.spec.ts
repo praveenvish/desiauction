@@ -74,9 +74,11 @@ async function capture(
       "insights-sample",
     ],
     "24-match-day-board": ["today-row-Match 1", "today-action-Match 1"],
-    "07-live-pad": ["claim-force", "pad", "pad-score", "pad-overs", "pad-need", "pad-sync"],
+    // No "pad-need": at 0/0 in the first innings the line only repeated the score (UX-10).
+    "07-live-pad": ["claim-force", "pad", "pad-score", "pad-overs", "pad-sync"],
   };
   for (const marker of required[screen] ?? []) await expect(page.getByTestId(marker)).toBeVisible();
+  if (screen === "07-live-pad") await expect(page.getByTestId("pad-need")).toHaveCount(0);
   if (screen === "02-conditions")
     await expect(
       page.getByRole("heading", { name: "Match conditions", exact: true }),

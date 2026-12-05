@@ -36,6 +36,13 @@ function kickoffLabel(wall: string): string {
     : formatWallDate(wall.slice(0, 10));
 }
 
+/** "about a minute", "about 30 seconds", "about 2 minutes" — the season's delay, said plainly (UX-Q5). */
+function delayWords(seconds: number): string {
+  if (seconds < 45) return `about ${String(Math.round(seconds))} seconds`;
+  if (seconds < 90) return "about a minute";
+  return `about ${String(Math.round(seconds / 60))} minutes`;
+}
+
 const Scorecard = dynamic(() => import("./scorecard").then((entry) => entry.Scorecard));
 const Charts = dynamic(() =>
   import("../../../../../components/scoring/charts").then((entry) => entry.Charts),
@@ -253,6 +260,13 @@ export function LiveView({
         {state ? (
           <p className="live-visible-freshness">
             Visible score updated {age} s ago · {state.trust.replaceAll("_", " ")}
+          </p>
+        ) : null}
+        {/* UX-Q5: the page runs behind the ground on purpose; say so. A
+            verified match is shown without the delay. */}
+        {state && state.trust !== "verified" && (facts.delaySeconds ?? 0) > 0 ? (
+          <p className="live-visible-freshness" data-testid="live-delay">
+            Scores here run {delayWords(facts.delaySeconds ?? 0)} behind the ground.
           </p>
         ) : null}
         {placementPanel && state ? (

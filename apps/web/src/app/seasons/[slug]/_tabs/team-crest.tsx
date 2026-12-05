@@ -1,5 +1,6 @@
 "use client";
 
+import { graphemeCount } from "@desiauction/core/initials";
 import { TeamShield, useTeamBadge } from "@desiauction/ui";
 
 import { CrestImage } from "../../../../components/team/crest-image";
@@ -39,6 +40,8 @@ export function TeamCrest({
       className="st-crest"
       data-size={size === "md" ? undefined : size}
       data-logo={showLogo ? "true" : undefined}
+      // A four-letter short name ("PBKS") is printed whole, a size down (QA-N1).
+      data-long={graphemeCount(initials) >= 4 ? "true" : undefined}
       style={color !== null ? { ["--team" as string]: color } : undefined}
       aria-hidden
     >

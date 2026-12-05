@@ -28,7 +28,7 @@ import {
   LABEL,
   NIGHT,
   Portrait,
-  fitLines,
+  fitText,
   fitSize,
   monogramFor,
   tonesFor,
@@ -557,6 +557,13 @@ export function renderScorecardPlayer(model: PlayerPoster, options: PosterRender
     </div>
   );
 
+  const nameFit = fitText(
+    model.name,
+    factsRoom,
+    E.name,
+    Math.round(E.name * 0.6),
+    Math.round(E.name * 0.4),
+  );
   const entry = (
     <div style={{ display: "flex", flexDirection: "column", width: factsRoom }}>
       <div
@@ -564,19 +571,13 @@ export function renderScorecardPlayer(model: PlayerPoster, options: PosterRender
           display: "flex",
           fontFamily: FACE,
           width: factsRoom,
-          fontSize: fitLines(
-            model.name,
-            factsRoom,
-            E.name,
-            Math.round(E.name * 0.6),
-            Math.round(E.name * 0.4),
-          ),
+          fontSize: nameFit.size,
           lineHeight: 1.12,
           color: "#FFFFFF",
           ...vis(ctx, "hero"),
         }}
       >
-        {model.name}
+        {nameFit.text}
       </div>
       <div
         style={{
@@ -586,41 +587,44 @@ export function renderScorecardPlayer(model: PlayerPoster, options: PosterRender
           borderTop: `2px solid ${withAlpha("#FFFFFF", 0.14)}`,
         }}
       >
-        {facts.map(([label, value]) => (
-          <div
-            key={label}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              height: Math.round(E.line * 2),
-              borderBottom: `1px solid ${LINE}`,
-              ...vis(ctx, "hero"),
-            }}
-          >
-            <Spaced
-              text={label}
-              size={Math.round(E.line * 0.55)}
-              color={withAlpha("#FFFFFF", 0.5)}
-            />
+        {facts.map(([label, value]) => {
+          const fact = fitText(value, factsRoom * 0.7, E.line, E.line * 0.6, E.line * 0.5);
+          return (
             <div
+              key={label}
               style={{
                 display: "flex",
-                justifyContent: "flex-end",
-                maxWidth: factsRoom * 0.7,
-                fontFamily: FACE,
-                // A long team name wraps to a second line before it shrinks
-                // past reading (UX-08); the row is two lines tall.
-                fontSize: fitLines(value, factsRoom * 0.7, E.line, E.line * 0.6, E.line * 0.5),
-                lineHeight: 1.1,
-                textAlign: "right",
-                color: label === "TEAM" ? tones.light : "#FFFFFF",
+                alignItems: "center",
+                justifyContent: "space-between",
+                height: Math.round(E.line * 2),
+                borderBottom: `1px solid ${LINE}`,
+                ...vis(ctx, "hero"),
               }}
             >
-              {value}
+              <Spaced
+                text={label}
+                size={Math.round(E.line * 0.55)}
+                color={withAlpha("#FFFFFF", 0.5)}
+              />
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  maxWidth: factsRoom * 0.7,
+                  fontFamily: FACE,
+                  // A long team name wraps to a second line before it shrinks
+                  // past reading (UX-08); the row is two lines tall.
+                  fontSize: fact.size,
+                  lineHeight: 1.1,
+                  textAlign: "right",
+                  color: label === "TEAM" ? tones.light : "#FFFFFF",
+                }}
+              >
+                {fact.text}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -644,7 +648,7 @@ export function renderScorecardPlayer(model: PlayerPoster, options: PosterRender
         title={model.stamp}
         titleLayer="stamp"
         crest={model.teamCrestUrl}
-        monogram={monogramFor(model.teamName ?? model.competitionName)}
+        monogram={model.teamMonogram ?? monogramFor(model.competitionName)}
         team={model.teamName !== null}
       />
       <div
@@ -858,7 +862,17 @@ export function renderScorecardTopBuys(model: TopBuysPoster, options: PosterRend
                         color: withAlpha("#FFFFFF", 0.65),
                       }}
                     >
-                      {row.teamName}
+                      {/* Cut to the cell, never under the price (UX-08). */}
+                      {
+                        fitText(
+                          row.teamName,
+                          nameRoom - teamSize * 1.3,
+                          teamSize,
+                          teamSize,
+                          teamSize,
+                          1,
+                        ).text
+                      }
                     </div>
                   </div>
                 </div>

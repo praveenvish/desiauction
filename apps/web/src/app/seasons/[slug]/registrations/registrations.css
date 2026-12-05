@@ -237,8 +237,10 @@ button.rd-fact:focus-visible {
     display: none;
   }
 
+  /* Copy, WhatsApp and Share ran 23px off a 320px screen: they wrap instead. */
   .rd-share-actions {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   .rd-share-actions > * {

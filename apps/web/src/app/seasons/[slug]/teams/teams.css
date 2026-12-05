@@ -200,6 +200,16 @@
   font-size: var(--text-xl-size);
 }
 
+/* A four-letter short name ("PBKS", audit C review) fits the mark a size down. */
+.tm-crest-mono[data-long] {
+  font-size: var(--text-xs-size);
+  letter-spacing: 0;
+}
+
+.tm-crest-mono[data-size="lg"][data-long] {
+  font-size: var(--text-md-size);
+}
+
 .tm-card-id {
   flex: 1;
   min-width: 0;

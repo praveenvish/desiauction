@@ -63,7 +63,11 @@ const ReviseSheet = dynamic(
   { loading: SheetLoading },
 );
 class SheetBoundary extends Component<
-  { children: ReactNode; onRetry: () => void },
+  {
+    children: ReactNode;
+    onRetry: () => void;
+    copy: { sheetFailed: string; sheetFailedBody: string; tryAgain: string };
+  },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -75,11 +79,11 @@ class SheetBoundary extends Component<
       return (
         <Dialog
           open
-          title="Match options could not open"
+          title={this.props.copy.sheetFailed}
           onClose={this.props.onRetry}
-          footer={<Button onClick={this.props.onRetry}>Try again</Button>}
+          footer={<Button onClick={this.props.onRetry}>{this.props.copy.tryAgain}</Button>}
         >
-          <p>Your scoring entries stay saved on this phone. Reload to try again.</p>
+          <p>{this.props.copy.sheetFailedBody}</p>
         </Dialog>
       );
     return this.props.children;
@@ -225,6 +229,30 @@ export function Pad({
     batting !== undefined &&
     inning !== undefined &&
     live.situation.startsWith(`${batting.name} ${String(inning.runs)}/${String(inning.wickets)} (`);
+  /*
+   * The live line. Core words it in English (`publicLiveState`); a Hindi pad
+   * builds the same line from the match state, in core's order. A result is
+   * core's English sentence, marked as English rather than half-translated.
+   */
+  const situationLine: ReactNode =
+    language === "en" ? (
+      live.situation
+    ) : state.outcome === "void" ? (
+      copy.matchVoid
+    ) : deriveResult(state) !== null ? (
+      <span lang="en">{live.situation}</span>
+    ) : state.interrupted ? (
+      `${copy.interrupted}: ${state.interrupted.reason}`
+    ) : state.phase === "innings_break" ? (
+      copy.inningsBreak
+    ) : batting !== undefined && inning !== undefined && inning.target !== null && left !== null ? (
+      copy.needRuns
+        .replace("{team}", batting.name)
+        .replace("{runs}", String(Math.max(0, inning.target - inning.runs)))
+        .replace("{balls}", String(left))
+    ) : (
+      <span lang="en">{live.situation}</span>
+    );
   // "Match 1" is stored as typed; a Hindi pad says "मैच 1" (UX-10).
   const fixtureLabel = setup.fixtureNumber.replace(/^match\b/i, copy.match);
   const fraction = left === null ? 0 : left / Math.max(1, left + (inning?.legalBalls ?? 0));
@@ -307,8 +335,8 @@ export function Pad({
   if (match.error === "Signed out. Sign in again to score.")
     return (
       <main className="score-home">
-        <h1>Signed out</h1>
-        <p>Sign in again to open this match.</p>
+        <h1>{copy.signedOut}</h1>
+        <p>{copy.signInAgain}</p>
       </main>
     );
   // Pending amendments may optimistically alter a ball whose original event is accepted.
@@ -438,10 +466,10 @@ export function Pad({
             {takeoverError && <p role="alert">{takeoverError}</p>}
           </Dialog>
         )}
-        <section className="pad-score-card" aria-label="Match score">
+        <section className="pad-score-card" aria-label={copy.matchScore}>
           <div>
             <p className="score-cap">
-              {batting?.name ?? "Match"}
+              {batting?.name ?? copy.match}
               {inning?.target ? ` · ${copy.chasing} ${String(inning.target)}` : ""}
             </p>
             <div className="pad-score-line">
@@ -455,7 +483,7 @@ export function Pad({
             </div>
             {/* The plain score line repeats the card above it (UX-10): only a
                 chase, a break, a stoppage or a result adds anything. */}
-            {situationRepeatsScore ? null : <p data-testid="pad-need">{live.situation}</p>}
+            {situationRepeatsScore ? null : <p data-testid="pad-need">{situationLine}</p>}
           </div>
           {left !== null && (
             <div className="pad-balls">
@@ -588,7 +616,7 @@ export function Pad({
                 data-testid={`pad-run-${String(value)}`}
                 className={value === 4 || value === 6 ? "pad-boundary" : ""}
                 disabled={!canScore}
-                aria-label={value === 0 ? "Dot ball" : String(value)}
+                aria-label={value === 0 ? copy.dotBall : String(value)}
                 onClick={() => {
                   run(value);
                 }}
@@ -633,7 +661,7 @@ export function Pad({
             <button
               type="button"
               data-testid="pad-menu"
-              aria-label="Match options"
+              aria-label={copy.matchOptions}
               disabled={!match.ready || !state.format || state.phase === "void"}
               onClick={() => {
                 setMenu(true);
@@ -659,6 +687,7 @@ export function Pad({
           </div>
         )}
         <SheetBoundary
+          copy={copy}
           onRetry={() => {
             void match.whenDurable().then(() => {
               location.reload();
@@ -671,7 +700,7 @@ export function Pad({
               onClose={() => {
                 setHistoryOpen(false);
               }}
-              title="Recorded deliveries"
+              title={copy.recordedDeliveries}
             >
               <div className="scoring-menu-rows">
                 {state.innings.flatMap((recorded) =>
@@ -685,9 +714,10 @@ export function Pad({
                           setEditing(ball);
                         }}
                       >
-                        Innings {recorded.no} · {ball.over} ·{" "}
-                        {names.players[ball.strikerId]?.name ?? "Player"} · {ball.total} runs
-                        {ball.wicket ? " · wicket" : ""}
+                        {copy.innings} {recorded.no} · {ball.over} ·{" "}
+                        {names.players[ball.strikerId]?.name ?? copy.player} · {ball.total}{" "}
+                        {copy.runs}
+                        {ball.wicket ? ` · ${copy.wicketShort}` : ""}
                       </Button>
                     )),
                   ),
@@ -716,6 +746,7 @@ export function Pad({
 
             {handover && (
               <SheetBoundary
+                copy={copy}
                 onRetry={() => {
                   void match.whenDurable().then(() => {
                     location.reload();
@@ -906,7 +937,7 @@ export function Pad({
               onClose={() => {
                 setMore(false);
               }}
-              title="Seven or more runs"
+              title={copy.sevenPlus}
               footer={
                 <>
                   <Button
@@ -915,20 +946,20 @@ export function Pad({
                       setMore(false);
                     }}
                   >
-                    Cancel
+                    {copy.cancel}
                   </Button>
                   <Button
                     onClick={() => {
                       run(extraRuns);
                     }}
                   >
-                    Save {extraRuns} runs
+                    {copy.saveRuns.replace("{n}", String(extraRuns))}
                   </Button>
                 </>
               }
             >
               <label>
-                Runs off this delivery
+                {copy.runsOffBall}
                 <input
                   type="number"
                   min="7"
@@ -946,14 +977,14 @@ export function Pad({
               onClose={() => {
                 match.dismissError();
               }}
-              title="Scoring entry refused"
+              title={copy.refused}
               footer={
                 <Button
                   onClick={() => {
                     match.dismissError();
                   }}
                 >
-                  Close
+                  {copy.close}
                 </Button>
               }
             >

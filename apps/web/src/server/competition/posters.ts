@@ -522,6 +522,7 @@ async function playerPosterFrom(
               await db
                 .select({
                   name: teams.name,
+                  shortName: teams.shortName,
                   logoKey: teams.logoUrl,
                   colour: teams.primaryColor,
                 })
@@ -583,6 +584,7 @@ async function playerPosterFrom(
         lotNumber: lot?.lotNumber ?? null,
         jerseyNumber: row.jerseyNumber,
         teamName: outcome === "pool" ? null : (team?.name ?? null),
+        teamShortName: team?.shortName ?? null,
         teamCrestKey: team?.logoKey ?? null,
         teamColor:
           teamId === null || team === undefined
@@ -632,6 +634,7 @@ async function playerPosterFrom(
       outcome: read.outcome,
       pricePaise: read.pricePaise,
       teamName: read.teamName,
+      teamShortName: read.teamShortName,
       teamCrestUrl,
       teamColor: read.teamColor,
       competitionName: gated.competition.name,
@@ -1137,6 +1140,7 @@ async function topBuysPosterFrom(
                 price: registrations.offlinePrice,
                 teamId: teams.id,
                 teamName: teams.name,
+                teamShortName: teams.shortName,
                 teamColor: teams.primaryColor,
                 teamCrestKey: teams.logoUrl,
               })
@@ -1164,6 +1168,7 @@ async function topBuysPosterFrom(
                 price: lots.soldPrice,
                 teamId: teams.id,
                 teamName: teams.name,
+                teamShortName: teams.shortName,
                 teamColor: teams.primaryColor,
                 teamCrestKey: teams.logoUrl,
               })
@@ -1228,6 +1233,7 @@ async function topBuysPosterFrom(
         photoUrl: photos[index] ?? null,
         pricePaise: row.price ?? 0,
         teamName: row.teamName,
+        teamShortName: row.teamShortName,
         teamColor: row.teamColor,
         teamCrestUrl: crests[index] ?? null,
       })),

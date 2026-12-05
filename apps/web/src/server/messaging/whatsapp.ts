@@ -4,7 +4,7 @@ import {
   languageFromEvidence as consentLanguage,
   resolveLanguage,
 } from "@desiauction/messaging/language";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 import { env } from "../../env";
 import {
@@ -422,6 +422,50 @@ export async function whatsappOptedIn(db: Db, personId: string): Promise<WhatsAp
     optedIn: history[0]?.granted === true,
     language: resolveLanguage(person?.language, consentLanguage(history)),
   };
+}
+
+/**
+ * `whatsappOptedIn` for many people in two reads, not two per person — what a
+ * bulk approve plans its notices with (PROD-06). Same answer, person by person.
+ */
+export async function whatsappOptInsOf(
+  db: Db,
+  personIds: readonly string[],
+): Promise<Map<string, WhatsAppConsent>> {
+  const answers = new Map<string, WhatsAppConsent>();
+  if (personIds.length === 0) {
+    return answers;
+  }
+  const ids = [...new Set(personIds)];
+  const [history, persons] = await Promise.all([
+    db
+      .select({
+        personId: consentRecords.personId,
+        granted: consentRecords.granted,
+        evidence: consentRecords.evidence,
+      })
+      .from(consentRecords)
+      .where(
+        and(
+          inArray(consentRecords.personId, ids),
+          eq(consentRecords.purpose, WHATSAPP_CONSENT_PURPOSE),
+        ),
+      )
+      .orderBy(desc(consentRecords.createdAt)),
+    db
+      .select({ id: people.id, language: people.language })
+      .from(people)
+      .where(inArray(people.id, ids)),
+  ]);
+  const languageOf = new Map(persons.map((person) => [person.id, person.language]));
+  for (const id of ids) {
+    const mine = history.filter((row) => row.personId === id).slice(0, 20);
+    answers.set(id, {
+      optedIn: mine[0]?.granted === true,
+      language: resolveLanguage(languageOf.get(id), consentLanguage(mine)),
+    });
+  }
+  return answers;
 }
 
 export async function setWhatsappOptIn(

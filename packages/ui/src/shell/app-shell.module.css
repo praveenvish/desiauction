@@ -1068,3 +1068,12 @@ a.wordmark:hover .wordmark-glyph {
     animation: none;
   }
 }
+
+/* A 320px phone: the 44px icon buttons (UX-11) cost the lockup its last
+   letter. The buttons keep their size; the gaps between them go instead. */
+@media (max-width: 359px) {
+  .shell .top-actions {
+    gap: 0;
+    padding-left: 0;
+  }
+}

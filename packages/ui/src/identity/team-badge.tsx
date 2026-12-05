@@ -27,6 +27,7 @@ export function useTeamBadge(): TeamBadge {
   return useContext(TeamBadgeContext);
 }
 
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 /**
  * THE DEFAULT TEAM LOGO — a shield in the team's colour with its initials on
  * it. `size` is the HEIGHT in pixels (the box the circle used to fill), so it
@@ -49,8 +50,10 @@ export function TeamShield({
   const tones = shieldTones(fill);
   const width = Math.round(size / SHIELD_RATIO);
   const letters = initials.trim();
-  // Two letters fill the field; three (a short name) need a smaller face.
-  const fontSize = Math.round(size * (letters.length >= 3 ? 0.27 : 0.34));
+  // Two letters fill the field; three (a short name) need a smaller face, and
+  // four ("PBKS") smaller again, or they touch the shield's edges.
+  const count = Array.from(GRAPHEMES.segment(letters)).length;
+  const fontSize = Math.round(size * (count >= 4 ? 0.21 : count === 3 ? 0.27 : 0.34));
   return (
     <span
       className={className}

@@ -28,10 +28,20 @@ describe("teamInitialsOf", () => {
     expect(teamInitialsOf("Thane")).toBe("TH");
   });
 
-  it("prints the organizer's short name as itself, three characters at most", () => {
+  it("prints a short name of up to four graphemes whole", () => {
     expect(teamInitialsOf("Mumbai Mavericks", "mmv")).toBe("MMV");
+    expect(teamInitialsOf("Punjab Kings", "PBKS")).toBe("PBKS");
+    expect(teamInitialsOf("Royal Challengers", "rcb")).toBe("RCB");
+    // A conjunct and an emoji are one grapheme each: never split.
+    expect(teamInitialsOf("मुंबई मेवरिक्स", "मुंबई")).toBe("मुंबई");
+    expect(teamInitialsOf("Fire Team", "🔥FT")).toBe("🔥FT");
     expect(teamInitialsOf("Mumbai Mavericks", "  ")).toBe("MM");
     expect(teamInitialsOf("—")).toBe("?");
+  });
+
+  it("falls back to the name's initials for a longer short name, never a cut word", () => {
+    expect(teamInitialsOf("Mumbai Mavericks", "Mumbai")).toBe("MM");
+    expect(teamInitialsOf("Thane Tuskers", "Thane XI")).toBe("TT");
   });
 
   it("is what every poster crest prints for a team", () => {
