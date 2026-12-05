@@ -21,6 +21,7 @@ import {
   META_MISSING_TRANSLATION,
   WHATSAPP_TEMPLATES,
   type PersonalWhatsAppSender,
+  type WhatsAppConsent,
 } from "./whatsapp";
 import { deliverMail, transactionalMailer, type TransactionalMailer } from "./transactional-mail";
 import { unsubscribeHeaders } from "./unsubscribe";
@@ -353,9 +354,12 @@ async function stillOurs(db: Db, row: ClaimedRow): Promise<boolean> {
  * "auction", which would have filed the next kind anybody queued under the
  * wrong switch. A kind the catalogue does not know is refused, never guessed.
  */
+/** What the consent gate reads of a row: whose, which club's, which moment. */
+type GateRow = Pick<ClaimedRow, "kind" | "person_id" | "org_id">;
+
 function mayDeliver(
   db: Db,
-  row: ClaimedRow,
+  row: GateRow,
   input: { contact: string; channel: GateInput["channel"] },
 ): Promise<GateDecision> {
   if (!isNotificationKind(row.kind)) {
@@ -721,6 +725,145 @@ interface TextChannels {
   };
 }
 
+/** A text's route up to the send: refused, WhatsApp, or WhatsApp not possible (and why). */
+export type TextGate =
+  | { readonly kind: "suppressed"; readonly reason: string }
+  | { readonly kind: "whatsapp"; readonly name: string; readonly consent: WhatsAppConsent }
+  | { readonly kind: "blocked"; readonly block: WhatsAppBlock };
+
+/**
+ * THE TEXT'S DECISION BEFORE ANYTHING IS SENT — the one function the drain and
+ * the organizer's toast both ask (PROD-06), so the toast cannot promise a
+ * channel the queue will not use.
+ *
+ * Asked once for the TEXT, before the app is chosen: WhatsApp and SMS are one
+ * row at the suppression, person and club layers (catalogue `rowChannelOf`),
+ * because "stop texting me about auctions" means both apps. THE PLATFORM'S
+ * SWITCHES are per app, though (/admin/notifications): the text is asked for as
+ * WhatsApp while the admin lets this kind out on WhatsApp, and as SMS otherwise
+ * — so it is refused outright only when BOTH apps are switched off, and an SMS
+ * fallback asks for SMS again.
+ *
+ * WHATSAPP, for a person who opted in: only when their latest answer is yes AND
+ * Meta has approved this template (its name is configured) AND the account is
+ * set up. Anything else is a `block` for text-route.ts to settle.
+ */
+export async function textGate(
+  db: Db,
+  row: GateRow,
+  input: {
+    readonly phone: string;
+    readonly templateKey: string;
+    readonly whatsappOnly: boolean;
+    readonly whatsapp: TextChannels["whatsapp"];
+    /** A consent read already made for many people at once; omitted, read here. */
+    readonly consentOf?: (personId: string) => Promise<WhatsAppConsent>;
+  },
+): Promise<TextGate> {
+  const whatsappVerdict = await platformVerdict(db, row.kind, "whatsapp");
+  const decision = await mayDeliver(db, row, {
+    contact: input.phone,
+    channel: input.whatsappOnly || whatsappVerdict.enabled ? "whatsapp" : "sms",
+  });
+  if (!decision.send) {
+    return { kind: "suppressed", reason: decision.reason };
+  }
+  if (!whatsappVerdict.enabled) {
+    return { kind: "blocked", block: { kind: "platform_off", reason: whatsappVerdict.reason } };
+  }
+  if (input.whatsapp.sender === null) {
+    return { kind: "blocked", block: { kind: "unconfigured" } };
+  }
+  const name = input.whatsapp.templateName(input.templateKey);
+  if (name === undefined) {
+    return { kind: "blocked", block: { kind: "template_unset" } };
+  }
+  const consent = await (input.consentOf ?? ((id: string) => whatsappOptedIn(db, id)))(
+    row.person_id,
+  );
+  if (!consent.optedIn) {
+    return { kind: "blocked", block: { kind: "not_opted_in" } };
+  }
+  return { kind: "whatsapp", name, consent };
+}
+
+/** The channels a plan reads: whether an SMS gateway exists, and WhatsApp's. */
+export interface PlanChannels {
+  readonly sms: boolean;
+  readonly whatsapp: TextChannels["whatsapp"];
+}
+
+/** The platform's channels as a drain would build them, for a plan made outside one. */
+export async function planChannels(db: Db = appDb): Promise<PlanChannels> {
+  const resolver = await templateResolver(db);
+  return {
+    sms: createPlayerSmsSender(db, resolver.smsId) !== null,
+    whatsapp: {
+      sender: createWhatsAppSender(),
+      templateName: (key) => resolver.whatsappName(key),
+      templateLanguages: (key) => resolver.whatsappLanguages(key) ?? null,
+    },
+  };
+}
+
+/**
+ * Which app a text to this person would go by if it were drained now —
+ * WhatsApp, SMS, or none — by the drain's own decision (`textGate`, then
+ * text-route.ts, then SMS's own switch). Sends nothing. A provider outage or
+ * the night's quiet hours can still delay it; neither changes the app.
+ */
+export async function planText(
+  db: Db,
+  row: GateRow,
+  input: {
+    readonly phone: string | null;
+    readonly templateKey: string;
+    readonly channels: PlanChannels;
+    readonly consentOf?: (personId: string) => Promise<WhatsAppConsent>;
+  },
+): Promise<"whatsapp" | "sms" | null> {
+  if (input.phone === null) {
+    return null;
+  }
+  const gate = await textGate(db, row, {
+    phone: input.phone,
+    templateKey: input.templateKey,
+    whatsappOnly: false,
+    whatsapp: input.channels.whatsapp,
+    ...(input.consentOf === undefined ? {} : { consentOf: input.consentOf }),
+  });
+  if (gate.kind === "suppressed") {
+    return null;
+  }
+  if (gate.kind === "whatsapp") {
+    return "whatsapp";
+  }
+  const route = textFallback(gate.block, {
+    smsAvailable: input.channels.sms,
+    attempts: 1,
+    maxAttempts: MAX_ATTEMPTS,
+  });
+  if (route.action !== "sms") {
+    return null;
+  }
+  return (await platformVerdict(db, row.kind, "sms")).enabled ? "sms" : null;
+}
+
+/**
+ * Whether an email to this person would go if drained now: a verified address,
+ * the same consent gate the drain asks, and a configured provider.
+ */
+export async function planEmail(db: Db, row: GateRow, mailerReady: boolean): Promise<boolean> {
+  if (!mailerReady) {
+    return false;
+  }
+  const email = await verifiedEmailOf(db, row.person_id);
+  if (email === null) {
+    return false;
+  }
+  return (await mayDeliver(db, row, { contact: email, channel: "email" })).send;
+}
+
 async function sendText(
   db: Db,
   row: ClaimedRow,
@@ -758,25 +901,14 @@ async function sendText(
     await settle(db, row.id, "suppressed", "no phone number");
     return "suppressed";
   }
-  /*
-   * Asked once for the TEXT, before the app is chosen: WhatsApp and SMS are one
-   * row at the suppression, person and club layers (catalogue `rowChannelOf`),
-   * because "stop texting me about auctions" means both apps. The category now
-   * comes from the catalogue entry rather than the DLT template — the two agree
-   * for every template today, and the catalogue is the one the admin edits.
-   *
-   * THE PLATFORM'S SWITCHES are per app, though (/admin/notifications): the
-   * text is asked for as WhatsApp while the admin lets this kind out on
-   * WhatsApp, and as SMS otherwise — so it is refused outright only when BOTH
-   * apps are switched off, and an SMS fallback below asks for SMS again.
-   */
-  const whatsappVerdict = await platformVerdict(db, row.kind, "whatsapp");
-  const decision = await mayDeliver(db, row, {
-    contact: person.phone,
-    channel: whatsappOnly || whatsappVerdict.enabled ? "whatsapp" : "sms",
+  const gate = await textGate(db, row, {
+    phone: person.phone,
+    templateKey,
+    whatsappOnly,
+    whatsapp: channels.whatsapp,
   });
-  if (!decision.send) {
-    await settle(db, row.id, "suppressed", decision.reason);
+  if (gate.kind === "suppressed") {
+    await settle(db, row.id, "suppressed", gate.reason);
     return "suppressed";
   }
   /*
@@ -799,21 +931,16 @@ async function sendText(
    * the in-app inbox line the caller wrote still carries the moment.
    */
   const waTemplate = WHATSAPP_TEMPLATES[templateKey];
-  const waName = channels.whatsapp.templateName(templateKey);
   let block: WhatsAppBlock;
-  if (!whatsappVerdict.enabled) {
-    block = { kind: "platform_off", reason: whatsappVerdict.reason };
-  } else if (channels.whatsapp.sender === null) {
-    block = { kind: "unconfigured" };
-  } else if (waName === undefined) {
-    block = { kind: "template_unset" };
+  if (gate.kind === "blocked") {
+    block = gate.block;
   } else {
-    const consent = await whatsappOptedIn(db, row.person_id);
-    if (!consent.optedIn) {
-      block = { kind: "not_opted_in" };
+    const { consent, name: waName } = gate;
+    // Bound here, where they are narrowed: the closure below cannot see that.
+    const sender = channels.whatsapp.sender;
+    if (sender === null) {
+      block = { kind: "unconfigured" };
     } else {
-      // Bound here, where they are narrowed: the closure below cannot see that.
-      const sender = channels.whatsapp.sender;
       const phone = person.phone;
       const slots = row.slots;
       try {

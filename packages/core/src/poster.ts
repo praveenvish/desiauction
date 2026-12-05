@@ -217,6 +217,8 @@ export interface PlayerPosterInput {
   /** Integer paise. Null unless `outcome === "sold"`. */
   pricePaise: number | null;
   teamName: string | null;
+  /** The organizer's short name for the team — the crest badge prints it (QA-N1). */
+  teamShortName?: string | null;
   teamCrestUrl: string | null;
   /** The buying team's colour, normalized upstream by `normalizeHexColor`. */
   teamColor?: string | null;
@@ -245,6 +247,8 @@ export interface PlayerPoster {
   /** "SOLD TO <team>" etc — the sentence under the stamp. */
   outcomeLine: string | null;
   teamName: string | null;
+  /** The team's crest badge (`crestMark`), or null with no team. */
+  teamMonogram: string | null;
   teamCrestUrl: string | null;
   teamColor: string | null;
   competitionName: string;
@@ -335,9 +339,9 @@ export const POSTER_TEAM_MAX = 40;
 /**
  * What a crest tile says when the club has no logo: the team's letters, by the
  * one rule every crest in the product uses (`teamInitialsOf`, QA-N1). A short
- * name the organizer set is printed as itself (its first three characters);
- * the old four-letter allowance and first-and-last-word initials gave the
- * poster "UU" for a team the auction room called "UM".
+ * name the organizer set is printed whole when it is up to four letters
+ * ("PBKS"); first-and-last-word initials gave the poster "UU" for a team the
+ * auction room called "UM".
  */
 export function crestMark(shortName: string | null | undefined, name: string): string {
   return teamInitialsOf(name, shortName);
@@ -367,12 +371,12 @@ export function buildPlayerPoster(input: PlayerPosterInput): PlayerPoster {
           ? "Unsold"
           : null
         : input.outcome === "retained"
-          ? `RETAINED BY ${clamp(input.teamName, 22).toUpperCase()}`
+          ? `RETAINED BY ${clamp(input.teamName, POSTER_TEAM_MAX).toUpperCase()}`
           : input.outcome === "icon"
-            ? `ICON · ${clamp(input.teamName, 22).toUpperCase()}`
+            ? `ICON · ${clamp(input.teamName, POSTER_TEAM_MAX).toUpperCase()}`
             : input.outcome === "captain"
-              ? `CAPTAIN · ${clamp(input.teamName, 22).toUpperCase()}`
-              : `SOLD TO ${clamp(input.teamName, 22).toUpperCase()}`;
+              ? `CAPTAIN · ${clamp(input.teamName, POSTER_TEAM_MAX).toUpperCase()}`
+              : `SOLD TO ${clamp(input.teamName, POSTER_TEAM_MAX).toUpperCase()}`;
   // The renderers shrink a long name and then wrap it to two lines (UX-08);
   // this cut is only the last resort past what two lines can hold. At 22 it
   // printed "Venkatanarasimharajuv…" with half the poster empty beside it.
@@ -382,7 +386,8 @@ export function buildPlayerPoster(input: PlayerPosterInput): PlayerPoster {
   // shrinks a long surname to fit; it cannot un-truncate one.
   const split = splitName(input.playerName);
   const first = split.first === null ? null : clamp(split.first, 32);
-  const last = clamp(split.last, 16);
+  // The renderer shrinks, then cuts to the box (UX-08); this is the last resort.
+  const last = clamp(split.last, POSTER_NAME_MAX);
   const lot = lotOf(input.lotNumber);
   const base = input.outcome === "pool" ? (input.basePricePaise ?? null) : null;
   return {
@@ -405,6 +410,10 @@ export function buildPlayerPoster(input: PlayerPosterInput): PlayerPoster {
       input.outcome === "pool" || input.teamName === null
         ? null
         : clamp(input.teamName, POSTER_TEAM_MAX),
+    teamMonogram:
+      input.outcome === "pool" || input.teamName === null
+        ? null
+        : crestMark(input.teamShortName, input.teamName),
     teamCrestUrl: input.outcome === "pool" ? null : input.teamCrestUrl,
     teamColor: normalizeHexColor(input.teamColor),
     competitionName: clamp(input.competitionName, 34),
@@ -670,6 +679,8 @@ export interface TopBuyInput {
   /** Integer paise. Only SOLD lots are buys; the source never sends others. */
   pricePaise: number;
   teamName: string;
+  /** The organizer's short name for the team — the crest badge prints it. */
+  teamShortName?: string | null;
   teamColor?: string | null;
   teamCrestUrl: string | null;
 }
@@ -730,8 +741,8 @@ export function buildTopBuysPoster(input: TopBuysPosterInput): TopBuysPoster {
       monogram: monogramOf(buy.playerName),
       roleLine: roleLabel(buy.role),
       priceLabel: formatAmount(paise(buy.pricePaise), input.unit),
-      teamName: clamp(buy.teamName, 22),
-      teamMonogram: teamInitialsOf(buy.teamName),
+      teamName: clamp(buy.teamName, POSTER_TEAM_MAX),
+      teamMonogram: crestMark(buy.teamShortName, buy.teamName),
       teamColor: normalizeHexColor(buy.teamColor),
       teamCrestUrl: buy.teamCrestUrl,
       photoUrl: buy.photoUrl,

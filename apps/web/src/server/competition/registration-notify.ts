@@ -82,7 +82,8 @@ export const REASON_TO_PLAYER: Record<RejectionReason, string> = {
 
 export type NotifiableEvent = "approve" | "reject" | "waitlist" | "withdraw" | "restore";
 
-const TEMPLATE_FOR_EVENT: Readonly<Record<NotifiableEvent, TemplateKey>> = {
+/** Also the outbox row's kind — the toast's plan reads it (decision-plan.ts). */
+export const TEMPLATE_FOR_EVENT: Readonly<Record<NotifiableEvent, TemplateKey>> = {
   approve: "registration.approved",
   waitlist: "registration.waitlisted",
   reject: "registration.rejected",

@@ -134,9 +134,8 @@ import {
 } from "./registration-edit";
 import { playerDeskContext, type PlayerDeskContext } from "./player-desk";
 import { parseWhatsAppLanguage } from "../../lib/whatsapp-consent";
-import { setWhatsappOptIn, whatsappOptedIn } from "../messaging/whatsapp";
+import { setWhatsappOptIn } from "../messaging/whatsapp";
 import { can } from "../orgs/authz";
-import { smsRoute } from "../messaging/delivery-readiness";
 import { mailerConfigured } from "@desiauction/messaging/mail-provider-config";
 import type { NoticePlan } from "../../lib/decision-notice";
 import type { ExportRows } from "../../lib/export-columns";
@@ -162,6 +161,7 @@ import { parseIstLocal } from "../../lib/ist-time";
 import { notifyFirstRegistration } from "../orgs/organizer-notify";
 import { notifyAuctionSchedule } from "./auction-schedule-notify";
 import { notifyDecision, notifyRegistrationReceived } from "./registration-notify";
+import { decidedPeople, planDecisionNotices } from "./decision-plan";
 import { seasonOverview, type SeasonOverview } from "./season-overview";
 import { teamsWorkspace, workspaceSightFor, type TeamsWorkspace } from "./team-workspace";
 import {
@@ -1154,56 +1154,25 @@ export async function triageRegistrationAction(
  *
  * PROD-06: it used to count everyone with a phone as "SMS on its way", while
  * production has no SMS gateway — only an email went, if anything. Now each
- * person is counted by the route the outbox takes (outbox.ts): WhatsApp when it
- * is configured and they opted in, else SMS where a gateway exists, plus an
- * email for a verified address; nobody reached is counted too, so the toast
- * can say "tell them yourself".
+ * person is counted by the outbox's own decision (`planDecisionNotices`, which
+ * asks the drain's gate); nobody reached is counted too, so the toast can say
+ * "tell them yourself".
  */
 async function notifyLater(
   gate: { personId: string; competition: CompetitionSummary },
   registrationIds: readonly string[],
   event: RegistrationEvent,
 ): Promise<NoticePlan> {
-  const plan = { whatsapp: 0, sms: 0, email: 0, unreachable: 0 };
   if (registrationIds.length === 0 || event.type === "submit") {
-    return plan;
+    return { whatsapp: 0, sms: 0, email: 0, unreachable: 0 };
   }
-  const envRecord = env as unknown as Record<string, string | undefined>;
-  const smsOn = smsRoute(envRecord) !== "none";
-  const mailOn = mailerConfigured(envRecord) || envRecord["EMAIL_PROVIDER"] === "dev";
-  const whatsappOn =
-    env.WHATSAPP_PHONE_NUMBER_ID !== undefined && env.WHATSAPP_ACCESS_TOKEN !== undefined;
-  await inCompetitionOrg(gate.personId, gate.competition, async (db) => {
-    const rows = await db
-      .select({
-        personId: people.id,
-        phone: people.phone,
-        email: people.email,
-        emailVerifiedAt: people.emailVerifiedAt,
-      })
-      .from(registrations)
-      .innerJoin(people, eq(people.id, registrations.personId))
-      .where(inArray(registrations.id, [...registrationIds]));
-    for (const row of rows) {
-      const email = mailOn && row.email !== null && row.emailVerifiedAt !== null;
-      let text: "whatsapp" | "sms" | null = null;
-      if (row.phone !== null) {
-        if (whatsappOn && (await whatsappOptedIn(db, row.personId)).optedIn) {
-          text = "whatsapp";
-        } else if (smsOn) {
-          text = "sms";
-        }
-      }
-      if (text !== null) {
-        plan[text] += 1;
-      }
-      if (email) {
-        plan.email += 1;
-      }
-      if (text === null && !email) {
-        plan.unreachable += 1;
-      }
-    }
+  const decided = await inCompetitionOrg(gate.personId, gate.competition, (db) =>
+    decidedPeople(db, registrationIds),
+  );
+  const plan = await planDecisionNotices(decided, {
+    orgId: gate.competition.orgId,
+    event: event.type,
+    mailerReady: mailerConfigured(env),
   });
   after(async () => {
     const notice = await notifyAffected(gate, registrationIds, event);

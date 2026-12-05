@@ -27,7 +27,7 @@ import {
   LABEL,
   NIGHT,
   Portrait,
-  fitLines,
+  fitText,
   fitSize,
   monogramFor,
   splitPrice,
@@ -413,6 +413,19 @@ function ListRow({
     Math.round(height * 0.24),
   );
   const subSize = Math.max(10, Math.round(height * 0.15));
+  // A long team name is cut to the row, never run under the figure (UX-08).
+  // Spaced caps run wide, hence the pessimistic 0.7 of the room.
+  const subText =
+    sub === null
+      ? null
+      : fitText(
+          sub,
+          (room - leadWidth - figureRoom - height * 0.2) * 0.7,
+          subSize,
+          subSize,
+          subSize,
+          1,
+        ).text;
   return (
     <div
       style={{
@@ -463,7 +476,7 @@ function ListRow({
               />
             )}
             <Spaced
-              text={sub}
+              text={subText ?? sub}
               size={subSize}
               color={withAlpha("#FFFFFF", 0.55)}
               style={{
@@ -820,16 +833,24 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
   const barLabel = model.teamName === null ? null : VERDICT[model.outcome];
   const barLine = model.teamName ?? model.outcomeLine ?? VERDICT[model.outcome];
   const nameRoom = room - L.pad;
-  const nameSize = fitLines(
+  const nameFit = fitText(
     model.name,
     nameRoom,
     L.name,
     Math.round(L.name * 0.6),
     Math.round(L.name * 0.4),
   );
+  const nameSize = nameFit.size;
   const priceRoom =
     price === null ? 0 : estimateTextWidth(price, L.price) + (priceWord === null ? 0 : L.price);
   const barRoom = room - priceRoom - L.pad * 1.4;
+  const bar = fitText(
+    barLine,
+    barRoom,
+    Math.round(L.bar * 0.36),
+    Math.round(L.bar * 0.24),
+    Math.round(L.bar * 0.18),
+  );
   const sub = [model.roleLine.toUpperCase(), model.lotLabel]
     .filter((part): part is string => part !== null && part !== "")
     .join("  ·  ");
@@ -859,7 +880,7 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
           L={{ ...SPLIT[options.size], kicker: L.kicker }}
           tones={tones}
           crest={model.teamName === null ? model.competitionLogoUrl : model.teamCrestUrl}
-          monogram={monogramFor(model.teamName ?? model.competitionName)}
+          monogram={model.teamMonogram ?? monogramFor(model.competitionName)}
           text={`${model.competitionName.toUpperCase()} · AUCTION`}
           team={model.teamName !== null}
         />
@@ -909,7 +930,7 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
                 color: "#0B0B0B",
               }}
             >
-              {model.name}
+              {nameFit.text}
             </div>
             {sub === "" ? null : (
               <Spaced
@@ -946,18 +967,12 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
                   display: "flex",
                   width: barRoom,
                   fontFamily: FACE,
-                  fontSize: fitLines(
-                    barLine,
-                    barRoom,
-                    Math.round(L.bar * 0.36),
-                    Math.round(L.bar * 0.24),
-                    Math.round(L.bar * 0.18),
-                  ),
+                  fontSize: bar.size,
                   lineHeight: 1.15,
                   color: "#FFFFFF",
                 }}
               >
-                {barLine}
+                {bar.text}
               </div>
             </div>
             {price === null ? null : (

@@ -13,6 +13,7 @@ import {
   type NoPhotoStyle,
   type TeamBadge,
 } from "@desiauction/ui";
+import { graphemeCount } from "@desiauction/core/initials";
 import type { CSSProperties, ReactNode } from "react";
 
 import { mix, withAlpha } from "./poster-color";
@@ -136,6 +137,16 @@ export function drawsShield(options: PosterRenderOptions): boolean {
 }
 
 /**
+ * How much smaller a badge's letters are drawn for a longer label: a short name
+ * of up to four letters is printed whole ("PBKS", QA-N1), and four letters at
+ * the two-letter size spill out of the circle.
+ */
+export function badgeScale(label: string): number {
+  const letters = graphemeCount(label.trim());
+  return letters <= 2 ? 1 : letters === 3 ? 0.8 : 0.64;
+}
+
+/**
  * THE DEFAULT TEAM LOGO on a poster: the shield in the team's colour, its
  * initials laid over it in the poster's own face (HarfBuzz shapes them; the
  * SVG carries no text). `size` is the HEIGHT, the square slot it replaces.
@@ -180,7 +191,7 @@ export function PosterShield({
           display: "flex",
           marginTop: -Math.round(size * 0.06),
           fontFamily: fontFamily ?? "Geist Sans, Anek Devanagari, sans-serif",
-          fontSize: Math.round(size * (letters.length >= 3 ? 0.26 : 0.33)),
+          fontSize: Math.round(size * 0.33 * badgeScale(letters)),
           fontWeight: 800,
           lineHeight: 1,
           color: shieldTones(color).ink,
@@ -334,7 +345,7 @@ export function Tile({
         background: fill,
         border: `${String(weight)}px solid ${border}`,
         color: ring === null ? palette.accent : skin.palette.heading,
-        fontSize,
+        fontSize: src === null ? Math.round(fontSize * badgeScale(monogram)) : fontSize,
         fontWeight: 700,
         letterSpacing: 1,
         ...vis(ctx, layer),

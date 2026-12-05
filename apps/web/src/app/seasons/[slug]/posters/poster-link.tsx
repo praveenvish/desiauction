@@ -11,7 +11,15 @@ import {
   vis,
   type PosterRenderOptions,
 } from "./poster-kit";
-import { CAPS, ITALIC, ResultPanel, displayLine, fit, type PanelMetrics } from "./poster-player";
+import {
+  CAPS,
+  ITALIC,
+  ResultPanel,
+  cutLine,
+  displayLine,
+  fit,
+  type PanelMetrics,
+} from "./poster-player";
 
 /**
  * THE LINK CARD — the player poster, laid landscape for a link preview.
@@ -204,7 +212,7 @@ export function renderPlayerLinkCard(
             textShadow: "0 14px 40px rgba(0,0,0,0.5)",
           }}
         >
-          {model.lastName.toUpperCase()}
+          {cutLine(model.lastName.toUpperCase(), column.width, CAPS, lastSize)}
         </div>
       </div>
 

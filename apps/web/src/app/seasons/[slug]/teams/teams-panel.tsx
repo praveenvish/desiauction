@@ -17,7 +17,6 @@ import {
   IconTrophy,
   IconUser,
   IconUsers,
-  initialsFor,
   paintOnFill,
   Pill,
   PlayerImage,
@@ -40,6 +39,8 @@ import {
 } from "react";
 
 import { HashTabs } from "../../../../components/hash-tabs/hash-tabs";
+import { teamInitials } from "../../../../lib/team-initials";
+import { graphemeCount } from "@desiauction/core/initials";
 import { useMoney, useMoneyUnit } from "../../../../components/money-unit";
 import { PageTitle } from "../../../../components/shell/page-title";
 import { CrestImage } from "../../../../components/team/crest-image";
@@ -63,13 +64,13 @@ import { captainOf, iconsOf, preSigned, roleMix, setupSteps, type RoleShare } fr
  * identity. Worse, first-three collapsed whole leagues: Demo Falcons, Demo
  * Panthers, Demo Tigers and Demo Wolves all rendered "DEM".
  *
- * `initialsFor` is what the crest primitive uses, so agreeing with it is the
- * only way both surfaces can be right; it is also per-WORD, which is what keeps
- * four "Demo …" teams apart. The organizer's own short name is not lost — it is
- * rendered beside the team name, where it can be read in full.
+ * The rule is per-WORD, which is what keeps four "Demo …" teams apart. Audit
+ * C review: it is now the one badge rule every surface uses (`teamInitials`,
+ * core `teamInitialsOf`) — the organizer's short name when it is 1-4 letters,
+ * else the name's initials — so the card, the board and the posters agree.
  */
-function monogram(team: { name: string }): string {
-  return initialsFor(team.name).initials ?? "?";
+function monogram(team: { name: string; shortName: string | null }): string {
+  return teamInitials(team.name, team.shortName);
 }
 
 export function TeamsPanel({
@@ -297,6 +298,7 @@ function Crest({ team, size }: { team: TeamCard; size: "md" | "lg" }) {
     <span
       className="tm-crest tm-crest-mono"
       data-size={size}
+      data-long={graphemeCount(monogram(team)) >= 4 ? "true" : undefined}
       style={paintOnFill(team.color)}
       aria-hidden
     >

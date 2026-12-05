@@ -1198,14 +1198,15 @@
 /* Reached from the console, the dark panel sat inside the shell's gutter: a
    light frame round it and, on a phone, a light band between its foot and the
    bottom tabs (audit UX-12). The panel takes the gutter instead, and keeps its
-   own content clear of the tabs. */
-#main-content:has(.nf) {
+   own content clear of the tabs. Scoped to the console shell: the public shell
+   has a #main-content of its own, and its 404 keeps its frame. */
+[data-surface="console"] #main-content:has(.nf) {
   max-width: none;
   padding: 0;
 }
 
 @media (max-width: 719px) {
-  #main-content:has(.nf) .nf {
+  [data-surface="console"] #main-content:has(.nf) .nf {
     padding-bottom: calc(var(--space-8) + 64px);
   }
 }

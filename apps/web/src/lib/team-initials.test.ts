@@ -22,9 +22,9 @@ describe("teamInitials", () => {
     expect(teamInitials("Mumbai Mavericks", "  ")).toBe("MM");
   });
 
-  it("falls back to the initials when the short name is too long for a badge", () => {
+  it("prints a short name of up to four letters whole, falls back past that", () => {
+    expect(teamInitials("Thane Tuskers", "TTSK")).toBe("TTSK");
     expect(teamInitials("Mumbai Mavericks", "Mumbai")).toBe("MM");
-    expect(teamInitials("Thane Tuskers", "TTSK")).toBe("TT");
   });
 
   it("never returns an empty badge", () => {
@@ -39,6 +39,11 @@ describe("teamInitials", () => {
       ["क्यूए श्रीराम ज्ञानी", null],
       ["Thane", null],
       ["Royal Challengers", "rcbx"],
+      ["Punjab Kings", "PBKS"],
+      ["Mumbai Mavericks", "Mumbai"],
+      ["मुंबई मेवरिक्स", "मुंबई"],
+      ["Fire Team", "🔥FT"],
+      ["Fire Team", "🔥🔥🔥🔥🔥"],
       ["Mumbai Mavericks", "  "],
     ];
     for (const [name, short] of teams) {

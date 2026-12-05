@@ -50,17 +50,29 @@ export function initialsOf(name: string, options: InitialsOptions = {}): string 
   return picked.toUpperCase();
 }
 
+/** The longest short name a badge shows whole, in graphemes ("PBKS"). */
+export const TEAM_BADGE_MAX = 4;
+
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** Counted as a reader sees letters: a Devanagari conjunct or an emoji is one. */
+export function graphemeCount(text: string): number {
+  return Array.from(GRAPHEMES.segment(text)).length;
+}
+
 /**
  * A TEAM'S LETTERS, the same on every surface (QA-N1): the organizer's short
- * name when they set one (its first three characters), otherwise the first
- * letters of the first two words, two letters from a one-word name. The posters
- * built here and the web's crests (`apps/web/src/lib/team-initials.ts`) both
- * call this, so one franchise wears one badge all night.
+ * name, whole, when it is 1–4 graphemes ("PBKS", "RCB", a Hindi short name);
+ * otherwise the first letters of the first two words of the name ("Mumbai
+ * Mavericks" → "MM"), two letters from a one-word name — never a short name cut
+ * mid-word. The posters built here and the web's crests
+ * (`apps/web/src/lib/team-initials.ts`) both call this, so one franchise wears
+ * one badge all night.
  */
 export function teamInitialsOf(name: string, short?: string | null): string {
   const trimmed = short?.trim() ?? "";
-  if (trimmed !== "") {
-    return trimmed.slice(0, 3).toUpperCase();
+  if (trimmed !== "" && graphemeCount(trimmed) <= TEAM_BADGE_MAX) {
+    return trimmed.toUpperCase();
   }
   return initialsOf(name, { words: "first-two", singleWord: 2 }) || "?";
 }

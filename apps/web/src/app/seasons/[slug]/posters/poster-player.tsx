@@ -183,6 +183,25 @@ export function fit(text: string, room: number, ratio: number, max: number, min:
   return Math.max(min, Math.min(max, wanted));
 }
 
+const LETTERS = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/**
+ * The surname as printed at `size`: whole when it fits `room`, else cut by
+ * letters with "…" (UX-08). A one-word surname cannot wrap, and at the floor
+ * size a 40-letter one ran off the card.
+ */
+export function cutLine(text: string, room: number, ratio: number, size: number): string {
+  if (text.length * ratio * size <= room) {
+    return text;
+  }
+  const letters = Array.from(LETTERS.segment(text), (part) => part.segment);
+  let keep = letters.length;
+  while (keep > 1 && (keep + 1) * ratio * size > room) {
+    keep -= 1;
+  }
+  return `${letters.slice(0, keep).join("").trimEnd()}…`;
+}
+
 /**
  * A display-caps name line, adjusted when the name is Hindi.
  *
@@ -390,7 +409,7 @@ export function ResultPanel({
             ctx={ctx}
             size={heroCoin}
             colour={model.teamColor ?? palette.accent}
-            label={teamInitials(model.teamName ?? "")}
+            label={model.teamMonogram ?? teamInitials(model.teamName ?? "")}
             src={model.teamCrestUrl}
             layer="stamp"
             team
@@ -428,7 +447,7 @@ export function ResultPanel({
             ctx={ctx}
             size={p.coin}
             colour={model.teamColor ?? palette.accent}
-            label={teamInitials(model.teamName ?? "")}
+            label={model.teamMonogram ?? teamInitials(model.teamName ?? "")}
             src={model.teamCrestUrl}
             layer="stamp"
             team
@@ -675,7 +694,7 @@ export function renderPlayerPoster(model: PlayerPoster, options: PosterRenderOpt
             ...vis(ctx, "hero"),
           }}
         >
-          {model.lastName.toUpperCase()}
+          {cutLine(model.lastName.toUpperCase(), n.width, CAPS, lastSize)}
         </div>
         <div
           style={{
