@@ -51,7 +51,7 @@ import {
 } from "react";
 
 import { formatDate } from "../../../../lib/format-date";
-import { personContact, personLabel } from "../../../../lib/person-label";
+import { personLabel, registrationContact } from "../../../../lib/person-label";
 import { useHydrated } from "../../../../lib/use-hydrated";
 import {
   advanceCompetitionAction,
@@ -2183,7 +2183,7 @@ function PlayerRow({
               {row.age !== null ? <span>{row.age} yrs</span> : null}
               <span className="pd-mono">{row.number}</span>
               {/* DA-35: never raw E.164 at a human. */}
-              <span data-private>{personContact(row)}</span>
+              <span data-private>{registrationContact(row)}</span>
               {row.status === "submitted" || row.status === "waitlisted" ? (
                 <span>
                   joined <time dateTime={row.createdAt}>{formatDate(row.createdAt)}</time>

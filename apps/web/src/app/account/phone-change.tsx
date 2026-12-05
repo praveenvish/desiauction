@@ -26,7 +26,17 @@ import { formatPhone } from "../../lib/format-phone";
  * handset gets a warning text, so promising either would be a lie. Only the
  * words change here.
  */
-export function PhoneChange({ current }: { current: string | null }) {
+export function PhoneChange({
+  current,
+  phoneCodes = true,
+}: {
+  current: string | null;
+  /**
+   * Phone codes can be sent (OTP_PROVIDER is not `none`). Without them a
+   * number can be neither added nor changed, so no button promises either.
+   */
+  phoneCodes?: boolean;
+}) {
   const attaching = current === null;
   const router = useRouter();
   const toast = useToast();
@@ -73,7 +83,7 @@ export function PhoneChange({ current }: { current: string | null }) {
           </span>
         )}
       </div>
-      {!open ? (
+      {!open && phoneCodes ? (
         <Button
           type="button"
           variant="secondary"
@@ -88,6 +98,19 @@ export function PhoneChange({ current }: { current: string | null }) {
       ) : null}
     </div>
   );
+
+  if (!phoneCodes) {
+    return (
+      <div className="phone-change acct-contact">
+        {head}
+        <p className="acct-flow-note" data-testid="phone-codes-off">
+          {attaching
+            ? "A mobile number can’t be added while sign-in codes go by email only — give yours on a season’s registration form instead."
+            : "Your mobile number can’t be changed while sign-in codes go by email only."}
+        </p>
+      </div>
+    );
+  }
 
   if (!open) {
     return <div className="phone-change acct-contact">{head}</div>;

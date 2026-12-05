@@ -1242,6 +1242,14 @@ export const registrations = pgTable(
     enteredPhotoKey: text("entered_photo_key"),
     enteredPhotoConsentAt: ts("entered_photo_consent_at"),
     enteredPhotoConsentVia: text("entered_photo_consent_via"),
+    /**
+     * The mobile number a player gave ON THIS REGISTRATION while phone codes
+     * are off (0129) — contact data for the organizer, NOT VERIFIED and not an
+     * identity. Never copied to `people.phone`, never unique, never used to
+     * sign in, match or merge people, or for automatic texts. Null whenever
+     * the account holds a verified number of its own.
+     */
+    contactPhone: text("contact_phone"),
     role: text("role"),
     status: text("status", {
       enum: ["draft", "submitted", "approved", "rejected", "waitlisted", "withdrawn"],

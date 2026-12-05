@@ -264,7 +264,12 @@ export default async function AccountPage({
   const pane: Record<AccountSection, ReactNode> = {
     profile: (
       <>
-        <ProfilePanel phone={session.phone} name={session.name} email={email} />
+        <ProfilePanel
+          phone={session.phone}
+          name={session.name}
+          email={email}
+          phoneCodes={env.OTP_PROVIDER !== "none"}
+        />
         {nonPlayer ? (
           <details className="acct-fold" data-testid="account-player-fold">
             <summary>

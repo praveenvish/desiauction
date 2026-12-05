@@ -46,6 +46,22 @@ export function personContact(person: { phone?: string | null; email?: string | 
 }
 
 /**
+ * A REGISTRATION'S CONTACT, for the organizer: the account's verified number,
+ * else the number the player typed on the registration while phone codes were
+ * off (0129) — said to be unverified wherever it is shown, because it is.
+ */
+export function registrationContact(row: {
+  phone?: string | null;
+  email?: string | null;
+  contactPhone?: string | null;
+}): string {
+  if ((row.phone === null || row.phone === undefined) && row.contactPhone) {
+    return `${formatPhone(row.contactPhone)} · not verified`;
+  }
+  return personContact(row);
+}
+
+/**
  * THE AVATAR, from whatever we can call them.
  *
  * Three screens carried a byte-identical copy of this keyed on `name ?? phone`,

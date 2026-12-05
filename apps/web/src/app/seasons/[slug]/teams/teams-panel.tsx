@@ -43,7 +43,7 @@ import { HashTabs } from "../../../../components/hash-tabs/hash-tabs";
 import { useMoney, useMoneyUnit } from "../../../../components/money-unit";
 import { PageTitle } from "../../../../components/shell/page-title";
 import { CrestImage } from "../../../../components/team/crest-image";
-import { formatPhone } from "../../../../lib/format-phone";
+import { registrationContact } from "../../../../lib/person-label";
 import { setTeamCoachAction, updateTeamAction } from "../../../../server/competition/actions";
 import type { TeamsWorkspaceView } from "../../../../server/competition/actions";
 import type { TeamCard } from "../../../../server/competition/team-workspace";
@@ -823,12 +823,11 @@ function RosterDetail({
                                 </>
                               )}
                             </span>
-                            {/* A player always has one — `submitRegistration` refuses an
-                                account with no number, because SMS is the only way a
-                                season reaches them. The fallback is for the rows that
-                                predate that rule, not a state the product creates. */}
+                            {/* The account's verified number; while phone codes are off,
+                                the number typed on the registration, marked unverified
+                                (0129). "—" is for rows that predate both. */}
                             <span className="tm-roster-phone" data-private>
-                              {row.phone !== null ? formatPhone(row.phone) : "—"}
+                              {registrationContact(row)}
                             </span>
                           </span>
                         </span>

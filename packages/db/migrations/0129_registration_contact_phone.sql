@@ -1,0 +1,15 @@
+-- A MOBILE NUMBER GIVEN ON A REGISTRATION, NOT ON THE ACCOUNT (audit 2026-12).
+--
+-- While phone codes are off (OTP_PROVIDER=none, sign-in by email) nobody can
+-- verify a number, so a new player could not register at all: the wizard
+-- waited behind a code that is never sent. The founder's ruling: the number is
+-- collected as plain CONTACT DATA on the registration, for the organizer to
+-- reach the player - unverified, and never written to people.phone.
+--
+-- Deliberately not an identity: no unique index (a family can share a phone,
+-- and nobody may block or claim someone else's number), never used to sign in,
+-- to match or merge accounts, or for automatic texts. Nullable with no default:
+-- a metadata-only ADD COLUMN, and every existing row (and every registration
+-- from an account that holds a verified number) simply has none. Erasure
+-- blanks it with the rest of the entry's personal details.
+ALTER TABLE "registrations" ADD COLUMN "contact_phone" text;

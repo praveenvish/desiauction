@@ -112,6 +112,8 @@ export interface TeamRosterRow {
   name: string | null;
   /** Nullable since 0062 — an email-anchored account has no phone. */
   phone: string | null;
+  /** Typed on the registration while phone codes were off (0129) — NOT verified. */
+  contactPhone: string | null;
   /** The shown photo, signed only with recorded consent (DPDP §5); null → initials mark. */
   photoUrl: string | null;
   role: string | null;
@@ -251,6 +253,7 @@ export async function teamsWorkspace(
         isRetained: registrations.isRetained,
         name: shownName,
         phone: people.phone,
+        contactPhone: registrations.contactPhone,
         photoKey: shownPhotoKey,
         photoConsentAt: shownPhotoConsentAt,
         handPrice: registrations.offlinePrice,
@@ -358,6 +361,7 @@ export async function teamsWorkspace(
       registrationId: row.registrationId,
       name: row.name,
       phone: row.phone,
+      contactPhone: row.contactPhone,
       photoUrl: consentedPhotoUrl(row, (key) => storage.readUrl(key)),
       role: row.role,
       ...(options.money ? { buyPrice: priceByReg.get(row.registrationId) ?? null } : {}),

@@ -45,13 +45,16 @@ type Intent = "request" | "resend" | "verify";
 export function VerifyStep({
   next,
   defaultMethod,
+  phoneDoor = true,
 }: {
   /** This register URL, `?ref` included. */
   next: string;
   /** LOGIN_DEFAULT_METHOD — email until SMS is live. */
   defaultMethod: LoginMethod;
+  /** Phone codes can be sent (OTP_PROVIDER is not `none`); without, email only. */
+  phoneDoor?: boolean;
 }) {
-  const [method, setMethod] = useState<LoginMethod>(defaultMethod);
+  const [method, setMethod] = useState<LoginMethod>(phoneDoor ? defaultMethod : "email");
   const [atCode, setAtCode] = useState(false);
 
   useEffect(() => {
@@ -78,7 +81,7 @@ export function VerifyStep({
             </p>
           )}
         </header>
-        {atCode ? null : (
+        {atCode || !phoneDoor ? null : (
           <div className="reg-method" role="group" aria-label="Get your code by">
             {(["email", "phone"] as const).map((entry) => (
               <button
