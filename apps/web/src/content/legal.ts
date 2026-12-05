@@ -8,9 +8,12 @@ import { LEGAL_IDENTITY, legalIdentityPublished } from "./company";
  * content guide marks "founder/legal to ratify". These are therefore HONEST
  * BETA DRAFTS — each carries a version and effective date, and the Legal Centre
  * says plainly that the documents are beta drafts pending legal review. PX-10
- * exposes supplied legal content and interprets nothing; where a fact is set at
- * deployment (the exact data processors), the draft names the category and says
- * the specifics are listed at launch (PX-1 content debt §13).
+ * exposes supplied legal content and interprets nothing. The site is live, so
+ * the privacy policy now names its service providers (audit F1, Dec 2026).
+ *
+ * KEEP THE PRIVACY AND RETENTION TEXT IN STEP WITH THE CODE: a change that
+ * alters what is collected, published or kept updates this file in the same
+ * pull request (.github/pull_request_template.md says so too).
  */
 
 export interface LegalVersion {
@@ -47,6 +50,24 @@ const BETA_DRAFT_2: LegalVersion = {
   version: "0.2 (beta draft)",
   date: "18 Sep 2026",
   note: "Adds the product-news sign-up and its retention, account deletion from the Account page, and what is kept after deletion. Still under legal review.",
+};
+
+/**
+ * The third beta draft of the privacy and retention documents (audit F1,
+ * December 2026). The policy had drifted from the product: it listed three
+ * kinds of data where the schema holds a dozen, said a photo is public only if
+ * the player uploaded it (an organizer's upload is published too, for a
+ * confirmed adult), named no service provider although the site is live, said
+ * nothing about children, and gave retention periods for two kinds of data out
+ * of many. Every sentence added here was checked against the code that does it;
+ * where nothing in the code sets a period, the page says so instead of making
+ * one up. The date is the day the text was rewritten: set it to the day it is
+ * published.
+ */
+const BETA_DRAFT_3: LegalVersion = {
+  version: "0.3 (beta draft)",
+  date: "5 Dec 2026",
+  note: "Lists every kind of personal data we keep and every service provider, describes photos added by organizers and how under-18s are handled, and gives a retention period for each kind of data. Still under legal review.",
 };
 
 const DRAFT_NOTICE: Block = {
@@ -160,23 +181,56 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
     title: "Privacy Policy",
     summary:
       "What we store and why, what becomes public, who processes it, how long we keep it, and your rights over your data.",
-    effective: "18 Sep 2026",
-    versions: [BETA_DRAFT_2, BETA_DRAFT],
+    effective: "5 Dec 2026",
+    versions: [BETA_DRAFT_3, BETA_DRAFT_2, BETA_DRAFT],
     blocks: [
       DRAFT_NOTICE,
+      // Was three lines (mobile number and name, registration details,
+      // auction and settlement records). Each line below is a column or table
+      // in packages/db/src/schema.ts; keep the two in step (PR template).
       { kind: "heading", level: 2, text: "What we store" },
       {
         kind: "list",
         items: [
-          { text: "Your mobile number and name." },
-          { text: "Registration details you submit to a season." },
-          { text: "Auction and settlement records for tournaments you take part in." },
+          {
+            text: "Your account: your name, the email address and the Indian mobile number on your account (either or both), the language you want messages in, and any passkeys you add, with the device names you give them.",
+          },
+          {
+            text: "Sign-in and security records: the one-time codes we send you (kept only in a form that cannot be read back) and the network address each was asked from, the sessions you are signed in on and the browser each is on, and a history of changes to your account's security.",
+          },
+          {
+            text: "Your player profile, if you fill it in: date of birth, gender (or that you prefer not to say, or your own words for it), city, preferred jersey name and number, your playing role and styles in each sport, and any earlier playing record you choose to add.",
+          },
+          {
+            text: "What you submit when you register for a season — your playing role and styles and your date of birth — and what the organizer records about your entry: its status, your team, the entry fee, the payment reference you gave, their notes, and any details they type in or import from their own list, such as father's name, jersey and kit sizes. An organizer can also add a player to a season themselves, by name or by mobile number.",
+          },
+          {
+            text: "For a player under 18 who registers, the name of the parent or guardian who consented and the exact wording they agreed to.",
+          },
+          {
+            text: "Your photo, whether you added it or an organizer added it for you, a record of who added it and how consent was given, and whether the organizer has confirmed you are 18 or older.",
+          },
+          {
+            text: "Auction, match and money records for tournaments you take part in: paddles, bids, sales and prices; scores and player statistics entered by a match's scorers; and settlement records and receipts.",
+          },
+          {
+            text: "What you agreed to and when — for example, to receive messages on WhatsApp — with the network address and browser the agreement came from.",
+          },
+          {
+            text: "Copies of the emails and WhatsApp messages we send you, and any message you send to our WhatsApp number (such as STOP).",
+          },
+          {
+            text: "If you turn on notifications in your browser, the address your browser gives us for delivering them.",
+          },
+          {
+            text: "What you send us: problem reports (with a screenshot and a reply address if you add them), reviews you write when we ask how a season went, demo requests and product-news sign-ups (both described below).",
+          },
         ],
       },
       { kind: "heading", level: 2, text: "Why we store it" },
       {
         kind: "paragraph",
-        text: "To run your tournaments: to sign you in, to place you in seasons, to conduct auctions, and to keep an accurate, disputable-free record of the money. We do not sell your data to anyone, ever.",
+        text: "To run your tournaments: to sign you in, to place you in seasons, to conduct auctions and record matches, to send you the messages you have asked for, and to keep an accurate record of the money that cannot be disputed. We do not sell your data to anyone, ever.",
       },
       // This policy disclosed NONE of the publication that actually happens: a
       // published season renders a public player pool, and every approved
@@ -199,20 +253,95 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
       },
       {
         kind: "paragraph",
-        text: "When they publish, four things become readable by anyone with the link, with no account and no sign-in: the season's own page, listing the approved player pool, the teams and their squads, and any fixtures published; a page of their own for each approved player, carrying their name, registration number, playing role, age where a date of birth was given, playing styles where given, their photo if they uploaded one, and which team signed them; a preview card generated for each of those pages, so a name and a playing role travel with the link into a messaging app; and the live auction, the venue board and the broadcast overlay while the auction is running.",
+        // The photo clause was "their photo if they uploaded one". An
+        // organizer's upload or bulk photo import is published too
+        // (server/media/actions.ts records it as organizer attestation), once
+        // the player is a confirmed adult (core mayPublishPhoto; public.ts).
+        text: "When they publish, these become readable by anyone with the link, with no account and no sign-in: the season's own page, listing the approved player pool, the teams and their squads with the price each player was bought for, and any fixtures published; a page for each team; a page of their own for each approved player, carrying their name, registration number, playing role, age where a date of birth was given, playing styles where given, which team signed them and for how much, and a photo if the player or the organizer added one and the player is a confirmed adult; a preview card generated for each of those pages, so a name and a playing role travel with the link into a messaging app; the live auction, the venue board and the broadcast overlay while the auction is running; and the page of each match, with its live score, scorecard and the players who took part.",
       },
       {
         kind: "paragraph",
-        text: "Player pages are marked not to be indexed by search engines, so they do not turn up in web searches — they are built to be shared as links, not found by strangers. Nobody can download the player pool as a file from a public page. Organizers can export the registrations for their own season, and every export is recorded against the person who took it.",
+        text: "A confirmed adult means a date of birth showing the player is 18 or older or, where no date of birth was given, the organizer has confirmed that the player is 18 or older. Without either, no photo is shown on any public page; the organizing team still sees it on their own screens.",
+      },
+      {
+        // Was: "Player pages are marked not to be indexed by search engines,
+        // so they do not turn up in web searches". True of player pages only:
+        // the season page (c/[slug]/page.tsx) is indexable and lists every
+        // approved name, and team pages are when the organizer lists squads.
+        kind: "paragraph",
+        text: "Player pages are marked not to be indexed by search engines. The season's page is not: it can appear in web search results, and the names in its player pool and squads with it. Team pages can too, when the organizer chooses to list squads publicly. Nobody can download the player pool as a file from a public page. Organizers can export the registrations for their own season, and every export is recorded against the person who took it.",
       },
       {
         kind: "paragraph",
         text: "Your mobile number is never published, on any page, whether or not a season is published. Publication is the organizer's decision on their tournament, so tell them before they publish if you do not want your details public — but you do not have to rely on that: withdrawing your registration, from the season's registration page, removes you from the player pool and takes your player page and its preview card down with it.",
       },
+      /*
+       * CHILDREN (DPDP Act 2023 s.9). The policy said nothing, although the
+       * product collects a guardian's consent and hides a child's age and
+       * photo. What is described is what the code does: register-flow.tsx
+       * (guardian name + consent wording, stored on the consent record),
+       * public-name.ts (initials for a known under-18), core mayPublishPhoto
+       * (no photo without a known adult age or the organizer's confirmation).
+       * A player with NO date of birth is not known to be a child and keeps
+       * their full name (verification addendum to CONT-01) — say so, rather
+       * than promise initials for everyone.
+       */
+      { kind: "heading", level: 2, text: "Children" },
+      {
+        kind: "paragraph",
+        text: "A player under 18 can register only with a parent's or legal guardian's consent: the registration asks for the guardian's name and their agreement, and we keep both with the wording they agreed to. On public pages, a player whose date of birth shows they are under 18 appears by their initials only, with no age and no photo, wherever their name would appear — the season, team, player and match pages, and the preview cards.",
+      },
+      {
+        kind: "paragraph",
+        text: "When an organizer adds a player without a date of birth, we cannot tell their age. Their name is shown in full, but no photo of them is published unless the organizer confirms they are 18 or older. If you are a parent and your child is listed in a way you do not want, ask the organizer, or write to us at the contact below.",
+      },
+      // Was: "hosting, SMS delivery for sign-in codes, and error monitoring.
+      // Each is named ... in the version of this policy published at launch."
+      // The site is live, so they are named now. Integrations in code:
+      // env.ts (EMAIL_PROVIDER ses/resend/zeptomail, WHATSAPP_*, SENTRY_DSN,
+      // GOOGLE_PICKER_*, WEB_PUSH_*, MEDIA_STORAGE), hosting and backups per
+      // docs/operations (DEPLOYMENT.md, PRODUCTION_CHECKLIST.md).
       { kind: "heading", level: 2, text: "Who processes it" },
       {
         kind: "paragraph",
-        text: "We use a small number of service providers to operate the platform — hosting, SMS delivery for sign-in codes, and error monitoring. Each is named, with its role, in the version of this policy published at launch. We share only what each provider needs to do its job.",
+        text: "We use these service providers to run the platform, and share with each only what it needs to do its job:",
+      },
+      {
+        kind: "definitions",
+        items: [
+          {
+            term: "Hostinger",
+            def: "Our server, in Mumbai, India. It runs DesiAuction and holds the database and photos.",
+          },
+          {
+            term: "Amazon Web Services",
+            def: "Backup copies of the database and photos, kept away from our server so they survive its loss.",
+          },
+          {
+            term: "Zoho",
+            def: "Delivers the emails we send you (ZeptoMail), and holds the mail you send to our addresses (Zoho Mail). We can also send email through Amazon Web Services (Amazon SES) or Resend; if we change provider, this list changes with it.",
+          },
+          {
+            term: "Meta (WhatsApp)",
+            def: "Delivers WhatsApp messages to people who have agreed to receive them, and passes us the replies sent to our WhatsApp number.",
+          },
+          {
+            term: "Sentry",
+            def: "Error reports when something on our side breaks, so we can fix it. Mobile numbers and similar details are removed from a report before it is sent.",
+          },
+          {
+            term: "Google",
+            def: "Only if an organizer brings in players' photos from Google Drive: their browser fetches the photos they pick straight from Google, under their own Google account.",
+          },
+          {
+            term: "Your browser's push service",
+            def: "If you turn on notifications, they reach you through the push service of your browser's maker (such as Google, Apple or Mozilla), encrypted so that service cannot read them.",
+          },
+        ],
+      },
+      {
+        kind: "paragraph",
+        text: "We do not take payments: organizers record the cash, UPI and bank payments made to them, and no payment company receives your data from us. We do not send SMS messages today.",
       },
       // DEMO-1 added a collection point that has nothing to do with having an
       // account: a public form that takes a name and a mobile number from
@@ -238,7 +367,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
       { kind: "heading", level: 2, text: "Retention and deletion" },
       {
         kind: "paragraph",
-        text: "Financial ledgers are immutable and retained as a matter of record. You may request deletion of your account; where records must be retained, your personal identifiers are anonymized rather than the record destroyed. See our Data Retention policy for specifics.",
+        text: "Financial ledgers are immutable and retained as a matter of record. You may request deletion of your account; where records must be retained, your personal identifiers are anonymized rather than the record destroyed. Our Data Retention policy says how long each kind of data is kept.",
       },
       // The policy described deletion and nothing else. The Digital Personal
       // Data Protection Act 2023 gives a Data Principal four rights and a
@@ -400,14 +529,82 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
     slug: "data-retention",
     title: "Data Retention",
     summary: "How long we keep things, and what happens on deletion.",
-    effective: "18 Sep 2026",
-    versions: [BETA_DRAFT_2, BETA_DRAFT],
+    effective: "5 Dec 2026",
+    versions: [BETA_DRAFT_3, BETA_DRAFT_2, BETA_DRAFT],
     blocks: [
       DRAFT_NOTICE,
       { kind: "heading", level: 2, text: "Immutable records" },
       {
         kind: "paragraph",
-        text: "Auction ledgers and financial records are immutable by design and retained as a permanent record of what happened. This is what makes an auction disputable-free and the books trustworthy — the record cannot be quietly changed or erased.",
+        text: "Auction ledgers and financial records are immutable by design and retained as a permanent record of what happened. This is what makes an auction's result beyond dispute and the books trustworthy — the record cannot be quietly changed or erased.",
+      },
+      /*
+       * EVERY PERIOD BELOW IS ONE THE CODE ENFORCES — cite it when you change
+       * one. Sign-in codes and review-report addresses: one day
+       * (server/support/report-retention.ts SECURITY_RECORD_RETENTION_MS).
+       * Sessions: 30 days idle, 90 days at most (server/auth/sessions.ts);
+       * nothing deletes an expired session row before account deletion.
+       * Message copies: words 30 days, record one year (report-retention.ts
+       * OUTBOX_*). WhatsApp inbound: 90 days (WHATSAPP_INBOUND_RETENTION_MS).
+       * Problem reports: screenshot and address 90 days, report 24 months
+       * (SCREENSHOT_/REPORT_*). Push addresses: deleted when switched off or
+       * refused by the browser (server/messaging/push.ts). The scheduled
+       * /api/jobs/feedback run is what applies them.
+       *
+       * Where NOTHING enforces a period (account, profile, registrations,
+       * photos, dates of birth, guardian consent, match records), the page
+       * says so in plain words rather than inventing a number. A number there
+       * is a founder decision, and then a job that enforces it.
+       */
+      { kind: "heading", level: 2, text: "How long each kind of data is kept" },
+      {
+        kind: "definitions",
+        items: [
+          {
+            term: "Sign-in and verification codes",
+            def: "Deleted one day after they are sent, with the network address they were asked from.",
+          },
+          {
+            term: "Sessions",
+            def: "A session stops working after 30 days without use, and after 90 days in any case. The record that it existed, with the browser it was on, is kept until your account is deleted.",
+          },
+          {
+            term: "Copies of messages we send you",
+            def: "The words of an email or WhatsApp message are removed 30 days after it was sent. The record that it was sent, without its words, is deleted after a year.",
+          },
+          {
+            term: "Messages you send to our WhatsApp number",
+            def: "Deleted after 90 days. If the message changed what you agreed to (such as STOP), that change is kept as a consent record, below.",
+          },
+          {
+            term: "Problem reports",
+            def: "A screenshot is deleted after 90 days, and so is the network address the report came from. The report itself is deleted after 24 months.",
+          },
+          {
+            term: "Reports about a review",
+            def: "The network address the report came from is deleted after one day.",
+          },
+          {
+            term: "Browser notification addresses",
+            def: "Deleted when you turn notifications off on that device, or when your browser tells us it no longer accepts them.",
+          },
+          {
+            term: "Your account, player profile and registrations",
+            def: "No fixed period: kept until you delete your account or ask us to delete them. This includes your date of birth, your photo, and a guardian's consent for a player under 18. A season's registrations are not deleted when the season ends. Withdrawing from a season takes you off its public pages, but the registration stays with the season's records.",
+          },
+          {
+            term: "Photos",
+            def: "Kept until you or the organizer remove the photo, which deletes the file, or until your account is deleted.",
+          },
+          {
+            term: "Match scores and statistics",
+            def: "No fixed period: they are part of the season's record, like the auction.",
+          },
+          {
+            term: "Consent records and security history",
+            def: "Kept permanently, as described under Account deletion below.",
+          },
+        ],
       },
       { kind: "heading", level: 2, text: "Demo requests" },
       {
@@ -431,7 +628,9 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
       { kind: "heading", level: 2, text: "How to ask" },
       {
         kind: "paragraph",
-        text: "Email privacy@desiauction.in from the number on your account, or from an address we can verify against it.",
+        // Was "from the number on your account" — nobody can email from a phone
+        // number (audit CONT-03).
+        text: "Email privacy@desiauction.in from the email address on your account. If your account uses only a mobile number, write from any address and include that number; we will confirm it is you before we act.",
       },
     ],
   },

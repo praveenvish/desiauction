@@ -22,3 +22,4 @@
 - [ ] migration reversible-in-dev / expand-contract note
 - [ ] tests assert behaviour
 - [ ] docs touched if behaviour moved
+- [ ] if this changes what personal data we collect, publish or keep (or who processes it), `apps/web/src/content/legal.ts` (Privacy Policy, Data Retention) is updated in this PR

@@ -301,7 +301,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     summary: "Exactly what a stranger with a link can see — and what nobody can.",
     category: "getting-started",
     readMinutes: 4,
-    updatedOn: "2026-08-03",
+    updatedOn: "2026-12-05",
     blocks: [
       {
         kind: "paragraph",
@@ -324,7 +324,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
             text: "Its page shows the approved player pool, the teams and their squads, and any fixtures you have published.",
           },
           {
-            text: "Each approved player gets their own page — name, number, playing role, age and styles if given, their photo if they uploaded one, and which team signed them.",
+            // Was "their photo if they uploaded one": an organizer's upload is
+            // published too, for a confirmed adult (audit CONT-01).
+            text: "Each approved player gets their own page — name, number, playing role, age and styles if given, which team signed them, and a photo if the player or you added one and the player is a confirmed adult (a date of birth showing 18 or older, or your confirmation that they are). A player whose date of birth shows they are under 18 appears by initials only, with no age or photo.",
           },
           {
             text: "Anyone with the link can watch the live auction, the venue board and the broadcast overlay, with no sign-in.",
@@ -348,7 +350,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       {
         kind: "callout",
         tone: "info",
-        text: "Player pages are built to be shared — they carry a preview card for messaging apps — but they are marked not to be indexed, so they do not turn up in web searches. Tell your players that their name, role and team become shareable when you publish.",
+        text: "Player pages are built to be shared — they carry a preview card for messaging apps — and are marked not to be indexed by search engines. The season's page is not, so the names in its player pool can turn up in web searches. Tell your players that their name, role and team become public when you publish.",
       },
       CONTACT_FOOTER,
     ],
