@@ -1247,6 +1247,14 @@ export interface PlaceBidInput {
    * a deep queue delivers to the reducer AFTER the deadline.
    */
   receivedAtMs?: number;
+  /**
+   * Write the BidRejected event if the bid is refused. Default true. The
+   * engine passes false once the actor's refusal budget is spent (audit
+   * 2026-12 ARCH-07): the refusal is still answered, with its real reason, but
+   * a bidder repeating a refused bid no longer grows the ledger without end.
+   * An accepted bid is unaffected either way.
+   */
+  recordRefusal?: boolean;
 }
 
 export type PlaceBidResult =
@@ -1397,6 +1405,9 @@ export async function placeBid(
   const correlationId = newId();
 
   if (!decision.ok) {
+    if (input.recordRefusal === false) {
+      return { ok: false, code: decision.code };
+    }
     // Rejected bids still produce audit evidence (directive): event + audit.
     await db.transaction(async (tx) => {
       await appendEvent(

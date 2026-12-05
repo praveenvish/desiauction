@@ -710,6 +710,9 @@ describe("ENGINE DIAGNOSTICS + RECOVERY DASHBOARD FEED", () => {
     expect(diagnostics.projectionHash).toMatch(/^[0-9a-f]{64}$/);
     expect(diagnostics.version).toBe(engine.snapshotOf(auctionId)?.version);
     expect(diagnostics.eventCount).toBe(diagnostics.version);
+    // When the room last moved, for whoever is on call (audit 2026-12 ARCH-S2).
+    expect(diagnostics.lastCommandAtMs).toBeGreaterThan(Date.now() - 60_000);
+    expect(diagnostics.lastCommandAtMs).toBeLessThanOrEqual(Date.now());
     expect(diagnostics.halted).toBeNull();
 
     // The snapshot hash IS the hash of the broadcast bytes (integrity check).

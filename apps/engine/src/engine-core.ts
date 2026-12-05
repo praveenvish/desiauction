@@ -84,6 +84,20 @@ const DEFAULT_RATE_BURST = 200;
 const DEFAULT_RATE_REFILL_PER_SEC = 50;
 
 /**
+ * HOW MANY REFUSED BIDS ONE ACTOR MAY WRITE TO THE LEDGER (audit 2026-12 ARCH-07).
+ *
+ * Every refused bid wrote a BidRejected event, for ever, and the meter above
+ * allows 50 commands a second: one owner repeating a bid below the current
+ * price stored 6,000 refusals in five minutes, and every later command of the
+ * night re-reads them. Past this budget a refusal is still answered with its
+ * real reason, but it is not written. A bidder in a real bidding war is
+ * refused a handful of times a lot, far inside it; accepted bids never touch
+ * it, so it can never refuse or delay a bid that would have been accepted.
+ */
+const REFUSAL_RECORD_BURST = 30;
+const REFUSAL_RECORD_PER_SEC = 1;
+
+/**
  * BOUNDED RESIDENCY (audit 2026-08-26, P3-1).
  *
  * Every one of the engine's maps grew and never shrank: one rate-limit bucket
@@ -195,6 +209,8 @@ export interface AuctionDiagnostics {
   auctionStatus: string | null;
   version: number;
   eventCount: number;
+  /** Epoch ms of the last command processed for this auction; 0 = none (audit 2026-12 ARCH-S2). */
+  lastCommandAtMs: number;
   halted: string | null;
   queueDepth: number;
   processed: number;
@@ -263,6 +279,7 @@ function sha256(value: string): string {
 export class AuctionEngine {
   private readonly states = new Map<string, AuctionState>();
   private readonly buckets = new Map<string, Bucket>();
+  private readonly refusalBuckets = new Map<string, Bucket>();
   private readonly rateBurst: number;
   private readonly rateRefillPerSec: number;
   private readonly queues = new Map<string, Promise<unknown>>();
@@ -318,6 +335,27 @@ export class AuctionEngine {
    * sustained rate — the command is refused BEFORE it reaches the queue, so it
    * costs no fold, no broadcast and no head-of-line time.
    */
+  /**
+   * The actor's refusal-record budget (ARCH-07): `spend` false only asks
+   * whether a token is there; true takes it.
+   */
+  private refusalBudget(actor: string, spend: boolean): boolean {
+    const now = this.now();
+    const bucket = this.refusalBuckets.get(actor) ?? { tokens: REFUSAL_RECORD_BURST, lastMs: now };
+    const elapsedMs = Math.max(0, now - bucket.lastMs);
+    bucket.tokens = Math.min(
+      REFUSAL_RECORD_BURST,
+      bucket.tokens + (elapsedMs / 1000) * REFUSAL_RECORD_PER_SEC,
+    );
+    bucket.lastMs = now;
+    const available = bucket.tokens >= 1;
+    if (spend && available) {
+      bucket.tokens -= 1;
+    }
+    this.refusalBuckets.set(actor, bucket);
+    return available;
+  }
+
   private allow(actor: string): boolean {
     const now = this.now();
     this.sweepBuckets(now);
@@ -386,6 +424,13 @@ export class AuctionEngine {
       }
       this.buckets.delete(actor);
       this.evictedBuckets += 1;
+    }
+    // Same rule for the refusal budget: only a full bucket is dropped.
+    for (const [actor, bucket] of this.refusalBuckets) {
+      const idleMs = Math.max(0, nowMs - bucket.lastMs);
+      if (bucket.tokens + (idleMs / 1000) * REFUSAL_RECORD_PER_SEC >= REFUSAL_RECORD_BURST) {
+        this.refusalBuckets.delete(actor);
+      }
     }
   }
 
@@ -808,6 +853,7 @@ export class AuctionEngine {
       this.pending.clear();
       this.loading.clear();
       this.buckets.clear();
+      this.refusalBuckets.clear();
     }
   }
 
@@ -829,6 +875,7 @@ export class AuctionEngine {
       auctionStatus: state.snapshot?.auctionStatus ?? null,
       version: state.version,
       eventCount: stats.eventCount,
+      lastCommandAtMs: stats.lastCommandAtMs,
       halted: state.halted,
       queueDepth: this.pending.get(auctionId) ?? 0,
       processed: stats.processed,
@@ -1044,13 +1091,18 @@ export class AuctionEngine {
           .limit(1);
         const holder = paddle?.personId === actor;
         const manualMode = envelope.conduct && envelope.manage === true;
+        const recordRefusal = this.refusalBudget(actor, false);
         const result = await placeBid(db, auction, actor, {
           lotId,
           paddleId,
           amountRaw,
           bidderAuthorized: holder || manualMode,
+          recordRefusal,
           ...(envelope.receivedAtMs === undefined ? {} : { receivedAtMs: envelope.receivedAtMs }),
         });
+        if (!result.ok && recordRefusal && result.code !== "not_found") {
+          this.refusalBudget(actor, true);
+        }
         return result.ok
           ? accept({ bidId: result.bidId, amount: result.amount, extended: result.extended })
           : rejected(result.code);
