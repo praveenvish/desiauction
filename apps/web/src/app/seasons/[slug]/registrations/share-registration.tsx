@@ -24,10 +24,17 @@ import { useOrigin } from "../../../../lib/use-hydrated";
 export function ShareRegistration({
   slug,
   open,
+  listed,
   seasonName,
 }: {
   slug: string;
   open: boolean;
+  /**
+   * The season is published (`visibility === 'public'`). The link takes
+   * registrations either way; only the words around it differ, so a private
+   * season is never called "public" (audit 2026-12, PROD-07).
+   */
+  listed: boolean;
   /** Named in the ready-made WhatsApp message, so it reads like the club sent it. */
   seasonName?: string;
 }) {
@@ -108,8 +115,14 @@ export function ShareRegistration({
           onFocus={(event) => {
             event.currentTarget.select();
           }}
-          aria-label="Public registration link"
+          aria-label="Registration link"
         />
+        {listed ? null : (
+          <p className="rd-share-note" data-testid="share-private-note">
+            Only people with this link can register, and the league page is not public. Publish the
+            season on its Overview so players can see the league page.
+          </p>
+        )}
       </div>
       <div className="rd-share-actions">
         <Button size="sm" variant="secondary" onClick={() => void copy()} disabled={url === ""}>

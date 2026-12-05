@@ -63,6 +63,7 @@ export default async function RegistrationsPage({
               <ShareRegistration
                 slug={slug}
                 open={dashboard.registrationOpen}
+                listed={dashboard.competition.visibility === "public"}
                 seasonName={dashboard.competition.name}
               />
             }
