@@ -90,13 +90,11 @@ export interface TenantContext {
  * RLS context (IP-2_DESIGN D5): runs `fn` in a transaction with
  * app.person_id / app.org_id set LOCAL, so policies see the caller.
  *
- * NOT YET WIRED into the serving path (as of IP-4): no runtime code calls this,
- * and the app connects as an RLS-exempt role — so at runtime tenant isolation is
- * enforced by application-layer query scoping, and the RLS policies are latent
- * defense-in-depth that engage only once queries route through here AND the app
- * runs under a non-BYPASSRLS role. Named pre-deploy item (IP-3 closure report §6,
- * identity/THREAT_MODEL residual risks); the RLS policy proofs exercise it under
- * a dedicated non-superuser role in tests.
+ * The serving path does NOT use this postgres.js form: it uses `withTenantDb`
+ * below (the drizzle form, the same GUC boundary), and the web connects as
+ * `desiauction_app`, a non-BYPASSRLS role, so the RLS policies are enforced at
+ * runtime. Its only caller is `apps/web/scripts/verify-rls.ts` (the
+ * `rls:verify` probe).
  */
 export async function withTenant<T>(
   handle: DbHandle,
@@ -112,14 +110,6 @@ export async function withTenant<T>(
   }) as Promise<T>;
 }
 
-/**
- * The serving-path form of withTenant (PRP-1 §1): the same transaction-scoped
- * GUC boundary (set_config with is_local = true), expressed through drizzle's
- * own transaction so domain functions that take `Db` run under tenant context
- * unchanged. Under a non-BYPASSRLS runtime role the RLS policies are
- * load-bearing inside this boundary and fail closed outside it. Only set an
- * orgId the caller has already verified membership for (resolveTenant).
- */
 /**
  * Run a write that may hit a unique constraint, and report the refusal without
  * poisoning the caller's transaction.
@@ -148,6 +138,14 @@ export async function writeSurvivingConstraint(
   }
 }
 
+/**
+ * The serving-path form of withTenant (PRP-1 §1): the same transaction-scoped
+ * GUC boundary (set_config with is_local = true), expressed through drizzle's
+ * own transaction so domain functions that take `Db` run under tenant context
+ * unchanged. Under a non-BYPASSRLS runtime role the RLS policies are
+ * load-bearing inside this boundary and fail closed outside it. Only set an
+ * orgId the caller has already verified membership for (resolveTenant).
+ */
 export async function withTenantDb<T>(
   handle: DbHandle,
   context: TenantContext,

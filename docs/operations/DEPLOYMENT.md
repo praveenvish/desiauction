@@ -85,8 +85,10 @@ when an organizer publishes or unpublishes them.
 
 **The first deploy onto an empty database** passes the freeze on its own: an
 unmigrated database has no `auctions` table, which the check reads as "nothing
-can be live" (any other error is still a refusal). Create the four roles
-(below) after that first migrate, then re-run the deploy so `grants` passes.
+can be live" (any other error is still a refusal). The deploy then creates
+the five runtime roles itself (`migrator roles`, between migrate and grants:
+`ops/deploy/migrator/run.sh`, passwords read from the service env files), so
+there is no hand step and no re-run.
 
 ### Required status checks (branch protection — set by hand)
 
@@ -370,13 +372,16 @@ this release ship a migration?"** (pre-deploy checklist item 2).
 ### The honest state of option 3
 
 The restore point that option 3 depends on is pgBackRest PITR
-(RESTORE_RUNBOOK "Point-in-time restore"). The machinery is in the stack; the
-OFF-BOX repo it should write to is **founder-held and not yet provisioned**, and
-until it is, the sidecar refuses to run unless the on-box interim is accepted in
-writing ([PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md)
-§2). `pnpm --filter @desiauction/web db:restore-verify` proves that
-`pg_dump` → `pg_restore` is row-count-lossless on a locally dumped database; it
-has never restored a stored backup, and no drill has been run against a real
-backup. Until that is provisioned and drilled, a release containing a
-destructive migration has **no proven rollback path** and should not be deployed
-into a live beta window.
+(RESTORE_RUNBOOK "Point-in-time restore"). The machinery is in the stack and the
+OFF-BOX repo is provisioned and in use (S3 Mumbai, 2026-09-29,
+[PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md) §2): `backup-production`
+checks every night that WAL archives and that a backup under 26 hours old
+exists. What has **not** been done is a restore from it: the one PITR restore
+on record was against the on-box repo on a test database (ops/deploy/README
+"What was verified"), and the production drill
+(`sudo bash ops/deploy/restore-drill-production.sh production`) is still open
+(RESTORE_RUNBOOK "Rehearsal record"). `pnpm --filter @desiauction/web
+db:restore-verify` proves only that `pg_dump` → `pg_restore` is
+row-count-lossless on a locally dumped database. Until the production drill is
+run and recorded, a release containing a destructive migration has **no proven
+rollback path** and should not be deployed into a live beta window.

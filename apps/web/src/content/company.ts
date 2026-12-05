@@ -63,20 +63,13 @@ export interface LegalIdentity {
  * within 15 days, and DPDP s.13 expects the privacy contact to answer a Data
  * Principal at all.
  *
- * `desiauction.in` IS registered — and, checked 2026-08-26, it is parked and
- * cannot receive mail:
- *
- *     NS  ns1.dns-parking.com / ns2.dns-parking.com
- *     A   2.57.91.91
- *     MX  (none)
- *
- * With no MX record every address on this domain bounces, so both contacts
- * below are correct and undeliverable. That is the worse failure of the two: an
- * unpublished address is a gap, a published one that bounces is a statutory
- * duty the company is visibly not performing. Add MX (and SPF/DKIM/DMARC, or
- * the mail that does get through lands in spam) BEFORE this identity is served
- * to real people — it is now the only thing standing between these fields and
- * being honest.
+ * `desiauction.in` receives mail. On 2026-08-26 it was parked with no MX, so
+ * every address here bounced; it now has Zoho MX records, SPF and a DMARC
+ * record (audit 2026-12, CONT-N4). DMARC is still `p=none` (report-only), so
+ * receivers are not told to reject mail spoofing the domain — tightening it is
+ * PRODUCTION_CHECKLIST §3. A published contact that bounces is a statutory duty
+ * visibly not performed, so if the MX ever changes, check these addresses still
+ * deliver.
  */
 export const LEGAL_IDENTITY: LegalIdentity = {
   // Eventztree Private Limited, incorporated 05 July 2022, status Active.

@@ -790,10 +790,11 @@ export class AuctionEngine {
      * command produced, which is what joins this line to `auction_events` and
      * to the audit row beside it.
      *
-     * The engine's own timer commands are left out: `_ClosingSoon` is asked for
-     * on every tick inside the closing window and answered from the ack cache
-     * before it reaches here, but `_TimerClose` retries are not, and a line
-     * every 250 ms is noise that would bury the ones that matter.
+     * The engine's own timer commands are left out. A repeat of `_ClosingSoon`
+     * or `_TimerClose` (same lot, same deadline, so the same command id) is
+     * answered from the ack cache above and never reaches here; the first of
+     * each would still be a line per lot from the engine itself, which is noise
+     * that would bury the commands people sent.
      */
     if (envelope.actor !== ENGINE_ACTOR) {
       this.deps.logger.info(

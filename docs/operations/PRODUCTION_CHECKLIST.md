@@ -64,7 +64,7 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   but a restore overwrites the WHOLE VPS — every project at once — so it is the
   coarse last resort under the two off-box copies below, never the way to
   recover one project's data.
-- ☑ (2026-09-29, S3 Mumbai `desiauction-prod-pitr`; real PITR drill passed) **An off-box S3 bucket for pgBackRest** (different account/provider —
+- ☑ (2026-09-29, S3 Mumbai `desiauction-prod-pitr`; backups land there and `backup-production` checks them nightly. The PITR drill that passed was against the ON-box repo on a test database — a restore of production data from this bucket is NOT on record: §5 "Restore drill") **An off-box S3 bucket for pgBackRest** (different account/provider —
   B2, R2, S3), keys in `pgbackrest.env` (ops/deploy/README "Backups"). ☑ The
   sidecar is automated: WAL archive, nightly full/diff, `BACKUP_OK`/`FAILED`
   lines, and it **refuses** an on-box repo unless `PGBACKREST_ALLOW_ONBOX_REPO=1`
@@ -81,6 +81,20 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
 - ☐F **Branch protection on `main`** with the required checks listed in
   [DEPLOYMENT](DEPLOYMENT.md) "Required status checks". Needs a repository admin;
   nothing in the repo can set it.
+- ☐F **A branch policy and a required reviewer on the `production` GitHub
+  environment** (audit 2026-12 OPS-N3). Today it has neither, so anyone with
+  write access can dispatch a production deploy of any branch (`ci-green` still
+  applies). Settings → Environments → production: deployment branches = `main`
+  only, and one required reviewer. A GitHub setting; nothing in the repo can set
+  it. Date done: ____
+- ☐F **Engine memory headroom on the host** (audit 2026-12 OPS-N4). The engine
+  is capped at `ENGINE_MEM` 768m and `ENGINE_CPUS` 1.5 by default
+  (`ops/deploy/docker-compose.production.yml`; the host `.env` may override
+  them). Read the engine's real use with `docker stats --no-stream` on the host
+  during a rehearsal or a live night, and raise the cap in the host `.env` if it
+  runs close to the limit: a container at its memory limit is killed, which
+  mid-auction is the restart the `da-engine-restart-live` alert pages for.
+  Not load-tested at this cap (§6). Date done: ____
 - ☐F Domain + three DNS records at the host: `PUBLIC_DOMAIN`, `ENGINE_DOMAIN`,
   `S3_DOMAIN` (`RP_ID`/`RP_ORIGINS` must match the public domain — passkeys
   break otherwise)
@@ -231,12 +245,16 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   the copy once on another machine to prove it
   ([SECRET_ROTATION](SECRET_ROTATION.md#escrow-the-two-things-that-cannot-be-regenerated)).
   They are generated on the host; until this is done the only copy of the key
-  to the backups is on the machine the backups exist to survive. Date done: ____
+  to the backups is on the machine the backups exist to survive. NOT DONE as
+  far as the repository knows (no date recorded here, audit 2026-12 OPS-05):
+  write the date only after the copy has been opened elsewhere. Date done: ____
 - ☐E Restore drill on the PRODUCTION stanza from the off-box repo:
   `sudo bash ops/deploy/restore-drill-production.sh production` — it restores
   into a scratch volume with archiving off and never names the live database.
   Record the RTO and newest-row age it prints in
   [RESTORE_RUNBOOK](RESTORE_RUNBOOK.md) "Rehearsal record", then quarterly.
+  NEVER RUN on production data (audit 2026-12 OPS-05); run it outside an
+  auction window. Until it is, no restore time is known. Date done: ____
 - ☐F `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (`openssl rand -base64 32`) in the
   production environment's GitHub secrets. Without it every deploy renames
   every server action, and a page that was open across the deploy must be

@@ -379,7 +379,7 @@ the stack files, then over SSH on the host:
    (blocking for production, advisory for staging)
 2. `migrator live-window` — the C-22 freeze; `deploy_anyway` passes
    `DEPLOY_ANYWAY=1` explicitly, and the rooms are still named in the log
-3. `docker compose pull`, `migrator migrate`, `migrator roles` (the four
+3. `docker compose pull`, `migrator migrate`, `migrator roles` (the five
    runtime roles and their grants from `ops/db/create-app-role.sql`, passwords
    read from the service env files — idempotent, so the first deploy onto an
    empty database creates them), `migrator grants`

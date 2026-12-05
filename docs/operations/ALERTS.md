@@ -73,8 +73,10 @@ orchestrator killing a healthy process. Alerting on both separately preserves
 that distinction — a `/readyz` alert is "we cannot serve", a `/healthz` alert is
 "the process is wrong".
 
-**Action:** [TROUBLESHOOTING](TROUBLESHOOTING.md). If `/readyz` is red across
-every instance, it is the database, not the app.
+**Action:** [AUCTION_NIGHT](AUCTION_NIGHT.md) — the production steps (see the
+container state, read its log, restart it). Not TROUBLESHOOTING.md: that page
+is about a laptop. If `/readyz` is red across every instance, it is the
+database, not the app.
 
 ---
 

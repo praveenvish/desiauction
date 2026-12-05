@@ -4,11 +4,13 @@
 
 ## Topology
 
-> **Implementation status — 2026-08-19.** A design target, not a description of
-> a running deployment: nothing is provisioned (no Fly, no Vercel, no managed
-> Postgres). Two items below were also **decided against** during
-> implementation and are corrected in place — Redis, and SSE. What is actually
-> built and rehearsed locally is in
+> **Implementation status — corrected 2026-12 (audit OPS-11).** A design
+> target, not a description of the running deployment. Production IS live, but
+> not on the platforms in this table: since 2026-09-10 web, engine, live,
+> runner and a self-hosted Postgres 17 run as one Compose stack on a single VPS
+> (no Fly, no Vercel, no managed Postgres), deployed by `deploy-host.yml`. Two
+> items below were also **decided against** during implementation and are
+> corrected in place — Redis, and SSE. What actually runs is in
 > [DEPLOYMENT](operations/DEPLOYMENT.md).
 
 | Component | Platform | Notes | Status |
@@ -36,8 +38,11 @@ Standard platform flow: staging auto, production promote, instant rollback to pr
 
 Steps 1–3 below are unbuilt: there is no canary cell, no live-calendar-aware
 promotion tool and no drain/handoff `reconnect` frame. Today the engine drains
-on SIGTERM and recovers by replaying the event log; "never deploy during a live
-window" is a human rule in the runbook. Step 4 is real.
+on SIGTERM and recovers by replaying the event log. "Never deploy during a live
+window" is enforced by the deploy itself: `deploy-host.yml` runs the freeze
+check (`scripts/check-live-window.mjs`) before migrating and again before the
+swap, and refuses while an auction is live, starts within two hours, or is
+scheduled with no start time (DEPLOYMENT "Deploy checklist"). Step 4 is real.
 
 
 1. Deploy to **canary cell** → synthetic auction (58 harness) runs the full night compressed → health gates (56).

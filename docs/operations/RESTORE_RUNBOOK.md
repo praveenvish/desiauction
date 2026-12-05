@@ -23,8 +23,8 @@ account's disk) and `BACKUP_DATABASE_URL` SHOULD be a distinct read/backup role,
 so a compromise of the app host cannot also destroy the backups.
 
 This is the daily logical-dump layer. Point-in-time recovery (continuous WAL) is
-a managed-Postgres feature and remains an operator provisioning item — see
-`docs/62-backup-strategy.md`.
+provisioned on the self-hosted stack: the pgBackRest sidecar archives WAL to the
+off-box S3 repo — the next section.
 
 ## Point-in-time restore (pgBackRest, the self-hosted stack)
 
@@ -43,7 +43,7 @@ All commands run in `/srv/apps/desiauction/production` on the host (`/srv/apps/d
    replaced.
 
    ```sh
-   docker compose stop scheduler web engine runner
+   docker compose stop scheduler web engine live runner
    docker compose stop pgbackrest db
    ```
 
@@ -145,7 +145,7 @@ can be, never by hand-editing rows.
      pnpm --filter @desiauction/db db:migrate
    ```
 
-5. **Re-create the four production roles + grants.** The dump carries data and
+5. **Re-create the five production roles + grants.** The dump carries data and
    schema, not the role model — `pg_dump --no-owner --no-acl` drops every grant
    deliberately, so a freshly restored database has all the data and **zero**
    privileges. Note the asymmetry that decides how much of this you need: roles

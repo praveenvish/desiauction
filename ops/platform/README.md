@@ -69,8 +69,9 @@ check (docs/operations/ALERTS.md "Outside the box") covers that.
 
 Heartbeat rules ("no backup in 26h", "no scheduler run") fire for a stack that
 does not exist yet, so a new stack's project is SILENCED until its first
-deploy. `da-prod` has one (created 2026-09-28, expires 2026-10-28): delete it
-in Grafana → Alerting → Silences at the first production deploy.
+deploy. `da-prod` had one (created 2026-09-28); it expired on 2026-10-28,
+after production's first deploy, so nothing is silenced for `da-prod` now. If
+Grafana → Alerting → Silences still lists one for it, delete it.
 
 ## Adding a project (or an environment)
 
