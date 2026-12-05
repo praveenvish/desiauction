@@ -120,13 +120,15 @@ function soldMail(facts: SoldFacts): ComposedMail {
       ],
       details: facts.squad.map((line) => [line.name, line.note] as const),
       after: [
-        `That is your squad so far at ${facts.teamName}. Your organizer, ${facts.orgName}, will share fixtures next.`,
+        // Changed on purpose (audit CONT-05): the squad is the team's, above.
+        `Above is the ${facts.teamName} squad so far. Your organizer, ${facts.orgName}, will share fixtures next.`,
       ],
       action:
         facts.cardUrl === null
           ? { label: "See your season", url: `${PUBLIC}/home` }
           : { label: "Share your player card", url: facts.cardUrl },
-      footnote: `You received this because you played in the ${facts.season} auction.`,
+      // Changed on purpose (audit CONT-05): nobody plays in an auction.
+      footnote: `You received this because you were in the ${facts.season} player pool.`,
       whatsappNudge: true,
     }),
   };

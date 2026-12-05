@@ -399,7 +399,8 @@ export async function OrganizerHome({
     {
       key: "tournament",
       title: "Name your tournament",
-      blurb: "The recurring competition — your league, not one edition of it.",
+      blurb:
+        "Your league’s name, e.g. “Malad Premier League”. You add a season to it for each year you run it.",
       done: dash.tournaments > 0,
       cta: (
         <FormDialog
@@ -415,7 +416,7 @@ export async function OrganizerHome({
     {
       key: "season",
       title: "Add this year's season",
-      blurb: "The edition that actually runs, with its own dates and teams.",
+      blurb: "One year of your tournament, with its own dates and teams.",
       done: dash.stats.competitions > 0,
       cta: (
         <ButtonLink href="/tournaments" size="touch">

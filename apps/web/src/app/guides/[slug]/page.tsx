@@ -23,7 +23,7 @@ export async function generateMetadata({
   if (entry === undefined) return { title: "Guides" };
   const url = `${env.PUBLIC_BASE_URL}/guides/${entry.slug}`;
   return {
-    title: entry.title,
+    title: entry.seoTitle ?? entry.title,
     description: entry.summary,
     alternates: { canonical: url },
     openGraph: {

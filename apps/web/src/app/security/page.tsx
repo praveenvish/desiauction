@@ -19,7 +19,8 @@ import "../content.css";
 
 export const metadata: Metadata = {
   title: "Security",
-  description: "How DesiAuction keeps the auction and the money trustworthy.",
+  description:
+    "How DesiAuction keeps the auction and the money trustworthy: every bid checked on the server, a record nobody edits afterwards, and access given deliberately.",
   alternates: { canonical: `${env.PUBLIC_BASE_URL}/security` },
 };
 

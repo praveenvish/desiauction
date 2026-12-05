@@ -172,7 +172,7 @@ async function SeasonsSection({
             description={
               canCreateSeason
                 ? "Start with this year's season — dates, sport and teams come next."
-                : "This tournament has no editions yet. Ask an owner to add a season."
+                : "This tournament has no seasons yet. Ask an owner to add one."
             }
             {...(canCreateSeason
               ? {

@@ -16,7 +16,10 @@ import "./marketing.css";
 // two buttons and nothing else.
 // The tab and any search result said only "DesiAuction" — the one page whose
 // title most needs to say what happened.
-export const metadata: Metadata = { title: "Page not found" };
+// Next already injects `<meta name="robots" content="noindex">` on a 404.
+// `robots: null` drops the root layout's `max-image-preview:large` here, so the
+// page carries that one robots tag instead of two (audit CONT-N3).
+export const metadata: Metadata = { title: "Page not found", robots: null };
 
 export default function NotFound() {
   return (

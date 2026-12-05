@@ -10,7 +10,8 @@ import "../content.css";
 
 export const metadata: Metadata = {
   title: "Rules & guidelines",
-  description: "Ground rules for running a fair player auction on DesiAuction.",
+  description:
+    "Ground rules for a fair player auction on DesiAuction: every accepted bid is final, every screen shows the same truth, and nothing is edited afterwards.",
   alternates: { canonical: `${env.PUBLIC_BASE_URL}/rules-guidelines` },
 };
 
@@ -60,7 +61,7 @@ export default function RulesGuidelinesPage() {
         >
           <p>
             Purse, base price, squad size and bidding format are set per tournament by its
-            organizer. The help centre shows where each one lives.
+            organizer. The help center shows where each one lives.
           </p>
           <p>
             <Link href="/help/category/auction">Read the auction guide</Link>

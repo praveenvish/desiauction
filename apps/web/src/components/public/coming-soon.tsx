@@ -42,7 +42,7 @@ export function ComingSoon({
               Back to home
             </ButtonLink>
             <ButtonLink href="/help" variant="secondary">
-              Browse the help centre
+              Browse the help center
             </ButtonLink>
           </div>
         </div>

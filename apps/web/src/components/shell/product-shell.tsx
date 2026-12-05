@@ -297,7 +297,7 @@ function publicNav(pathname: string): PublicShellLink[] {
         // retired from the footer: a menu is a set of recommendations, and this
         // one recommended three empty rooms over the route to a human. The
         // pages remain live and findable in /search.
-        { label: "Help centre", href: "/help" },
+        { label: "Help center", href: "/help" },
         { label: "Guides", href: "/guides" },
         { label: "Rules & guidelines", href: "/rules-guidelines" },
         { label: "Support", href: "/support" },
@@ -856,7 +856,7 @@ export function ProductShell({
             label: "Company",
             links: [
               { label: "About us", href: "/about" },
-              { label: "Help centre", href: "/help" },
+              { label: "Help center", href: "/help" },
               { label: "Contact support", href: "/support" },
             ],
           },

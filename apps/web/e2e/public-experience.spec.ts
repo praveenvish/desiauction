@@ -102,7 +102,7 @@ test("founder demo: landing → discover → help → legal → register → sig
 
   // --- Returns to Help -------------------------------------------------------
   await page.goto("/help");
-  await expect(page.getByRole("heading", { name: "Help centre", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Help center", level: 1 })).toBeVisible();
 
   // --- Finds Financial Operations documentation ------------------------------
   await page.getByLabel("Search help").fill("financial operations receipts");

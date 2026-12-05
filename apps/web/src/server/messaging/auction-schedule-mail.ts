@@ -47,6 +47,27 @@ export function timeWords(at: Date): string {
   return `${String(twelve)}:${minutes} ${hours < 12 ? "am" : "pm"} IST`;
 }
 
+/**
+ * "शाम 7:30" — the kick-off as a Hindi sentence says it (audit CONT-05). The
+ * English "7:30 pm" inside a Hindi line rendered "आज 7:30 pm बजे": "pm" and
+ * "बजे" both saying the hour. The part of the day carries what am/pm did.
+ */
+export function hindiClock(at: Date): string {
+  const ist = new Date(at.getTime() + IST_OFFSET_MS);
+  const hours = ist.getUTCHours();
+  const minutes = String(ist.getUTCMinutes()).padStart(2, "0");
+  const twelve = hours % 12 === 0 ? 12 : hours % 12;
+  const part =
+    hours >= 4 && hours < 12
+      ? "सुबह"
+      : hours >= 12 && hours < 16
+        ? "दोपहर"
+        : hours >= 16 && hours < 20
+          ? "शाम"
+          : "रात";
+  return `${part} ${String(twelve)}:${minutes}`;
+}
+
 /** The leaf's three lines for a moment — "OCT", "4", "SUN" — in IST and the reader's language. */
 export function leafDate(
   at: Date,

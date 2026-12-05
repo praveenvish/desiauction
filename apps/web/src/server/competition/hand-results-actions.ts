@@ -71,7 +71,7 @@ async function asManager<T>(gate: Gate, fn: (db: Db) => Promise<T>): Promise<T |
   }
 }
 
-const FORBIDDEN = "Only the season's organisers can enter auction results.";
+const FORBIDDEN = "Only the season's organizers can enter auction results.";
 const CLOSED =
   "This season already has an auction in the app, so its results come from there and can't be typed in.";
 

@@ -48,7 +48,7 @@ const SUGGESTIONS = [
   },
   {
     href: "/legal",
-    title: "Legal centre",
+    title: "Legal center",
     description: "Terms, privacy, refunds and who operates the platform.",
     icon: <IconFile size={20} weight="duotone" />,
   },
@@ -158,7 +158,7 @@ export default async function SearchPage({
           <p className="article-meta" data-testid="search-empty">
             Nothing matches “{query}”. Try a different word, or browse{" "}
             <Link href="/help" className="prose-link">
-              the help centre
+              the help center
             </Link>
             .
           </p>

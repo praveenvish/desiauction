@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { runMediaUpload } from "../../../../components/media/run-media-upload";
+import { ORGANIZER_PHOTO_ATTESTATION } from "../../../../content/photo-consent";
 import {
   attachMedia,
   removePlayerPhoto,
@@ -74,6 +75,9 @@ export function PlayerPhotoUploader({
           {removing ? "Removing…" : "Remove photo (withdraw consent)"}
         </Button>
       ) : null}
+      <p className="dash-hint" data-testid="photo-attestation">
+        {ORGANIZER_PHOTO_ATTESTATION}
+      </p>
     </div>
   );
 }

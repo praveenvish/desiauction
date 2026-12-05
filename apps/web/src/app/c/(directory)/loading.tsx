@@ -25,7 +25,9 @@ export default function DirectoryLoading() {
         <div className="pk-hero-inner">
           <div className="pk-hero-copy">
             <p className="pk-eyebrow">{DIRECTORY_KICKER}</p>
-            <h1 className="pk-hero-title">Tournaments</h1>
+            {/* Not an <h1>: this placeholder streams into the same HTML as the
+                page, whose own hero carries the one <h1> (audit CONT-10). */}
+            <p className="pk-hero-title">Tournaments</p>
             <p className="pk-hero-lede">{DIRECTORY_DESCRIPTION}</p>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { auctionDateLeaf, auctionScheduleMail } from "./auction-schedule-mail";
+import { auctionDateLeaf, auctionScheduleMail, hindiClock } from "./auction-schedule-mail";
 
 const AT = new Date("2026-10-04T14:30:00Z"); // Sun 4 Oct 2026, 8:00 pm IST
 const base = {
@@ -68,5 +68,16 @@ describe("auction night set, moved, cleared", () => {
     expect(mail.subject).toBe("Malad Premier League 2026 auction: new time to follow");
     // The dark-mode rule names the class; the tile itself is absent.
     expect(mail.html).not.toContain('class="da-leaf"');
+  });
+});
+
+describe("the Hindi kick-off time (audit CONT-05)", () => {
+  // "आज 7:30 pm बजे" said the hour twice; the part of the day replaces am/pm.
+  it("names the part of the day instead of am/pm", () => {
+    expect(hindiClock(AT)).toBe("रात 8:00");
+    expect(hindiClock(new Date("2026-10-04T14:00:00Z"))).toBe("शाम 7:30");
+    expect(hindiClock(new Date("2026-10-04T08:30:00Z"))).toBe("दोपहर 2:00");
+    expect(hindiClock(new Date("2026-10-04T01:30:00Z"))).toBe("सुबह 7:00");
+    expect(hindiClock(new Date("2026-10-04T18:30:00Z"))).toBe("रात 12:00");
   });
 });
