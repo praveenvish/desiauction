@@ -1,7 +1,9 @@
 import {
   auditLog,
+  emailVerifications,
   grants,
   newId,
+  otpCodes,
   people,
   platformInvites,
   sessions,
@@ -15,7 +17,8 @@ import {
   PLATFORM_SCOPE_TYPE,
   type PlatformCapabilitySet,
 } from "../admin/capabilities";
-import { parseGrantTarget } from "../admin/grant-target";
+import { maskContact } from "../admin/format";
+import { describeGrantTarget, parseGrantTarget } from "../admin/grant-target";
 import { logger } from "../logger";
 import { languageForMail, sendNotificationMail } from "../messaging/notify";
 import { renderNotificationEmail } from "../messaging/notification-email";
@@ -27,7 +30,8 @@ import { renderNotificationEmail } from "../messaging/notification-email";
  * capability, the reason and the step-up. Two pools, each for the one thing it
  * may do:
  *
- * - `app` (desiauction_app): `people`, `sessions` and `platform_invites` —
+ * - `app` (desiauction_app): `people`, `sessions`, `platform_invites` and the
+ *   sign-in code tables (clearing a code limit) —
  *   no RLS on them; app-layer scoping (this module, behind operatorFor) is the
  *   lock, exactly as for the account page's own writes.
  * - `system` (desiauction_system): platform-scoped `grants` and their audit
@@ -322,6 +326,64 @@ export async function signOutEverywhere(
     meta: { reason: input.reason, sessionsRevoked: String(signedOut) },
   });
   return { ok: true, signedOut };
+}
+
+// --- Sign-in code limit ----------------------------------------------------------------
+
+/**
+ * Clear one phone's or mailbox's sign-in code allowance (audit 2026-12, SEC-Q4).
+ *
+ * The hourly code caps count the last hour's rows; somebody locked out on
+ * auction night (by their own retries, or by strangers before the per-requester
+ * cap) used to wait an hour or need SQL on the host. Deleting that contact's
+ * sign-in codes from the last hour resets every cap that counts them, and any
+ * code still pending dies with them, so the person simply asks for a new one.
+ * The audit row names the account when there is one, and otherwise only the
+ * masked contact: the log outlives an erasure, a full number must not.
+ */
+export async function clearSignInCodeLimit(
+  app: Db,
+  system: Db,
+  input: { operator: string; contact: string; reason: string },
+): Promise<{ ok: true; cleared: number; shown: string } | { ok: false; error: string }> {
+  const target = parseGrantTarget(input.contact);
+  if (target.kind === "invalid") {
+    return { ok: false, error: "Enter a 10-digit Indian mobile number or an email address." };
+  }
+  const since = new Date(Date.now() - 60 * 60 * 1000);
+  const cleared =
+    target.kind === "phone"
+      ? await app
+          .delete(otpCodes)
+          .where(and(eq(otpCodes.phone, target.phone), gt(otpCodes.createdAt, since)))
+          .returning({ id: otpCodes.id })
+      : await app
+          .delete(emailVerifications)
+          .where(
+            and(
+              eq(emailVerifications.email, target.email),
+              eq(emailVerifications.purpose, "login"),
+              gt(emailVerifications.createdAt, since),
+            ),
+          )
+          .returning({ id: emailVerifications.id });
+  const [person] = await app
+    .select({ id: people.id })
+    .from(people)
+    .where(
+      target.kind === "phone"
+        ? eq(people.phone, target.phone)
+        : sql`lower(${people.email}) = ${target.email}`,
+    )
+    .limit(1);
+  const shown = maskContact(describeGrantTarget(target));
+  await platformAudit(system, {
+    actor: input.operator,
+    action: "auth.code_limit_cleared",
+    subject: person?.id ?? shown,
+    meta: { reason: input.reason, contact: shown, codesCleared: String(cleared.length) },
+  });
+  return { ok: true, cleared: cleared.length, shown };
 }
 
 // --- Invitations ---------------------------------------------------------------------

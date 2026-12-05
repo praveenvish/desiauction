@@ -80,9 +80,13 @@ docker compose up -d web
 
 Production sign-in is by email. Owners should sign in, accept and claim their
 paddle **before** the night, so a code problem at 8 pm touches as few people as
-possible. If codes fail now: `docker compose logs --tail 100 web` for mail
-errors, and ask the person to check spam. If owners still cannot get in, switch
-to paper (below). There is no alert for this yet (ALERTS.md row 10).
+possible. If codes fail now: `docker compose logs --tail 100 web | grep
+auth.otp_send_failed` for the provider's reason, and ask the person to check
+spam. Three failures in ten minutes page (`da-otp-send-failed`, ALERTS.md row
+10). Someone told "Too many codes": a platform admin opens **/admin/people →
+Clear sign-in code limit**, types their email or number and a reason, and they
+can ask for a new code at once. If owners still cannot get in, switch to paper
+(below).
 
 ## The disk is full
 

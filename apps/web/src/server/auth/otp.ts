@@ -4,15 +4,30 @@ import { newId, otpCodes, people, type Db } from "@desiauction/db";
 import { normalizePhone } from "@desiauction/core";
 import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 
+import { logger } from "../logger";
 import { notificationGate } from "../messaging/gate";
 import { boundSubject, codeDigest } from "./code-digest";
-import type { OtpSender } from "./otp-sender";
+import { MailSendError } from "./email-sender";
+import { OtpSendError, type OtpSender } from "./otp-sender";
 import { logSecurityEvent } from "./security-events";
 import { withSendLock } from "./send-lock";
 
 const CODE_TTL_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 30 * 1000;
+/**
+ * PER REQUESTER, not per phone (audit 2026-12, SEC-04). Counted per phone AND
+ * per asker — the address plus the browser (or account) that asked — so a
+ * stranger who types an owner's number five times spends their own allowance,
+ * not the owner's. Before this, five anonymous requests locked the number out
+ * of sign-in for an hour.
+ */
 const MAX_PER_HOUR = 5;
+/**
+ * The per-phone COST BACKSTOP: what any number of askers together can make the
+ * platform send to one handset in an hour. Deliberately above the per-address
+ * cap, so no single address can exhaust it and lock the number out.
+ */
+export const MAX_PER_HOUR_PER_PHONE = 30;
 const MAX_PER_HOUR_PER_IP = 20;
 const MAX_ATTEMPTS = 5;
 /**
@@ -24,6 +39,25 @@ const MAX_ATTEMPTS = 5;
  * which is the trade-off every ceiling makes.
  */
 export const DEFAULT_GLOBAL_PER_HOUR = 2_000;
+
+/**
+ * ONE LOG LINE PER FAILED CODE SEND (audit 2026-12, OPS-03), at error level so
+ * the on-box Grafana rule `da-otp-send-failed` can page on it — a provider
+ * outage used to reach Sentry only. Provider and reason, never the phone, the
+ * address or the code: the reason is the sender's own recipient-free message
+ * (`OtpSendError` / `MailSendError`), and anything else logs its class name.
+ */
+export function logCodeSendFailed(provider: string, error: unknown): void {
+  const known = error instanceof OtpSendError || error instanceof MailSendError;
+  logger().error(
+    {
+      provider,
+      reason: known ? error.message : error instanceof Error ? error.name : "unknown",
+      ...(error instanceof OtpSendError ? { breakerOpen: error.breakerOpen } : {}),
+    },
+    "auth.otp_send_failed",
+  );
+}
 
 /**
  * The stored form of a phone code: keyed, and bound to what it proves — the
@@ -58,7 +92,9 @@ export type RequestOtpResult =
  * signup is open, so a code goes to any valid Indian mobile; limits apply
  * identically whether or not the person exists. The cooldown and hourly caps
  * stay keyed by PHONE across purposes — a second purpose must never become a
- * second, unthrottled lane to the same handset.
+ * second, unthrottled lane to the same handset. The five-an-hour cap is per
+ * requester (`requestIp` + `requestDevice`); the per-phone ceiling above it is
+ * shared by everybody.
  */
 export async function requestOtp(
   db: Db,
@@ -69,6 +105,11 @@ export async function requestOtp(
   globalPerHour: number = DEFAULT_GLOBAL_PER_HOUR,
   /** The account asking, for a code that proves a CHANGE to that account. */
   boundTo?: string,
+  /**
+   * The browser asking, as a one-way hash (auth/actions.ts `requestDevice`).
+   * A code bound to an account counts against that account when none is given.
+   */
+  requestDevice: string | null = boundTo === undefined ? null : `person:${boundTo}`,
 ): Promise<RequestOtpResult> {
   const normalized = normalizePhone(rawPhone);
   if (!normalized.ok) {
@@ -96,13 +137,33 @@ export async function requestOtp(
         return { ok: false, reason: "cooldown" } as const;
       }
 
+      const since = new Date(now - 60 * 60 * 1000);
+      // This requester's own allowance for this phone. A row with no address
+      // or no device matches only another without one, so callers that pass
+      // neither share one bucket — the old per-phone cap, unchanged.
       const [{ count }] = (await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(otpCodes)
         .where(
-          and(eq(otpCodes.phone, phone), gt(otpCodes.createdAt, new Date(now - 60 * 60 * 1000))),
+          and(
+            eq(otpCodes.phone, phone),
+            gt(otpCodes.createdAt, since),
+            requestIp === null ? isNull(otpCodes.requestIp) : eq(otpCodes.requestIp, requestIp),
+            requestDevice === null
+              ? isNull(otpCodes.requestDevice)
+              : eq(otpCodes.requestDevice, requestDevice),
+          ),
         )) as [{ count: number }];
       if (count >= MAX_PER_HOUR) {
+        return { ok: false, reason: "hourly-limit" } as const;
+      }
+      const [{ count: phoneCount }] = (await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(otpCodes)
+        .where(and(eq(otpCodes.phone, phone), gt(otpCodes.createdAt, since)))) as [
+        { count: number },
+      ];
+      if (phoneCount >= MAX_PER_HOUR_PER_PHONE) {
         return { ok: false, reason: "hourly-limit" } as const;
       }
 
@@ -137,6 +198,7 @@ export async function requestOtp(
         purpose,
         expiresAt: new Date(now + CODE_TTL_MS),
         requestIp,
+        requestDevice,
       });
       return { ok: true, code } as const;
     },
@@ -162,7 +224,12 @@ export async function requestOtp(
   if (!decision.send) {
     throw new Error(`sign-in code refused by the notification gate: ${decision.reason}`);
   }
-  await sender.send(phone, code);
+  try {
+    await sender.send(phone, code);
+  } catch (error) {
+    logCodeSendFailed(sender.provider ?? "unknown", error);
+    throw error;
+  }
   // PI-1 audit-gap closure: the request itself becomes ledger evidence — but
   // only where a ledger exists. The lookup runs for every phone (identical
   // path, no response difference, no oracle); only the write differs, exactly

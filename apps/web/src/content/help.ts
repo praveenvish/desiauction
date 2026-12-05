@@ -171,8 +171,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "signing-in",
     title: "Signing in, passkeys and account safety",
-    summary:
-      "Email or mobile number + one-time code, then add a passkey — and keeping your account secure.",
+    summary: "Email + one-time code, then add a passkey — and keeping your account secure.",
     category: "getting-started",
     readMinutes: 3,
     updatedOn: "2026-09-25",
@@ -180,7 +179,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Signing in with a one-time code" },
       {
         kind: "paragraph",
-        text: "DesiAuction signs you in with your email address or mobile number and a one-time code — no password. Enter your email or your 10-digit Indian number, and we send a 6-digit code to it. Enter the code and you're in; after that, add a passkey so the next sign-in is a single tap. The first time, we ask your name; it appears on team sheets and the auction stage.",
+        text: "DesiAuction signs you in with your email address and a one-time code — no password. Enter your email, and we send a 6-digit code to it. Enter the code and you're in; after that, add a passkey so the next sign-in is a single tap. The first time, we ask your name; it appears on team sheets and the auction stage.",
       },
       {
         kind: "callout",
@@ -210,7 +209,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
             text: "See every device signed into your account under {0} → Active sessions, and sign out any you don't recognize.",
             links: [{ text: "Account", href: "/account" }],
           },
-          { text: "Your phone number is your identity here — keep it with you." },
+          { text: "Your sign-in email is your way in here — keep that mailbox safe." },
         ],
       },
       CONTACT_FOOTER,
@@ -458,7 +457,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
         items: [
           { text: "Open registration from the season's Overview." },
           {
-            text: "Share the register link with players. They sign up with their phone number and their details.",
+            text: "Share the register link with players. They sign up with their email and their details.",
           },
           { text: "Applications arrive on the Registrations tab for you to approve." },
         ],
@@ -714,7 +713,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Signing up" },
       {
         kind: "paragraph",
-        text: "Your organizer shares a register link. Open it, sign in with your phone number, and fill in your details. If you started and got interrupted, your draft is saved — come back to the same link and pick up where you left off.",
+        text: "Your organizer shares a register link. Open it, sign in with your email, and fill in your details. If you started and got interrupted, your draft is saved — come back to the same link and pick up where you left off.",
       },
       { kind: "heading", level: 2, text: "What happens next" },
       {
@@ -1081,7 +1080,7 @@ export const FAQS: readonly FaqItem[] = [
   {
     question: "Do players need an email address?",
     answer:
-      "No. You sign in with your email or mobile number and a one-time code — there's no password to remember.",
+      "To sign in themselves, yes: sign-in is a one-time code to your email — there's no password to remember. Players without one can be imported into the season by the organizer.",
   },
   {
     question: "How much does it cost?",

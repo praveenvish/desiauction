@@ -7,6 +7,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { useStepUp, type GatedResult } from "../../../components/admin/use-step-up";
 import {
   cancelInviteAction,
+  clearSignInLimitAction,
   grantRoleAction,
   invitePersonAction,
   revokeRoleAction,
@@ -80,12 +81,20 @@ function useRunner() {
   return { go, busy, stepUpDialog: dialog };
 }
 
-function ReasonField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function ReasonField({
+  value,
+  onChange,
+  help = REASON_HINT,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  help?: string;
+}) {
   return (
     <Field
       label="Reason"
       name="reason"
-      help={REASON_HINT}
+      help={help}
       maxLength={500}
       value={value}
       onChange={(event) => {
@@ -414,6 +423,87 @@ export function InvitePerson({ options }: { options: readonly RoleOption[] }) {
           ))}
         </fieldset>
         <ReasonField value={reason} onChange={setReason} />
+      </Dialog>
+      {stepUpDialog}
+    </div>
+  );
+}
+
+/**
+ * SEC-Q4: "Too many codes for this number" — clear that phone's or email's
+ * sign-in code allowance so they can ask for a new code now.
+ */
+export function ClearSignInLimit() {
+  const { go, busy, stepUpDialog } = useRunner();
+  const [open, setOpen] = useState(false);
+  const [contact, setContact] = useState("");
+  const [reason, setReason] = useState("");
+
+  return (
+    <div className="admin-invite">
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setContact("");
+          setReason("");
+          setOpen(true);
+        }}
+        data-testid="admin-clear-code-limit"
+      >
+        Clear sign-in code limit
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => {
+          setOpen(false);
+        }}
+        title="Clear a sign-in code limit"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              loading={busy}
+              disabled={contact.trim() === "" || reason.trim().length < 10}
+              onClick={() =>
+                void go(() => clearSignInLimitAction(contact, reason)).then((done) => {
+                  if (done) {
+                    setOpen(false);
+                  }
+                })
+              }
+              data-testid="admin-clear-code-limit-confirm"
+            >
+              Clear limit
+            </Button>
+          </>
+        }
+      >
+        <p>
+          For someone told &ldquo;Too many codes&rdquo;. Their sign-in codes from the last hour are
+          deleted, so any code they still hold stops working and they can ask for a new one straight
+          away.
+        </p>
+        <Field
+          label="Mobile number or email"
+          name="contact"
+          value={contact}
+          onChange={(event) => {
+            setContact(event.target.value);
+          }}
+          data-testid="admin-clear-code-limit-contact"
+        />
+        <ReasonField
+          value={reason}
+          onChange={setReason}
+          help="Kept in the audit log. 10–500 characters."
+        />
       </Dialog>
       {stepUpDialog}
     </div>

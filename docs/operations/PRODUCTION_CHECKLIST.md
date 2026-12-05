@@ -215,8 +215,8 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   scheduled jobs failing or silent — [ALERTS](ALERTS.md) has the map and the gaps.
   ☑ (2026-12, audit OPS-02) `da-engine-restart-live`: the engine started while
   an auction was live or paused (a crash or a kill for memory, which writes no
-  fatal line). ☐E A rule for sign-in codes that fail to send arrives with the
-  sign-in fix (audit OPS-03); until then only Sentry sees it.
+  fatal line). ☑ (2026-12, audit OPS-03) `da-otp-send-failed`: sign-in codes
+  failing to send (an `auth.otp_send_failed` line per failure).
   ☐F `ALERT_WEBHOOK_URL` in `/srv/platform/.env` (Grafana refuses to start without it).
   ☐F External uptime check on `/readyz` + engine `/healthz` + TLS expiry
   ([ALERTS](ALERTS.md) "Outside the box", which also says how to prove it rings

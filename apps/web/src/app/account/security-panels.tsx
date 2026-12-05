@@ -469,8 +469,8 @@ export function SecurityPanels({ security }: { security: AccountSecurity }) {
           <p>
             “{pending.name}” will stop working immediately.{" "}
             {lastPasskey
-              ? "This is your only passkey — after this you can only sign in with a code by SMS."
-              : "You can still sign in with your other passkeys or a code by SMS."}
+              ? "This is your only passkey — after this you can only sign in with a one-time code."
+              : "You can still sign in with your other passkeys or a one-time code."}
           </p>
         ) : (
           <Field
