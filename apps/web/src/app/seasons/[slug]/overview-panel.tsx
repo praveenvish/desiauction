@@ -1255,6 +1255,7 @@ export function OverviewPanel({
                               <ShareRegistration
                                 slug={slug}
                                 open
+                                listed={isPublic}
                                 seasonName={view.competition.name}
                               />
                             ) : null}
