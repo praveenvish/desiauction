@@ -21,6 +21,11 @@ export interface LoginPanelProps {
   returning: boolean;
   /** Phone codes can be sent (OTP_PROVIDER is not `none`). */
   phoneDoor: boolean;
+  /**
+   * The league a registration link is for, read by the server from `next`'s
+   * slug while its registration is open (PROD-07). Absent otherwise.
+   */
+  seasonName?: string;
 }
 
 /**
@@ -36,8 +41,14 @@ export function LoginPanel({
   honoredNext,
   returning,
   phoneDoor,
+  seasonName,
 }: LoginPanelProps) {
-  const shared = { honoredNext, returning, ...(next !== undefined ? { next } : {}) };
+  const shared = {
+    honoredNext,
+    returning,
+    ...(next !== undefined ? { next } : {}),
+    ...(seasonName !== undefined ? { seasonName } : {}),
+  };
   return method === "email" ? (
     <EmailSignIn
       {...shared}

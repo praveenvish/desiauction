@@ -331,7 +331,9 @@ export default async function RegisterPage({
     // DA-35: the share link was a login wall that never named the tournament.
     // A PUBLIC season now shows what it is, when it is, and what will be
     // asked; verify to submit, not to look. A private season keeps the
-    // redirect: its name is not a stranger's to read.
+    // redirect, and /login names the league (its name only) while its
+    // registration is open — read there from this slug, never from the URL's
+    // text (audit 2026-12 PROD-07, founder D5).
     const preview = await registrationPreview(slug);
     if (preview === null) {
       redirect(`/login?next=${encodeURIComponent(here)}`);

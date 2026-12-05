@@ -56,12 +56,15 @@ export function PhoneSignIn({
   initialPhone,
   honoredNext,
   returning,
+  seasonName,
 }: {
   next?: string;
   initialStep: Step;
   initialPhone: string;
   honoredNext: boolean;
   returning: boolean;
+  /** The league of a live registration link, read by the server (PROD-07). */
+  seasonName?: string;
 }) {
   const [offline, setOffline] = useState(false);
   // Mirrors the URL. Seeded from the server's reading of it so the first client
@@ -146,7 +149,9 @@ export function PhoneSignIn({
           ? isStartClub(next)
             ? "Create your club"
             : isRegisterNext(next)
-              ? "Register to play"
+              ? seasonName !== undefined
+                ? `Register for ${seasonName}`
+                : "Register to play"
               : returning
                 ? "Welcome back"
                 : "Continue to DesiAuction"

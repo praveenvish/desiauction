@@ -9,6 +9,7 @@ import { RETURNING_COOKIE } from "../../server/auth/sessions";
 import { safeNext } from "../../server/auth/redirect";
 import { SportMontage } from "../../components/public/public-kit";
 import { LoginPanel } from "./login-form";
+import { registrationSeasonName } from "./register-season";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -104,6 +105,9 @@ export default async function LoginPage({
   // lands on /home — the security held, but the sentence above the form was
   // still telling the visitor they were being taken somewhere else.
   const honoredNext = next !== undefined && safeNext(next) === next && next !== "/home";
+  // PROD-07 (D5): a live registration link names its league. Read from the
+  // slug in `next` on the server — never from anything else on the URL.
+  const seasonName = await registrationSeasonName(next);
   const initialStep = params.step === "code" && params.to !== undefined ? "code" : "start";
   // Which door. An explicit `?method=` wins; a code-step link that predates it
   // (`?step=code&to=+91…`) is recognisably a phone one; everything else opens
@@ -170,6 +174,7 @@ export default async function LoginPage({
             honoredNext={honoredNext}
             returning={cookieStore.get(RETURNING_COOKIE) !== undefined}
             phoneDoor={env.OTP_PROVIDER !== "none"}
+            {...(seasonName !== null ? { seasonName } : {})}
           />
         </div>
         {/* Below 960px the scene does not render at all, so the marks ride with

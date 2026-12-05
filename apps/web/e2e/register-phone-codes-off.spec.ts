@@ -33,36 +33,44 @@ const DB_URL =
 
 test.skip(process.env["OTP_PROVIDER"] !== "none", "needs a server started with OTP_PROVIDER=none");
 
-/** An open, published season, minted directly: the UI path is not under test. */
-async function insertOpenPublicSeason(): Promise<{ path: string; id: string }> {
+/** An open season, minted directly: the UI path is not under test. */
+async function insertOpenSeason(
+  visibility: "public" | "private" = "public",
+): Promise<{ path: string; id: string; name: string }> {
   const handle = createDb(DB_URL, { max: 1 });
   try {
     const db = handle.db;
     const creator = newId();
     const orgId = newId();
     const id = newId();
-    const slug = `codes-off-cup-${STAMP}`;
-    await db.insert(people).values({ id: creator, phone: `+9181${STAMP}`, name: "Codes Off Org" });
+    const tag = visibility === "public" ? STAMP : `p${STAMP}`;
+    const slug = `codes-off-cup-${tag}`;
+    const name = `Codes Off Cup ${tag}`;
+    await db.insert(people).values({
+      id: creator,
+      phone: `+918${visibility === "public" ? "1" : "2"}${STAMP}`,
+      name: "Codes Off Org",
+    });
     await db.insert(organizations).values({
       id: orgId,
-      name: `Codes Off Org ${STAMP}`,
-      slug: `codes-off-org-${STAMP}`,
+      name: `Codes Off Org ${tag}`,
+      slug: `codes-off-org-${tag}`,
       createdBy: creator,
     });
     await db.insert(competitions).values({
       id,
       orgId,
       sport: "cricket",
-      name: `Codes Off Cup ${STAMP}`,
+      name,
       slug,
       status: "registration_open",
-      visibility: "public",
+      visibility,
       location: "Malad, Mumbai",
       startsOn: "2026-12-10",
       endsOn: "2026-12-20",
       createdBy: creator,
     });
-    return { path: `/seasons/${slug}/register`, id };
+    return { path: `/seasons/${slug}/register`, id, name };
   } finally {
     await handle.sql.end({ timeout: 5 });
   }
@@ -72,7 +80,7 @@ test("a new player signs in by email and registers with an unverified contact nu
   page,
 }) => {
   test.setTimeout(150_000);
-  const season = await insertOpenPublicSeason();
+  const season = await insertOpenSeason();
   const address = `codesoff${STAMP}@example.test`;
   const typed = `95${STAMP}`;
 
@@ -121,4 +129,14 @@ test("a new player signs in by email and registers with an unverified contact nu
   } finally {
     await handle.sql.end({ timeout: 5 });
   }
+});
+
+// PROD-07 (founder D5): a private season's link goes through /login, which now
+// names the league while its registration is open.
+test("a private season's registration link signs in under the league's name", async ({ page }) => {
+  const season = await insertOpenSeason("private");
+  await page.goto(season.path);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Register for ${season.name}`);
+  await expect(page.getByTestId("email-login-address")).toBeVisible();
 });
