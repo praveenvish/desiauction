@@ -23,12 +23,12 @@
     "@desiauction/db": "workspace:*",
     "@sentry/node": "^10.15.0",
     "drizzle-orm": "^0.45.2",
-    "fastify": "^5.12.1",
+    "fastify": "^5.12.6",
     "pino": "^9.9.0",
     "postgres": "^3.4.0",
     "ulidx": "^2.4.0",
-    "ws": "^8.18.0",
-    "zod": "^4.1.0"
+    "ws": "^8.23.0",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@desiauction/config": "workspace:*",

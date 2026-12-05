@@ -1,5 +1,5 @@
 /**
- * A CLIENT THAT HANGS UP IS NOT A CRASH (patches/next@15.5.25.patch).
+ * A CLIENT THAT HANGS UP IS NOT A CRASH (patches/next@15.5.29.patch).
  *
  * Our middleware runs on the Node runtime, so for every request with a body —
  * every server action — Next clones the body for it and then `finalize()`s the

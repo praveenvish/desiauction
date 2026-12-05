@@ -80,8 +80,13 @@ test("organizer creates team sign-ups, captain submits, approval builds squads a
     await page.getByTestId("new-season").click();
     await page.getByLabel("Season name").filter({ visible: true }).fill(`Entry cup ${stamp}`);
     await page.getByLabel("Location").fill("Mumbai");
-    await page.getByLabel("Starts on").fill("2026-10-10");
-    await page.getByLabel("Ends on").fill("2026-11-30");
+    // Relative to today: the fixtures below start today and must fall inside the season.
+    await page
+      .getByLabel("Starts on")
+      .fill(new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10));
+    await page
+      .getByLabel("Ends on")
+      .fill(new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10));
     await page.getByLabel("Sport").selectOption("box_cricket");
     await page.getByLabel("How will teams be formed?").selectOption("team_entry");
     await expect(page.getByLabel("Auction currency")).toHaveCount(0);

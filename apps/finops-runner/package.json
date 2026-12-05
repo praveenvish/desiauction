@@ -22,7 +22,7 @@
     "pino": "^9.9.0",
     "postgres": "^3.4.0",
     "ulidx": "^2.4.0",
-    "zod": "^4.1.0"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@desiauction/config": "workspace:*",
