@@ -524,7 +524,7 @@ const ADMIN_ACTION: EmailTemplateSpec = {
           heading: "आपका अकाउंट निलंबित है",
           paragraphs: [
             "नमस्ते {{name}}, DesiAuction सपोर्ट ने आपका अकाउंट निलंबित किया है और सभी डिवाइस से साइन आउट कर दिया है। कारण: {{reason}}",
-            "आपके क्लब, सीज़न और रिकॉर्ड जैसे थे वैसे ही रखे गए हैं। अगर आपको लगता है कि यह गलती है, तो इस ईमेल का जवाब दें।",
+            "आपके क्लब, सीज़न और रिकॉर्ड जैसे थे वैसे ही रखे गए हैं। अगर आपको लगता है कि यह ग़लती है, तो इस ईमेल का जवाब दें।",
           ],
           after: [],
           actions: { help: "मदद लें" },
@@ -1103,7 +1103,7 @@ const AUCTION_RESULTS: EmailTemplateSpec = {
         after: [
           "हर खिलाड़ी को ईमेल से बता दिया गया है कि वे किस टीम में गए, और हर मालिक को उसकी टीम मिल गई है। आगे: मैच।",
         ],
-        actions: { results: "पूरे नतीजे देखें" },
+        actions: { results: "पूरे रिज़ल्ट देखें" },
         footnote: "आपको यह इसलिए मिला क्योंकि आप DesiAuction पर {{season}} चलाते हैं।",
       }),
     ),
@@ -1826,7 +1826,7 @@ function matchNoticeTemplate(
           ],
           actions: { match: "मैच देखें" },
           footnote: confirm
-            ? "आप विरोधी टीम के मैनेजर हैं। यह लिंक 7 दिन तक चलेगा।"
+            ? "आपको यह मेल इसलिए मिला क्योंकि आप विरोधी टीम के मैनेजर हैं। यह लिंक 7 दिन तक चलेगा।"
             : "आपको यह मेल इसलिए मिला क्योंकि आप इस मैच में खेले थे।",
         }),
       ),
@@ -3347,13 +3347,13 @@ const BOOKING_CANCELLED: EmailTemplateSpec = {
   defaults: {
     en: one(
       layout({
-        subject: "Cancelled: your DesiAuction demo — {{when}}",
-        preheader: "The demo on {{when}} is cancelled.",
-        heading: "Your demo is cancelled",
-        paragraphs: ["Hello,", "The demo on {{when}} is cancelled and nobody will call."],
+        subject: "Canceled: your DesiAuction demo — {{when}}",
+        preheader: "The demo on {{when}} is canceled.",
+        heading: "Your demo is canceled",
+        paragraphs: ["Hello,", "The demo on {{when}} is canceled and nobody will call."],
         actions: { rebook: "Pick another time" },
         footnote:
-          "You received this because a DesiAuction demo booked with this address was cancelled.",
+          "You received this because a DesiAuction demo booked with this address was canceled.",
       }),
     ),
     hi: one(
@@ -3514,7 +3514,7 @@ const STAFF_DEMO = staff(
     ["name", "Who asked.", "Rohan Mehta"],
     ["phone", "Their phone.", "+919812345678"],
     ["emailClause", "“ · their address”, when they gave one.", " · rohan@example.com"],
-    ["orgName", "Their organisation.", "Malad Cricket Club"],
+    ["orgName", "Their organization.", "Malad Cricket Club"],
     ["size", "The tournament size they chose.", "8–16 teams"],
     ["auctionLine", "Their auction date, or that there is none yet.", "Auction: 2026-10-04"],
     ["window", "When they prefer to talk.", "weekday evenings"],

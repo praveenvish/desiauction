@@ -151,7 +151,7 @@ export async function cancelBookingAction(
       status: "error",
       message:
         result.reason === "already-cancelled"
-          ? "That demo was already cancelled."
+          ? "That demo was already canceled."
           : "That link is not valid.",
     };
   }
@@ -199,7 +199,7 @@ export async function rescheduleBookingAction(
         result.reason === "taken" || result.reason === "gone"
           ? "Somebody just took that time. Pick another."
           : result.reason === "already-cancelled"
-            ? "That demo was cancelled. Book a new one from the demo page."
+            ? "That demo was canceled. Book a new one from the demo page."
             : result.reason === "too-many-changes"
               ? TOO_MANY_CHANGES
               : "That link is not valid.",

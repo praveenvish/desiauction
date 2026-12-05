@@ -184,7 +184,7 @@ export default async function EmailGalleryPage() {
     },
     { name: "Demo booked", mail: bookingConfirmationMail(booking) },
     { name: "Demo reminder (24h)", mail: bookingReminderMail(booking, 24) },
-    { name: "Demo cancelled", mail: bookingCancellationMail(booking) },
+    { name: "Demo canceled", mail: bookingCancellationMail(booking) },
   ];
 
   const samples = await Promise.all(

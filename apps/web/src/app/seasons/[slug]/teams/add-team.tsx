@@ -168,7 +168,7 @@ function AddTeamControl({
               }}
             />
             <Field
-              label="Colour"
+              label="Color"
               name="team-color"
               type="color"
               value={color}

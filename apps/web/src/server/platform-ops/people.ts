@@ -563,7 +563,7 @@ export async function cancelPlatformInvite(
     )
     .returning({ id: platformInvites.id });
   if (cancelled.length === 0) {
-    return { ok: false, error: "That invitation was already used or cancelled." };
+    return { ok: false, error: "That invitation was already used or canceled." };
   }
   await platformAudit(system, {
     actor: input.operator,

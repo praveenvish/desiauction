@@ -279,7 +279,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
         kind: "steps",
         items: [
           {
-            text: "The Money page opens a record of what each team owes, worked out from the auction. Record what comes in, handle any waivers, and close the books. See {0}.",
+            text: "On the Money page, open the settlement case: what each team owes, worked out from the auction. Record what comes in, handle any waivers, and close the case. See {0}.",
             links: [{ text: "money after the gavel", href: "/help/money-after-the-gavel" }],
           },
           {
@@ -517,11 +517,11 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
           },
           {
             term: "Lot",
-            def: "The word the auction setup and the cockpit use for one player put up for bidding, in the order you queue them.",
+            def: "The word the organizer's auction setup and the cockpit use for one player put up for bidding, in the order you queue them. The big screen and the owners' phones just say player.",
           },
           {
-            term: "SOLD and not sold",
-            def: "SOLD: the highest bid wins the player for that team. Not sold: nobody bid when the player was called.",
+            term: "SOLD and PASSED",
+            def: "SOLD: the highest bid wins the player for that team. PASSED: nobody bid when the player was called. The big screen and the owners' phones say PASSED; the organizer's own lists call it Unsold.",
           },
         ],
       },
@@ -838,7 +838,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     // board and overlay on a published season (app/c/[slug]/m/
     // [fixtureNumber], server/scoring/public-page.ts), results feeding the
     // table (server/scoring/finalize.ts), corrections after the finish going
-    // through the organizer (core scoring/messages.ts).
+    // through the finishing scorer or the organizer (server/scoring/append.ts).
     slug: "scoring-a-match",
     title: "Scoring a match live",
     summary:
@@ -856,7 +856,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
         kind: "steps",
         items: [
           {
-            text: "Open Score from the menu. It lists the matches you can score today; the club's owners and staff can score their season's matches.",
+            text: "If you were appointed as a scorer, or you manage a team, open Score from the menu: it lists the matches you can score today. The club's owners and staff can score their season's matches too, but have no Score item in the menu: on match day the match appears on Home under Your match-day work, with Open scoring list beside it.",
           },
           {
             text: "Pick the match, set it up (the format, the line-ups and, where the sport has one, the toss) and start entering play as it happens.",
@@ -874,12 +874,12 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Everyone else follows along" },
       {
         kind: "paragraph",
-        text: "On a published season, every match has a public live page with the score and the scorecard, which anyone with the link can open without signing in. The match also has a venue board for a screen at the ground and an overlay for a live stream.",
+        text: "On a published season, every match has a public live page with the score and the scorecard, which anyone with the link can open without signing in. The match also has a venue board for a screen at the ground and an overlay for a live stream. Every match, published season or not, also has a share link of its own: anyone who has it can follow the score and see the players' names without signing in.",
       },
       { kind: "heading", level: 2, text: "After the final whistle" },
       {
         kind: "paragraph",
-        text: "When the match is finished, its result goes into the season's table. A finished match is corrected through the organizer, so the scorecard everyone has seen does not change behind their backs.",
+        text: "When the match is finished, its result goes into the season's table. A finished match can be corrected only by the scorer who finished it or by the organizer, so the scorecard everyone has seen does not change behind their backs.",
       },
       CONTACT_FOOTER,
     ],
@@ -1091,12 +1091,12 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       {
         kind: "callout",
         tone: "info",
-        text: 'A player who goes unsold "passes for now" — never the word "unsold" on a public screen. Dignity is a rule, not a nicety.',
+        text: "When nobody bids, the big screen and the owners' phones say PASSED — never “unsold”. Only the organizer's own lists call it Unsold. Dignity is a rule, not a nicety.",
       },
       { kind: "heading", level: 2, text: "After the last lot" },
       {
         kind: "paragraph",
-        text: "Complete the auction to close the night. The results — squads and spend — become available, and the Money page opens a record of what each team owes. The full record stays available as a ledger and a replay.",
+        text: "Complete the auction to close the night. The results — squads and spend — become available, and the settlement case can be opened on the Money page to work out what each team owes. The full record stays available as a ledger and a replay.",
       },
       CONTACT_FOOTER,
     ],
@@ -1149,15 +1149,16 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     title: "Money after the gavel: collections, waivers, closing the case",
     seoTitle: "Money after the auction: collections and waivers",
     summary:
-      "After the auction: see what each team owes, record cash, UPI and bank payments as they come in, agree any waivers, and close the books.",
+      "After the auction: open the settlement case, record cash, UPI and bank payments as they come in, agree any waivers, and close the case.",
     category: "money",
     readMinutes: 6,
-    updatedOn: "2026-09-03",
+    updatedOn: "2026-12-05",
     blocks: [
-      { kind: "heading", level: 2, text: "The case opens itself" },
+      { kind: "heading", level: 2, text: "Opening the settlement case" },
       {
         kind: "paragraph",
-        text: "When the auction completes, a settlement case opens with every obligation already computed from what was sold — who owes what, to the rupee. You don't tally anything by hand.",
+        // money-panel.tsx: "Open the settlement case", basis select, "Open case".
+        text: "Once the auction is complete, open the settlement case on the Money page and choose how dues are worked out: from what each team committed in the auction, from fixed amounts you enter, or nothing owed. Opening pins the auction log, and every obligation is computed from it — who owes what, to the rupee. You don't tally anything by hand.",
       },
       {
         kind: "callout",
@@ -1182,7 +1183,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Closing the case" },
       {
         kind: "paragraph",
-        text: "When everything is collected or accounted for, ready the case and close it. Closing produces an immutable evidence package and unlocks the closure ceremony — the moment the books are officially done.",
+        text: "When everything is collected or accounted for, settle the case, then close it. Closing produces an immutable evidence package and unlocks the closure ceremony — the moment the books are officially done.",
       },
       CONTACT_FOOTER,
     ],

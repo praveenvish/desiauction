@@ -1414,7 +1414,8 @@ function SetupLadder({ rungs, current }: { rungs: SetupRung[]; current: number }
       <div className="home-ladder-head">
         <h2 id="home-ladder-title">Set up your first auction night</h2>
         <p>
-          Step {current + 1} of {rungs.length}
+          Step {current + 1} of {rungs.length} ·{" "}
+          <Link href="/help/words-you-will-see">Words you&apos;ll see</Link>
         </p>
       </div>
       <ol className="home-ladder-steps">

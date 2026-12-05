@@ -388,7 +388,7 @@ const ENTRIES = [
   {
     key: "fixture.changed",
     label: "Match moved or called off",
-    description: "A published match was moved or cancelled — to both teams' players and owners.",
+    description: "A published match was moved or canceled — to both teams' players and owners.",
     audience: "player",
     category: "transactional",
     topic: "matches",
@@ -431,7 +431,7 @@ const ENTRIES = [
   {
     key: "match.quiet",
     label: "Scoring has gone quiet",
-    description: "The organiser is told when a live match has no ball for fifteen minutes.",
+    description: "The organizer is told when a live match has no ball for fifteen minutes.",
     audience: "organizer",
     category: "transactional",
     topic: "matches",
@@ -706,8 +706,8 @@ const ENTRIES = [
   },
   {
     key: "demo.booking_cancelled",
-    label: "Demo cancelled",
-    description: "The demo was cancelled, with a cancelling calendar invite.",
+    label: "Demo canceled",
+    description: "The demo was canceled, with a canceling calendar invite.",
     audience: "stranger",
     category: "transactional",
     topic: "demo",

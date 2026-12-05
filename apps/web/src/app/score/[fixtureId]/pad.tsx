@@ -416,7 +416,7 @@ export function Pad({
           >
             <p>
               This phone will become the scoring device. The current scorer must have been quiet for
-              two minutes unless you organise this match. Saved deliveries stay on their original
+              two minutes unless you organize this match. Saved deliveries stay on their original
               phone.
             </p>
             {takeoverError && <p role="alert">{takeoverError}</p>}

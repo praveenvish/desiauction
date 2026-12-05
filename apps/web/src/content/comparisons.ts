@@ -152,7 +152,7 @@ export const COMPARISON_PAGES: readonly ComparisonPage[] = [
       {
         aspect: "Bids",
         without: "Paddles go up and the auctioneer decides who was first.",
-        with: "Bids are checked by the server and reach every screen at once, so the order is not a judgement call.",
+        with: "Bids are checked by the server and reach every screen at once, so the order is not a judgment call.",
       },
       {
         aspect: "Purse",

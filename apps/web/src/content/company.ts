@@ -106,10 +106,11 @@ export const LEGAL_IDENTITY: LegalIdentity = {
    * a call this file can make: put it to a CA and to whoever advises on the
    * gateway arrangement.
    *
-   * It also contradicts the Terms this same Legal Centre publishes, which say
-   * "we do not run your tournament or handle your money for you". Either the
-   * money stops flowing through Eventztree (split settlement to the organizer),
-   * or that sentence has to change. They cannot both stand.
+   * Today gateway payments are refused outright (`settlementAccount` is null in
+   * server/settlement/deps.ts), so the Terms' "we do not run your tournament or
+   * handle your money for you" is true. Switching payments on would make it
+   * false: either the money goes straight to the organizer (split settlement),
+   * or that sentence changes at the same time.
    */
   gstin: null,
   // Appointed by the company (2026-08-26); also a director on the MCA record

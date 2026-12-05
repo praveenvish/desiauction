@@ -115,7 +115,7 @@ function inviteFile(input: BookingMailInput, cancelled: boolean) {
     end: input.slotEnd,
     summary: "DesiAuction demo",
     description: cancelled
-      ? "Cancelled."
+      ? "Canceled."
       : `A live walkthrough of a real auction. Manage this booking: ${url}`,
     url,
     organizerEmail: SUPPORT_EMAIL,
