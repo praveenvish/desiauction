@@ -486,9 +486,14 @@ export function ClearSignInLimit() {
         }
       >
         <p>
-          For someone told &ldquo;Too many codes&rdquo;. Their sign-in codes from the last hour are
-          deleted, so any code they still hold stops working and they can ask for a new one straight
-          away.
+          For someone told &ldquo;Too many codes&rdquo; or &ldquo;Too many wrong codes&rdquo;. This
+          resets that person&rsquo;s own limit: their codes from the last hour are deleted, so any
+          code they still hold stops working and they can ask for a new one straight away.
+        </p>
+        <p>
+          It does not reset the limit on a network. If everyone on the venue Wi-Fi is getting
+          &ldquo;Too many codes&rdquo;, the network itself has used its hourly allowance: ask the
+          person to switch to mobile data and try again.
         </p>
         <Field
           label="Mobile number or email"

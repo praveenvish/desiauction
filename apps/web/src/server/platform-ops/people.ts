@@ -351,22 +351,35 @@ export async function clearSignInCodeLimit(
     return { ok: false, error: "Enter a 10-digit Indian mobile number or an email address." };
   }
   const since = new Date(Date.now() - 60 * 60 * 1000);
-  const cleared =
+  /*
+   * WHICH ROWS. Exactly the ones the limits count. For a phone that is EVERY
+   * purpose: requestOtp keys its cooldown, its five-an-hour and its per-number
+   * ceiling on the phone across login, phone-change and step-up codes (so a
+   * second purpose is never a second lane to the handset), and the wrong-guess
+   * budget sums attempts the same way. Leaving the other purposes behind would
+   * leave the person capped. For email only `login` codes count, so only those
+   * go. The per-ADDRESS cap (20 an hour from one network) is not touched: it
+   * belongs to everybody on that network, not to this person.
+   */
+  const phoneRows = (phone: string) =>
+    and(eq(otpCodes.phone, phone), gt(otpCodes.createdAt, since));
+  const emailRows = (email: string) =>
+    and(
+      eq(emailVerifications.email, email),
+      eq(emailVerifications.purpose, "login"),
+      gt(emailVerifications.createdAt, since),
+    );
+  const [{ count }] = (
     target.kind === "phone"
       ? await app
-          .delete(otpCodes)
-          .where(and(eq(otpCodes.phone, target.phone), gt(otpCodes.createdAt, since)))
-          .returning({ id: otpCodes.id })
+          .select({ count: sql<number>`count(*)::int` })
+          .from(otpCodes)
+          .where(phoneRows(target.phone))
       : await app
-          .delete(emailVerifications)
-          .where(
-            and(
-              eq(emailVerifications.email, target.email),
-              eq(emailVerifications.purpose, "login"),
-              gt(emailVerifications.createdAt, since),
-            ),
-          )
-          .returning({ id: emailVerifications.id });
+          .select({ count: sql<number>`count(*)::int` })
+          .from(emailVerifications)
+          .where(emailRows(target.email))
+  ) as [{ count: number }];
   const [person] = await app
     .select({ id: people.id })
     .from(people)
@@ -377,12 +390,27 @@ export async function clearSignInCodeLimit(
     )
     .limit(1);
   const shown = maskContact(describeGrantTarget(target));
+  /*
+   * AUDIT FIRST, THEN DELETE. Not one transaction: the codes live behind the
+   * `app` role and audit_log behind the `system` role, two pools that cannot
+   * share one. So the record is written first — a crash between the two then
+   * leaves an audit row for a clear that did not happen (harmless, and the
+   * operator can press again), never a clear with no record. `codesCleared` is
+   * the count just read; a code minted in the instant between is cleared too.
+   */
   await platformAudit(system, {
     actor: input.operator,
     action: "auth.code_limit_cleared",
     subject: person?.id ?? shown,
-    meta: { reason: input.reason, contact: shown, codesCleared: String(cleared.length) },
+    meta: { reason: input.reason, contact: shown, codesCleared: String(count) },
   });
+  const cleared =
+    target.kind === "phone"
+      ? await app.delete(otpCodes).where(phoneRows(target.phone)).returning({ id: otpCodes.id })
+      : await app
+          .delete(emailVerifications)
+          .where(emailRows(target.email))
+          .returning({ id: emailVerifications.id });
   return { ok: true, cleared: cleared.length, shown };
 }
 

@@ -498,7 +498,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
     slug: "cookies",
     title: "Cookie Policy",
     summary:
-      "The small amount of browser storage DesiAuction uses — a session cookie and on-device preferences — what each is for, and the trackers we never use.",
+      "The small amount of browser storage DesiAuction uses — two sign-in cookies and on-device preferences — what each is for, and the trackers we never use.",
     effective: "16 Jul 2026",
     versions: [BETA_DRAFT],
     blocks: [
@@ -514,6 +514,10 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
           {
             term: "Session cookie",
             def: "Keeps you signed in after you enter your code. Without it, you would have to sign in on every page.",
+          },
+          {
+            term: "Returning-visitor cookie",
+            def: "Set when you sign in and kept for a year, so the sign-in page can greet you as a returning visitor and show the quickest way back in. It holds no personal details, only the fact that this browser has signed in before.",
           },
           {
             term: "Local preferences",

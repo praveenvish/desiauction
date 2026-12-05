@@ -66,6 +66,22 @@ describe("OPS-03: a failed code send is one error line", () => {
     ]);
   });
 
+  it("a provider message that quotes the recipient is scrubbed before it is logged", () => {
+    lines.length = 0;
+    logCodeSendFailed(
+      "email:smtp",
+      new MailSendError("550 mailbox owner.name+x@example.test unavailable"),
+    );
+    logCodeSendFailed(
+      "msg91",
+      new OtpSendError("number +91 98765 43210 is on DND (status 400)", false),
+    );
+    expect(lines.map((line) => line.obj)).toEqual([
+      { provider: "email:smtp", reason: "550 mailbox [email] unavailable" },
+      { provider: "msg91", reason: "number [phone] is on DND (status 400)", breakerOpen: false },
+    ]);
+  });
+
   it("an unexpected error logs only its class name, whose message might carry a contact", () => {
     lines.length = 0;
     logCodeSendFailed("dev", new TypeError(`insert failed for ${PHONE}`));

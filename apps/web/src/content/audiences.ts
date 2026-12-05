@@ -190,7 +190,7 @@ export const AUDIENCE_PAGES: readonly AudiencePage[] = [
       {
         question: "Can students register without making an account first?",
         answer:
-          "They sign in with a one-time code to their email when they register — there is no password to create.",
+          "They sign in with a one-time code when they register — there is no password to create.",
       },
     ],
     updatedOn: "2026-09-30",

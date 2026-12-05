@@ -1848,7 +1848,7 @@ const PLAYER_CLAIM_INVITE: EmailTemplateSpec = {
     en: one(
       layout({
         subject: "Your match stats are ready",
-        preheader: "Sign in with your mobile number to see your match stats.",
+        preheader: "Sign in to DesiAuction to see your match stats.",
         heading: "Keep your match stats",
         paragraphs: [
           "Your club linked the guest registration you played under to your mobile number. Sign in to see your recorded performances. The match records stay unchanged.",
@@ -1861,7 +1861,7 @@ const PLAYER_CLAIM_INVITE: EmailTemplateSpec = {
     hi: one(
       layout({
         subject: "आपके मैच के आँकड़े तैयार हैं",
-        preheader: "मैच के आँकड़े देखने के लिए अपने मोबाइल नंबर से साइन इन करें।",
+        preheader: "मैच के आँकड़े देखने के लिए DesiAuction में साइन इन करें।",
         heading: "अपने मैच के आँकड़े देखें",
         paragraphs: [
           "आपके क्लब ने आप जिस गेस्ट नाम से खेले थे, उसे आपके मोबाइल नंबर से जोड़ दिया है। अपने मैच के आँकड़े देखने के लिए साइन इन करें। मैच के रिकॉर्ड नहीं बदलते।",

@@ -283,7 +283,11 @@ export const emailVerifications = pgTable(
     consumedAt: ts("consumed_at"),
     /** Per-IP throttling for the PUBLIC sign-in form — see 0061. */
     requestIp: text("request_ip"),
-    /** The browser that asked (hashed), for the per-requester cap — see 0128. */
+    /**
+     * Added by 0128 for a per-browser cap, which the audit D review removed (a
+     * cookie is the asker's to clear). Always null now; the cap keys on
+     * `requestIp`. Left in place rather than dropped by another migration.
+     */
     requestDevice: text("request_device"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
@@ -651,8 +655,9 @@ export const otpCodes = pgTable(
     consumedAt: ts("consumed_at"),
     // Per-IP throttling (M-IP2-2 hardening); IPs age out with the codes.
     requestIp: text("request_ip"),
-    // The browser (or account) that asked, hashed: the per-requester cap
-    // (0128, SEC-04) — a stranger can no longer spend the owner's allowance.
+    // Added by 0128 for a per-browser cap that the audit D review removed (a
+    // cookie is the asker's to clear). Always null now: the per-requester cap
+    // keys on `requestIp`. Left in place rather than dropped by a migration.
     requestDevice: text("request_device"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
