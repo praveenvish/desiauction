@@ -476,22 +476,28 @@ describe("COMPENSATING UNDO — history immutable, replay identical", () => {
 
     // History grew — nothing was deleted or rewritten.
     const eventsAfter = await loadEvents(db, auctionId);
-    expect(eventsAfter.length).toBe(eventsBefore.length + 2); // BidInvalidated + LotReopened
+    // BidInvalidated + LotReopened + LotHeld: reopened AND held in one step
+    // (audit 2026-12 QA-02), so no clock runs between the two.
+    expect(eventsAfter.length).toBe(eventsBefore.length + 3);
     expect(eventsAfter.slice(0, eventsBefore.length)).toEqual(eventsBefore);
-    const reopen = eventsAfter.at(-1);
+    expect(eventsAfter.at(-1)?.type).toBe("LotHeld");
+    const reopen = eventsAfter.at(-2);
     expect(reopen?.type).toBe("LotReopened");
     expect(reopen?.payload["compensatesSeq"]).toBe(
       eventsBefore.findLast((event) => event.type === "LotSold")?.seq,
     );
 
-    // The lot is back on the block with a fresh window; the purse restored.
+    // The lot is back, HELD: no clock on the block; the purse restored.
     const snap = snapshot();
-    expect(snap.currentLot?.lotId).toBe(lot1);
-    expect(snap.currentLot?.status).toBe("on_block");
-    expect(snap.currentLot?.endsAtMs).not.toBeNull();
+    expect(snap.currentLot).toBeNull();
+    const [heldRow] = await db
+      .select({ status: lotsTable.status, held: lotsTable.heldRemainingMs })
+      .from(lotsTable)
+      .where(eq(lotsTable.id, lot1));
+    expect(heldRow).toEqual({ status: "frozen", held: 10_000 });
     const paddle = snap.paddles.find((entry) => entry.paddleId === paddleA);
     expect(paddle?.committed).toBe(0);
-    expect(snap.lastOutcome).toMatchObject({ kind: "reopened", lotNumber: "L001" });
+    expect(snap.lastOutcome).toMatchObject({ kind: "held", lotNumber: "L001" });
 
     // The squad placement is undone, and the armband with it (go-live gate
     // P2): a captain with no team would collide with the next buyer's own
@@ -510,8 +516,15 @@ describe("COMPENSATING UNDO — history immutable, replay identical", () => {
       .where(and(eq(bidsTable.auctionId, auctionId), eq(bidsTable.lotId, lot1)));
     expect(bidRows.length).toBe(1);
     expect(bidRows[0]?.status).toBe("invalidated");
-    // And the history rides the snapshot for everyone to see.
-    expect(snap.currentLot?.bidHistory.length).toBe(1);
+
+    // The conductor runs it again deliberately: requeue, then open.
+    expect(
+      (await command("RequeueLot", organizerId, { lotId: lot1 }, { conduct: true })).accepted,
+    ).toBe(true);
+    expect(
+      (await command("OpenLot", organizerId, { lotId: lot1 }, { conduct: true })).accepted,
+    ).toBe(true);
+    expect(snapshot().currentLot?.lotId).toBe(lot1);
   });
 
   it("REPLAY EQUALITY: a fresh engine folds the undone log to the identical snapshot", async () => {
@@ -613,7 +626,8 @@ describe("COMPENSATING UNDO — history immutable, replay identical", () => {
       { conduct: true, override: true },
     );
     expect(undone.accepted).toBe(true);
-    expect(snapshot().currentLot?.lotId).toBe(lot2);
+    expect(snapshot().currentLot).toBeNull(); // reopened and held, no clock
+    expect(snapshot().lastOutcome).toMatchObject({ kind: "held" });
     // Resolve it again so the auction can complete later.
     expect(
       (await command("CloseLot", organizerId, { lotId: lot2 }, { conduct: true })).accepted,

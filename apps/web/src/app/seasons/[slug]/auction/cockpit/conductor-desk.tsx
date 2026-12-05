@@ -330,7 +330,9 @@ export function ConductorDesk({
                         key: "undo",
                         group: "Corrections — these change the record",
                         label: "Undo last result",
-                        detail: "Asks first, and names what it reverses",
+                        detail: live
+                          ? "Asks first, and names what it reverses"
+                          : "Resume the auction first: Undo works only while it is live",
                         testId: "cockpit-undo",
                         onSelect: controls.undo,
                         disabled: !undoable || !live || stale,

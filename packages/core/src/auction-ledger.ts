@@ -131,7 +131,11 @@ function describe(
     case "AuctionOpened":
       return { result: "Auction opened" };
     case "AuctionPaused":
-      return { result: "Auction paused" };
+      // The engine's own pause after an outage (ARCH-02): say why, so the
+      // auctioneer knows Resume gives the lot a fresh clock.
+      return str(payload, "cause") === "engine_outage"
+        ? { result: "Auction paused by the engine: the lot's clock ran out while it was offline" }
+        : { result: "Auction paused" };
     case "AuctionResumed":
       return { result: "Auction resumed" };
     case "AuctionClosed":

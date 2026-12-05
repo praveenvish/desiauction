@@ -358,10 +358,9 @@ export function CockpitPanel({ slug, view }: { slug: string; view: CockpitView }
    * And undo silently restarted a THIRTY-SECOND LIVE CLOCK. Reproduced:
    * "UNDONE — BACK ON THE BLOCK · 28s", already counting down; twenty-eight
    * seconds later the log recorded LotUnsold. A correction turned into a lost
-   * player. The engine's reopen edge writes a fresh window and that is its
-   * business (the app is wrong where it disagrees with the engine), so the
-   * cockpit immediately FREEZES the reopened lot: the correction lands, the
-   * clock does not run, and restarting it is a separate, deliberate act.
+   * player. The cockpit used to freeze the reopened lot with a second command;
+   * the engine now reopens it already HELD in the same step (audit 2026-12
+   * QA-02), so the clock never runs and restarting it is a deliberate act.
    */
   const [undoOpen, setUndoOpen] = useState(false);
   const undoTarget = snapshot?.lastOutcome ?? null;
@@ -379,19 +378,11 @@ export function CockpitPanel({ slug, view }: { slug: string; view: CockpitView }
         "undo",
         "UndoLastAction",
         {},
-        "Undo accepted — checking whether the reopened lot can be held",
+        "Undo accepted — the lot is back, held with its clock stopped",
         lease,
       );
       if (!undone) return;
-      if (!(await commands.waitForRoom("undo"))) {
-        toast({
-          title: "Undo accepted. The room has not caught up; the lot has not been confirmed held.",
-          tone: "danger",
-        });
-        return;
-      }
       setUndoOpen(false);
-      await send("undo-hold", "HoldLot", { lotId: target.lotId }, "Lot hold accepted", lease);
     } finally {
       await commands.releaseChain(lease);
     }
@@ -1464,9 +1455,8 @@ export function CockpitPanel({ slug, view }: { slug: string; view: CockpitView }
             </p>
             <p className="competitions-hint" data-testid="undo-held-note">
               Nothing is deleted — the reversal is appended to the ledger and stays visible. Undo
-              reopens the lot, then requests a hold. Wait for <strong>Lot hold accepted</strong>
-              and the current room to confirm its clock is stopped before continuing. Requeue the
-              held lot from “Needs resolution” when you are ready to run it again.
+              reopens the lot already held, its clock stopped. Requeue the held lot from “Needs
+              resolution” when you are ready to run it again.
             </p>
           </>
         )}
