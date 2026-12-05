@@ -221,7 +221,7 @@ export default defineConfig({
           // full production build and doing it here would hide that cost from
           // whoever is running the suite.
           "node --env-file-if-exists=../../.env.local node_modules/next/dist/bin/next start --port 3050"
-        : "node --env-file-if-exists=../../.env.local node_modules/next/dist/bin/next dev --port 3050",
+        : "node --env-file-if-exists=../../.env.local node_modules/next/dist/bin/next dev -H 127.0.0.1 --port 3050",
       url: "http://127.0.0.1:3050/healthz",
       reuseExistingServer: !process.env["CI"],
       timeout: 60_000,

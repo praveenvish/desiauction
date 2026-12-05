@@ -1,5 +1,7 @@
 "use server";
 
+import { createHash, randomBytes } from "node:crypto";
+
 import { normalizePhone } from "@desiauction/core";
 import type {
   AuthenticationResponseJSON,
@@ -22,7 +24,7 @@ import { applyPlatformInvites } from "../platform-ops/people";
 import { sendAccountAlert } from "../messaging/account-alert";
 import { openChallenge, sealChallenge } from "./challenge-cookie";
 import { authCodeSecret } from "./auth-secret";
-import { requestOtp, verifyOtp } from "./otp";
+import { logCodeSendFailed, requestOtp, verifyOtp } from "./otp";
 import {
   confirmEmailVerification,
   requestEmailVerification,
@@ -58,6 +60,7 @@ import {
   type SecurityEvent,
 } from "./security-events";
 import {
+  DEVICE_COOKIE,
   RETURNING_COOKIE,
   SESSION_COOKIE,
   challengeCookieName,
@@ -168,6 +171,29 @@ async function requestIp(): Promise<string | null> {
   return clientIp(await headers(), env.TRUSTED_PROXY_COUNT);
 }
 
+/**
+ * The browser asking for a code, for the per-requester cap (otp.ts, SEC-04):
+ * a hash of the `da_device` cookie, minted here on a browser's first request.
+ * A browser that keeps no cookies gets a fresh id each time, which only ever
+ * gives it a fresh allowance of its own; the per-address and per-number caps
+ * still bound what it can make the platform send.
+ */
+async function requestDevice(): Promise<string> {
+  const store = await cookies();
+  let device = store.get(DEVICE_COOKIE)?.value;
+  if (device === undefined || !/^[A-Za-z0-9_-]{16,64}$/.test(device)) {
+    device = randomBytes(18).toString("base64url");
+    store.set(DEVICE_COOKIE, device, {
+      httpOnly: true,
+      secure: secureCookie,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+      path: "/",
+    });
+  }
+  return createHash("sha256").update(device).digest("hex").slice(0, 32);
+}
+
 async function issueSessionCookie(personId: string): Promise<void> {
   const agent = (await headers()).get("user-agent");
   const store = await cookies();
@@ -267,6 +293,8 @@ export async function requestOtpAction(
       await requestIp(),
       "login",
       env.OTP_GLOBAL_HOURLY_CAP,
+      undefined,
+      await requestDevice(),
     );
   } catch (error) {
     // PX-3: provider failure (or open breaker) is an honest, retryable state —
@@ -449,6 +477,7 @@ export async function requestEmailLoginAction(
   const result = await requestEmailLogin(db, {
     email,
     requestIp: await requestIp(),
+    requestDevice: await requestDevice(),
     globalPerHour: env.OTP_GLOBAL_HOURLY_CAP,
   });
   if (!result.ok) {
@@ -481,7 +510,8 @@ export async function requestEmailLoginAction(
       );
     } catch (error) {
       if (error instanceof MailSendError) {
-        logger().warn({ reason: error.message }, "email.send_failed");
+        // OPS-03: the sign-in front door, so the paging line, not a warning.
+        logCodeSendFailed(`email:${env.EMAIL_PROVIDER}`, error);
         return { ...base, error: "We couldn't send that email right now. Try again shortly." };
       }
       throw error;

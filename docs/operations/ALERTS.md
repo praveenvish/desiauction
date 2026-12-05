@@ -38,7 +38,7 @@ say is marked, with who owns closing it.
 | 7 | Jobs went silent | `da-jobs-failed`, `da-jobs-silent` (no `job.ok` in 15 min) | — |
 | 8 | Disk | `da-disk-filling` (page): any filesystem over 85 % by space or inodes. `da-disk-watch-silent` (ticket): no measurement in 30 min. Added 2026-09-29 with the `disk-watch` sidecar | — |
 | 9 | Certificates | `da-certificate-renewal` (ticket): Caddy logged an error obtaining or renewing | EXPIRY itself: **external uptime check** below — founder |
-| 10 | Sign-in codes not sent | **None yet.** A failed code send goes to Sentry only and writes no log line (audit OPS-03), so no rule here can see it. The log line and its rule arrive with the sign-in fix package (audit D1) | Until then: Sentry's alerting on the `area:otp-send` tag — founder, in Sentry |
+| 10 | Sign-in codes not sent | `da-otp-send-failed` (page): more than two `auth.otp_send_failed` lines from web in 10 min. Added 2026-12 (audit OPS-03): every failed sign-in code send — WhatsApp, SMS, or the email provider for email codes — writes one error line with `provider` and `reason`, never the phone, address or code | Phone-change and step-up codes share the line; a single failed send does not page |
 
 Every rule's no-data state is OK: a quiet count and a present heartbeat both
 return nothing, which is not an incident.

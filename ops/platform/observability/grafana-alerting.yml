@@ -303,6 +303,43 @@ groups:
         annotations:
           summary: "An auction completed and telling the players either failed or had to be recovered on a retry."
           action: "Check /admin/notifications for that season: every sold player should have an inbox row and a queued message. Re-run Complete from the cockpit if none exist."
+      # A sign-in code that could not be sent (WhatsApp, SMS or the email
+      # provider) used to reach Sentry only (audit OPS-03). The web tier now
+      # writes one `auth.otp_send_failed` line per failure, with the provider
+      # and the reason. Three in ten minutes is an outage, not one bad number.
+      - uid: da-otp-send-failed
+        title: "Sign-in codes are not being sent"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({project="da-prod", service="web"} |= "auth.otp_send_failed" [10m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: page }
+        annotations:
+          summary: "Sign-in codes failed to send three or more times in 10 minutes; people without a session cannot sign in."
+          action: "In Grafana Explore read the auth.otp_send_failed lines: `provider` says which door (whatsapp, msg91, email:<provider>), `reason` says why (rejected with a status, unreachable, breaker open). Fix the provider (token, template, quota, mail domain) or tell people to use the other door; people already signed in are not affected."
       # The engine re-folds the whole event log on every command and the web
       # tier stops waiting at two seconds. This line is written at one.
       - uid: da-engine-slow-command

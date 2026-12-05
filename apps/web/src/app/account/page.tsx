@@ -15,6 +15,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { env } from "../../env";
 import {
   accountEmail,
   accountSecurity,
@@ -308,8 +309,15 @@ export default async function AccountPage({
           <span className="acct-always-text">
             <span className="acct-always-label">Sign-in codes</span>
             <span className="acct-always-detail">
-              By SMS or email, only when you ask for one. They can&rsquo;t be turned off — they are
-              how you get into your account.
+              {/* The channel actually configured (audit CONT-09): email-only
+                  sign-in sends no phone codes at all. */}
+              {env.OTP_PROVIDER === "none"
+                ? "By email"
+                : env.OTP_PROVIDER === "whatsapp"
+                  ? "By WhatsApp or email"
+                  : "By SMS or email"}
+              , only when you ask for one. They can&rsquo;t be turned off — they are how you get
+              into your account.
             </span>
           </span>
           <span className="acct-always-tag">Always on</span>

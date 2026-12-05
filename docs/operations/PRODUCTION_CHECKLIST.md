@@ -200,6 +200,19 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   instead; the Drive button needs the links. All three values are public by
   design (the Picker runs in the browser); the origin restrictions are what
   protect the key.
+  ☐F **Confirm the restriction (audit SEC-Q3).** A Picker browser key sits in
+  git history (commit 876ee9cb, `.env.example`; `.gitleaksignore` calls it a
+  browser key). In the Google Cloud console → Credentials, check that key — and
+  the one in `web.env` — is limited to the Google Picker API and the site's
+  origins as in step 4; if the history key is not restricted, delete it.
+  Date done: ____
+- ☐F **Old photo versions on the off-box mirror (audit SEC-Q5).** The mirror
+  propagates deletes and leaves recovery to the target bucket's versioning
+  (`ops/deploy/docker-compose.production.yml`, minio-mirror), so an erased or
+  taken-down photo can survive there as an old version. On the off-box bucket,
+  read how long noncurrent versions are kept and set a lifecycle rule that
+  expires them (for example after 30 days, matching the restore window you
+  need). Date done: ____
 
 ## 4 · Observability (PRP-1 §4)
 
@@ -215,8 +228,8 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   scheduled jobs failing or silent — [ALERTS](ALERTS.md) has the map and the gaps.
   ☑ (2026-12, audit OPS-02) `da-engine-restart-live`: the engine started while
   an auction was live or paused (a crash or a kill for memory, which writes no
-  fatal line). ☐E A rule for sign-in codes that fail to send arrives with the
-  sign-in fix (audit OPS-03); until then only Sentry sees it.
+  fatal line). ☑ (2026-12, audit OPS-03) `da-otp-send-failed`: sign-in codes
+  failing to send (an `auth.otp_send_failed` line per failure).
   ☐F `ALERT_WEBHOOK_URL` in `/srv/platform/.env` (Grafana refuses to start without it).
   ☐F `GRAFANA_ADMIN_PASSWORD` in `/srv/platform/.env` (Grafana and `apply.sh`
   refuse to start without it, rather than leave admin/admin), kept in the
@@ -299,8 +312,16 @@ Covers the PX-2…PX-10 web product this checklist predated. Full findings in
   sends the full policy from `src/lib/csp.ts` as **Report-Only**, violations POST
   to `/api/csp-report`, and `e2e/content-security-policy.spec.ts` fails on any
   violation across public, console, admin and live-room surfaces.
-  ☐E **Enforce it:** after one production deploy with no `csp.violation` lines in
-  the logs, set `CSP_ENFORCE=1`. Unsetting it backs out without a deploy.
+  ☐F **Enforce it (audit SEC-02 / SEC-Q6), outside any auction window:** on the
+  host, read the report log first — in Grafana Explore,
+  `{project="da-prod", service="web"} |= "csp.violation"` over at least the last
+  two weeks. Only if it is empty (or every line is a browser extension, not our
+  page), run `sudo set-secret production CSP_ENFORCE web.env`, enter `1`, then
+  `docker compose up -d web` in `/srv/apps/desiauction/production` and check
+  `curl -sI https://desiauction.in/ | grep -i content-security` shows the nonce
+  policy under `content-security-policy` (not `-report-only`). Back out: remove
+  the `CSP_ENFORCE=` line from `web.env` and `docker compose up -d web` — no
+  deploy. Date done: ____
 - ☑ Web readiness probe `/readyz` (DB `select 1` → 200/503), distinct from the
   liveness `/healthz`. Mirrors the engine's DB-checking health.
 - ☐E Wire the orchestrator: liveness → `/healthz`, readiness → `/readyz` (web)

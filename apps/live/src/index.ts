@@ -18,7 +18,11 @@ const application = createServer(
 );
 notifications.hub = application.hub.notify;
 try {
-  await application.server.listen({ port: env.PORT, host: "0.0.0.0" });
+  // Loopback in development (audit SEC-S1); containers run NODE_ENV=production.
+  await application.server.listen({
+    port: env.PORT,
+    host: env.NODE_ENV === "development" ? "127.0.0.1" : "0.0.0.0",
+  });
 } catch (error) {
   await database.close();
   throw error;

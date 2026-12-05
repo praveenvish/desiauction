@@ -45,6 +45,13 @@ export function challengeCookieName(secure: boolean): string {
  * change which sign-in door /login shows first.
  */
 export const RETURNING_COOKIE = "da_returning";
+/**
+ * A random per-browser id, set the first time a browser asks for a sign-in
+ * code, so the code caps count per requester (otp.ts, SEC-04). It grants
+ * nothing: a planted or missing value only starts a fresh allowance, and the
+ * per-number ceiling bounds those. Stored only as a hash.
+ */
+export const DEVICE_COOKIE = "da_device";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SLIDE_AFTER_MS = 24 * 60 * 60 * 1000;
 

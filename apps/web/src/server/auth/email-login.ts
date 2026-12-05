@@ -12,7 +12,7 @@ import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { codeDigest } from "./code-digest";
 import { withSendLock } from "./send-lock";
 import { normalizeEmail } from "./email-change";
-import { DEFAULT_GLOBAL_PER_HOUR } from "./otp";
+import { DEFAULT_GLOBAL_PER_HOUR, MAX_PER_HOUR_PER_PHONE } from "./otp";
 
 /**
  * SIGNING IN WITH A MAILBOX (Phase 1).
@@ -54,8 +54,14 @@ import { DEFAULT_GLOBAL_PER_HOUR } from "./otp";
 
 /** Fifteen minutes, matching email verification — mail is slower than SMS. */
 const CODE_TTL_MS = 15 * 60 * 1000;
-/** Per ADDRESS. Mirrors the phone path's per-handset cap. */
+/**
+ * Per address AND per requester (IP + browser) — mirrors the phone path's cap
+ * (otp.ts, SEC-04): a stranger asking for somebody's mailbox spends their own
+ * allowance, not the owner's.
+ */
 const MAX_PER_HOUR = 5;
+/** The per-address cost backstop shared by every requester (otp.ts). */
+const MAX_PER_HOUR_PER_ADDRESS = MAX_PER_HOUR_PER_PHONE;
 /** Per IP, so one host cannot enumerate or spray across many addresses. */
 const MAX_PER_HOUR_PER_IP = 20;
 const MAX_ATTEMPTS = 5;
@@ -105,7 +111,13 @@ export type EmailLoginRequest =
  */
 export async function requestEmailLogin(
   db: Db,
-  input: { email: string; requestIp?: string | null; globalPerHour?: number },
+  input: {
+    email: string;
+    requestIp?: string | null;
+    /** The browser asking, hashed (auth/actions.ts `requestDevice`). */
+    requestDevice?: string | null;
+    globalPerHour?: number;
+  },
 ): Promise<EmailLoginRequest> {
   const email = normalizeEmail(input.email);
   if (email === null) {
@@ -118,6 +130,8 @@ export async function requestEmailLogin(
     input.requestIp !== undefined && input.requestIp !== null && input.requestIp !== ""
       ? input.requestIp
       : null;
+  const requestDevice =
+    input.requestDevice !== undefined && input.requestDevice !== "" ? input.requestDevice : null;
   return withSendLock(
     db,
     { subject: email, requestIp },
@@ -138,9 +152,28 @@ export async function requestEmailLogin(
             eq(emailVerifications.email, email),
             eq(emailVerifications.purpose, "login"),
             gt(emailVerifications.createdAt, since),
+            requestIp === null
+              ? isNull(emailVerifications.requestIp)
+              : eq(emailVerifications.requestIp, requestIp),
+            requestDevice === null
+              ? isNull(emailVerifications.requestDevice)
+              : eq(emailVerifications.requestDevice, requestDevice),
           ),
         )) as [{ count: number }];
       if (count >= MAX_PER_HOUR) {
+        return { ok: false, reason: "hourly-limit" };
+      }
+      const [address] = (await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(emailVerifications)
+        .where(
+          and(
+            eq(emailVerifications.email, email),
+            eq(emailVerifications.purpose, "login"),
+            gt(emailVerifications.createdAt, since),
+          ),
+        )) as [{ count: number }];
+      if (address.count >= MAX_PER_HOUR_PER_ADDRESS) {
         return { ok: false, reason: "hourly-limit" };
       }
       if (input.requestIp !== undefined && input.requestIp !== null && input.requestIp !== "") {
@@ -201,6 +234,7 @@ export async function requestEmailLogin(
         ...(input.requestIp !== undefined && input.requestIp !== null
           ? { requestIp: input.requestIp }
           : {}),
+        requestDevice,
       });
       return person === undefined
         ? { ok: true, sent: true, email, code, isNew: true }
