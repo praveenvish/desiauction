@@ -119,7 +119,7 @@ export function outcomeMeta(
     case "held":
       return "Clock stopped for the auctioneer";
     case "reopened":
-      return "Result undone — bidding reopens";
+      return "Result undone — waiting for the auctioneer";
   }
 }
 
