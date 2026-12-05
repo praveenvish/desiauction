@@ -24,6 +24,11 @@ import type { Block } from "./blocks";
 export interface Guide {
   readonly slug: string;
   readonly title: string;
+  /**
+   * A shorter <title> when "{title} · DesiAuction" would run past the ~65
+   * characters a search result shows (audit CONT-10). The heading keeps `title`.
+   */
+  readonly seoTitle?: string;
   /** Meta description and card summary: 50–160 characters. */
   readonly summary: string;
   readonly publishedOn: string;
@@ -39,6 +44,7 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "how-to-run-a-cricket-player-auction",
     title: "How to run an IPL-style player auction for your local cricket tournament",
+    seoTitle: "How to run an IPL-style cricket player auction",
     summary:
       "A step-by-step plan for a local cricket player auction: registration, team owners, purses, auction night and what happens after the gavel.",
     publishedOn: TEAM,
@@ -110,6 +116,7 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "auction-purse-and-base-price",
     title: "How much purse and base price to set for a player auction",
+    seoTitle: "Setting purse and base price for a player auction",
     summary:
       "How to choose each team's purse and the players' base price for a league auction, with worked numbers and the reserve rule explained.",
     publishedOn: TEAM,
@@ -322,6 +329,7 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "society-premier-league",
     title: "How to run a society premier league, start to finish",
+    seoTitle: "Run a society premier league, start to finish",
     summary:
       "Running a housing society premier league: registration across wings, entry fees, a clubhouse auction night, fixtures and keeping residents' details private.",
     publishedOn: TEAM,
@@ -370,6 +378,7 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "collecting-auction-money",
     title: "Collecting entry fees and team dues without the chaos",
+    seoTitle: "Collect entry fees and team dues without chaos",
     summary:
       "How to collect players' entry fees and teams' auction dues for a league, record cash and UPI properly, and give receipts people can check.",
     publishedOn: TEAM,
@@ -419,6 +428,7 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "box-cricket-league",
     title: "How to run a box cricket league with a player auction",
+    seoTitle: "Run a box cricket league with a player auction",
     summary:
       "Running a box cricket or turf league with a player auction: squad sizes, short-format scoring, net run rate and a night at the turf.",
     publishedOn: TEAM,

@@ -10,7 +10,8 @@ import "../content.css";
 
 export const metadata: Metadata = {
   title: "Rules & guidelines",
-  description: "Ground rules for running a fair player auction on DesiAuction.",
+  description:
+    "Ground rules for a fair player auction on DesiAuction: every accepted bid is final, every screen shows the same truth, and nothing is edited afterwards.",
   alternates: { canonical: `${env.PUBLIC_BASE_URL}/rules-guidelines` },
 };
 

@@ -9,6 +9,7 @@ import Link from "next/link";
 
 import {
   IconArrowRight,
+  IconBroadcast,
   IconCheck,
   IconGavel,
   IconLedger,
@@ -22,7 +23,8 @@ import "../marketing.css";
 
 export const metadata: Metadata = {
   title: "Features",
-  description: "Everything DesiAuction does — registration, the live auction, and the money.",
+  description:
+    "Everything DesiAuction does for a tournament: player registration, the live auction on every phone, the money and receipts, and live scoring of every match.",
   alternates: { canonical: `${env.PUBLIC_BASE_URL}/features` },
 };
 
@@ -33,6 +35,7 @@ const GROUP_ICONS: Record<string, typeof IconCheck> = {
   Registration: IconUsers,
   "The live auction": IconGavel,
   "Money & records": IconLedger,
+  "Live scoring": IconBroadcast,
 };
 
 /**
@@ -227,7 +230,10 @@ export default function FeaturesPage() {
                     </span>
                     <h2 id={headingId}>{group.title}</h2>
                   </div>
-                  <div className="mk-fcard-visual">{VIGNETTES[group.title]}</div>
+                  {/* Live scoring has no vignette yet: no empty frame. */}
+                  {VIGNETTES[group.title] !== undefined ? (
+                    <div className="mk-fcard-visual">{VIGNETTES[group.title]}</div>
+                  ) : null}
                   <ul className="mk-checklist">
                     {group.features.map((feature) => (
                       <li key={feature}>

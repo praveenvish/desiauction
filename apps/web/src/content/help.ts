@@ -21,6 +21,12 @@ export interface HelpArticle {
   readonly category: string;
   readonly readMinutes: number;
   /**
+   * A shorter <title> when "{title} · Help · DesiAuction" would run past the
+   * ~65 characters a search result shows (audit CONT-10). The page heading
+   * keeps `title`.
+   */
+  readonly seoTitle?: string;
+  /**
    * When the article's WORDS last changed (ISO date). The sitemap's `lastmod`
    * reads it, so bump it only for a real content change: a date that moves on
    * every deploy teaches search engines to ignore it.
@@ -33,12 +39,14 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
   {
     slug: "getting-started",
     title: "Getting started",
-    description: "Sign in, find your way around, and run your first night.",
+    description:
+      "New to DesiAuction? Sign in, find your way around, learn who can do what, and follow the whole journey of your first auction night.",
   },
   {
     slug: "organizer",
     title: "Organizer guide",
-    description: "Set up a season, open registration, and build fixtures.",
+    description:
+      "For organizers: set up a season and its teams, open registration, import players from a Google Form, build fixtures and score matches live.",
   },
   {
     slug: "player",
@@ -95,7 +103,8 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "getting-started",
     title: "A tour of DesiAuction",
-    summary: "What the platform does, how it's organized, and where to go next.",
+    summary:
+      "What DesiAuction does, how clubs, tournaments and seasons fit together, and where to go next: the place to start if you are new.",
     category: "getting-started",
     readMinutes: 4,
     updatedOn: "2026-09-20",
@@ -298,7 +307,8 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     // /c/[slug]/p/[number].
     slug: "whats-public",
     title: "What's public about you and your tournament",
-    summary: "Exactly what a stranger with a link can see — and what nobody can.",
+    summary:
+      "Exactly what a stranger with a link can see about you and your tournament once a season is published, and what nobody can ever see.",
     category: "getting-started",
     readMinutes: 4,
     updatedOn: "2026-12-05",
@@ -543,7 +553,8 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "competition-setup",
     title: "Setting up a season and opening registration",
-    summary: "Create a season, add teams, and open the registration door.",
+    summary:
+      "How to create a season inside your tournament, add its teams, and open registration so players can sign up from one shared link.",
     category: "organizer",
     readMinutes: 5,
     updatedOn: "2026-08-03",
@@ -588,6 +599,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "registration-desk",
     title: "The registration desk: approving, waitlisting, importing",
+    seoTitle: "Registration desk: approve, waitlist, import",
     summary: "Work through applications, run a waitlist, and import a roster from CSV.",
     category: "organizer",
     readMinutes: 5,
@@ -772,7 +784,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "fixtures",
     title: "Fixtures: generating, resolving conflicts, publishing",
-    summary: "Turn venues and dates into a conflict-free schedule, then publish it.",
+    seoTitle: "Fixtures: generate, fix clashes, publish",
+    summary:
+      "Add your grounds, generate a round-robin schedule with no team or ground double-booked, fix any clashes, then publish the fixtures.",
     category: "organizer",
     readMinutes: 5,
     updatedOn: "2026-08-03",
@@ -815,12 +829,69 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       CONTACT_FOOTER,
     ],
   },
+  {
+    // NEW (audit PROD-05). Live scoring shipped in PR #229 with no help page.
+    // Checked: the pads (app/score/[fixtureId]/families — every sport pack but
+    // esports has a scoring family), the Score home that lists today's
+    // matches (app/score/page.tsx), the phone-first queue (queue.ts), "Hand
+    // over scoring" and its ten-minute link (sheets/handover-sheet.tsx,
+    // server/scoring/handover.ts), the public match page with scorecard,
+    // board and overlay on a published season (app/c/[slug]/m/
+    // [fixtureNumber], server/scoring/public-page.ts), results feeding the
+    // table (server/scoring/finalize.ts), corrections after the finish going
+    // through the organizer (core scoring/messages.ts).
+    slug: "scoring-a-match",
+    title: "Scoring a match live",
+    summary:
+      "Score each match from a phone, hand the scoring to someone else, and let players and fans follow the live score and scorecard on the match page.",
+    category: "organizer",
+    readMinutes: 4,
+    updatedOn: "2026-12-05",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "Every sport except esports can be scored live from a phone: cricket and box cricket ball by ball, kabaddi raid by raid, badminton, table tennis, volleyball and pickleball point by point, football, hockey and basketball against the match clock, and battle royale by placings.",
+      },
+      { kind: "heading", level: 2, text: "Starting to score" },
+      {
+        kind: "steps",
+        items: [
+          {
+            text: "Open Score from the menu. It lists the matches you can score today; the club's owners and staff can score their season's matches.",
+          },
+          {
+            text: "Pick the match, set it up (the format, the line-ups and, where the sport has one, the toss) and start entering play as it happens.",
+          },
+          {
+            text: "Each entry is saved on the phone first, so a weak signal does not lose anything: the pad catches up with the server when the signal returns.",
+          },
+        ],
+      },
+      { kind: "heading", level: 2, text: "Handing over" },
+      {
+        kind: "paragraph",
+        text: "Only one phone scores a match at a time. To pass the scoring to someone else — a scorer at the ground, or a teammate taking a turn — open the pad's menu and choose Hand over scoring. It makes a link that works for ten minutes; they open it, sign in and carry on where you left off.",
+      },
+      { kind: "heading", level: 2, text: "Everyone else follows along" },
+      {
+        kind: "paragraph",
+        text: "On a published season, every match has a public live page with the score and the scorecard, which anyone with the link can open without signing in. The match also has a venue board for a screen at the ground and an overlay for a live stream.",
+      },
+      { kind: "heading", level: 2, text: "After the final whistle" },
+      {
+        kind: "paragraph",
+        text: "When the match is finished, its result goes into the season's table. A finished match is corrected through the organizer, so the scorecard everyone has seen does not change behind their backs.",
+      },
+      CONTACT_FOOTER,
+    ],
+  },
 
   // --- Player & owner ------------------------------------------------------------------
   {
     slug: "registering-as-a-player",
     title: "Registering for a season",
-    summary: "How to sign up as a player, and what happens next.",
+    summary:
+      "For players: how to register for a season from the link your organizer shares, what the organizer decides, and what happens once you are approved.",
     category: "player",
     readMinutes: 3,
     updatedOn: "2026-07-23",
@@ -851,6 +922,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "for-owners",
     title: "For team owners: joining, bidding, your purse, what you owe",
+    seoTitle: "Team owners: joining, bidding, purse and dues",
     summary: "Accept your invite, get your paddle granted, and understand your dues.",
     category: "player",
     readMinutes: 6,
@@ -928,7 +1000,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "auction-setup",
     title: "Auction setup: teams, owners, purses, paddles, lots",
-    summary: "Everything that must be in place before you can go live.",
+    seoTitle: "Auction setup: teams, owners, purses, paddles",
+    summary:
+      "Everything that must be in place before auction night: the auction's rules, the teams and their owners, each owner's paddle, and the players to call.",
     category: "auction",
     readMinutes: 6,
     updatedOn: "2026-09-29",
@@ -980,7 +1054,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "conducting-the-auction",
     title: "Conducting the auction: cockpit, undo, freeze, recovery",
-    summary: "Run the room with confidence — including when something goes wrong.",
+    seoTitle: "Conducting the auction: cockpit, undo, recovery",
+    summary:
+      "Run auction night from the cockpit: call each player, take bids, mark SOLD, undo a mistake, pause the room, and recover when a device drops.",
     category: "auction",
     readMinutes: 7,
     updatedOn: "2026-12-05",
@@ -1034,6 +1110,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     // no chrome, and both are noindex.
     slug: "screens-for-the-room",
     title: "Screens for the room: the venue board and the broadcast overlay",
+    seoTitle: "Venue board and broadcast overlay for the room",
     summary: "Put the auction on a projector, and into your stream, with two chrome-free screens.",
     category: "auction",
     readMinutes: 3,
@@ -1071,7 +1148,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "money-after-the-gavel",
     title: "Money after the gavel: collections, waivers, closing the case",
-    summary: "The settlement desk — recording money in, adjusting, and closing.",
+    seoTitle: "Money after the auction: collections and waivers",
+    summary:
+      "After the auction: see what each team owes, record cash, UPI and bank payments as they come in, agree any waivers, and close the books.",
     category: "money",
     readMinutes: 6,
     updatedOn: "2026-09-03",

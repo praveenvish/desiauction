@@ -178,9 +178,10 @@ export const LANDING = {
   },
   // --- Beyond auction night: the lifecycle -----------------------------------
   // The page sold one night; the product runs a season. Every stage below was
-  // read out of the codebase before it was written down, and the honest closer
-  // is as load-bearing as the list: an organizer who arrives expecting a points
-  // table has to learn it does not exist HERE, not after signing up.
+  // read out of the codebase before it was written down. (Its closing "What
+  // isn't here yet" paragraph — no scorecards, no points table, no player
+  // statistics — went when live scoring, standings and awards shipped, PR #229;
+  // audit PROD-05.)
   lifecycle: {
     kicker: "Beyond auction night",
     h2: "The season doesn't end when the gavel does.",
@@ -192,13 +193,13 @@ export const LANDING = {
       },
       {
         name: "Tournament",
-        body: "One competition, kept whole across every edition.",
+        body: "Your league, kept whole across every season.",
       },
       {
         // Evidence: `competitions` rows carry an optional `tournamentId`, and
         // the org activity feed has a "Season cloned" phrase — cloning is real.
         name: "Season",
-        body: "This year's edition. Clone the last one.",
+        body: "This year's run of it. Clone the last one.",
       },
       {
         name: "Players",
@@ -239,14 +240,10 @@ export const LANDING = {
         body: "Generate the round-robin; work it as list or calendar.",
       },
       {
-        // TODO(founder): confirm "Match day" is presentable. Found
-        // apps/web/src/app/seasons/[slug]/fixtures/match-day/match-day-panel.tsx,
-        // which offers exactly three buttons — start, complete, cancel — grouped
-        // by ground. There is no score entry and no in-match anything, which is
-        // why this line says only what the buttons do. If that reads as too
-        // little to advertise, cut the stage and let "Fixtures" carry it.
+        // Was "Start, complete or call off each fixture" — written when match
+        // day had no score entry. Live scoring shipped (app/score, PR #229).
         name: "Match day",
-        body: "Start, complete or call off each fixture.",
+        body: "Score it live from a phone, and the table follows.",
       },
       {
         // Was "Dues, receipts, invoices, the ledger, Tally-ready exports and the
@@ -259,20 +256,6 @@ export const LANDING = {
         body: "Dues at the gavel, numbered receipts, one ledger.",
       },
     ],
-    // TODO(founder): confirm you want to say this out loud on the home page.
-    // It is TRUE — `fixtures` (packages/db/src/schema.ts:360) has no score
-    // columns, there is no results or statistics table anywhere in the schema,
-    // and the only "standings" in the repo is the auction-money board at
-    // apps/web/src/app/seasons/[slug]/auction/board/. The alternative is to
-    // delete the paragraph, but then the stage list above implies a league
-    // product that stops dead after the toss, which is the more expensive
-    // surprise. Confirm the wording, and confirm whether you want a roadmap
-    // promise ("scorecards are next") attached — I have no evidence for a date,
-    // so I have not written one.
-    gap: {
-      title: "What isn't here yet",
-      body: "DesiAuction records that a match was played, not what happened in it. There are no scorecards, no points table and no player statistics today. You should know that before you sign up, not after.",
-    },
   },
   // --- Pricing preview ------------------------------------------------------
   // The tiers themselves are read from PRICING (below) so the home page can
@@ -473,24 +456,19 @@ export const PRICING = {
   // me?", and the answer is: zero, permanently. It was previously the LAST
   // eleven words a reader would reach, styled as fine print.
   betaHeadline: "Tournaments started during beta stay free forever.",
-  // THE LIMITS ON THIS PAGE ARE NOT ENFORCED, AND THE PAGE HAS TO SAY SO.
+  // WHAT THE CODE ENFORCES, SAID ON THE PAGE (audit PROD-04).
   //
-  // "Free · Up to 4 teams and 40 players" reads as a ceiling a reader will hit,
-  // and there is no ceiling: there is no tier column, no plan, no entitlement
-  // and no billing code anywhere in this repository — grep `tier`,
-  // `entitlement`, `planLimit` and the schema and you find nothing. Anyone can
-  // run sixteen teams on Free today and use the overlays. "Everything is free"
-  // was true about PRICE and silent about that, which is the half a reader
-  // fills in wrongly.
-  //
-  // TODO(founder): before the first rupee is charged, the limits below need
-  // something to enforce them, and that needs a decision this repository cannot
-  // make: at the ceiling, does the product BLOCK the fifth team, or warn and
-  // let the night run? Blocking an organizer at 9pm on auction night is a
-  // worse outcome than an unbilled team, so I have not guessed. Until it
-  // exists, the sentence below is what keeps this page honest.
+  // Limits and one feature lock are real now: `competitions.tier`
+  // (packages/core/src/tiers.ts: Free 4 teams / 40 players, Pro 16 / 400,
+  // checked at team creation and at approval) and `server/entitlements.ts`
+  // (the captain's brief needs Pro or Association). Every season made through
+  // the normal flow is created at BETA_TIER (association: no limit, every
+  // feature, server/competition/competitions.ts). A quick match
+  // (server/scoring/quick-match.ts) is inserted with no tier and so runs on
+  // Free. The banner was "no limits enforced", which stopped being true when
+  // enforcement landed.
   betaBanner:
-    "Every tier and every feature is free during beta — no card, no limits enforced. The team and player numbers below describe the paid passes that come later.",
+    "Every season you set up during beta gets every feature free — no card, and no team or player limit. A quick match scored on its own, outside a season, runs on Free. The team and player numbers below describe the paid passes that come later.",
   trustLine:
     "Trust is never premium: the immutable ledger, receipts, and audit are in every tier, including Free.",
   // Canon (docs/45 §Limit philosophy): "Free limits are honest capacity limits,
@@ -526,7 +504,12 @@ export const PRICING = {
       limits: "Up to 16 teams and 400 players",
       highlights: [
         "Everything in Free",
-        "Custom branding and auction overlays",
+        // Was "Custom branding and auction overlays". Overlays are in every
+        // tier (entitlements.ts gates no overlay); what Pro does unlock in
+        // code is the poster mark (competition/posters.ts showBranding) and
+        // the captain's brief (entitlements.ts captain_brief).
+        "Posters without the DesiAuction mark",
+        "The captain’s brief before each match",
         "Larger tournaments",
       ],
       featured: true,
@@ -566,7 +549,9 @@ export const PRICING = {
       { label: "The full live auction, cockpit and public stage", cells: [true, true, true] },
       { label: "Settlement and numbered receipts", cells: [true, true, true] },
       { label: "Immutable ledger and audit trail", cells: [true, true, true] },
-      { label: "Custom branding and auction overlays", cells: [false, true, true] },
+      { label: "Venue board and broadcast overlay", cells: [true, true, true] },
+      { label: "Posters without the DesiAuction mark", cells: [false, true, true] },
+      { label: "The captain’s brief before each match", cells: [false, true, true] },
     ] satisfies readonly ComparisonRow[],
     // TODO(founder): the two "By agreement" cells are the honest reading of the
     // only evidence in the repo — docs/45-billing-model.md §Tiers gives
@@ -738,6 +723,24 @@ export const FEATURE_GROUPS = [
       "Receipts numbered in an unbroken series and sealed when issued",
       "Every receipt can be checked against the original record",
       "Squad and fixture CSV downloads",
+    ],
+  },
+  {
+    // Shipped in PR #229 and missing from the site until audit PROD-05. Each
+    // line checked in code: score pads per family (app/score/[fixtureId]/
+    // families; every sport pack but esports declares a scoring family), the
+    // pad saves on the phone first (app/score/offline-storage.ts, queue.ts),
+    // "Hand over scoring" (sheets/handover-sheet.tsx), the public match page
+    // with scorecard, board and overlay (app/c/[slug]/m/[fixtureNumber],
+    // public seasons only), and finished matches feeding the season table
+    // (server/scoring/finalize.ts -> fixture results -> standings).
+    title: "Live scoring",
+    features: [
+      "Score from a phone: ball by ball, raid by raid, point by point or against the clock",
+      "Keeps scoring through a weak signal, and catches up when it returns",
+      "Hand the scoring to someone else mid-match with a link",
+      "A public live page for each match, with its scorecard",
+      "Finished matches update the season table",
     ],
   },
   {

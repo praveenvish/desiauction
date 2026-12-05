@@ -118,7 +118,8 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
   {
     slug: "terms",
     title: "Terms of Service",
-    summary: "The agreement between you and DesiAuction for using the platform.",
+    summary:
+      "The agreement between you and DesiAuction for using the platform: your account, what organizers are responsible for, acceptable use, beta and governing law.",
     effective: "16 Jul 2026",
     versions: [BETA_DRAFT],
     blocks: [
@@ -416,7 +417,8 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
   {
     slug: "refunds",
     title: "Refund Policy",
-    summary: "When a tournament pass is refundable — simple and public.",
+    summary:
+      "When a tournament pass is refundable: in full until your auction goes live, always if a fault on our side stops it, and nothing to refund during beta.",
     effective: "16 Jul 2026",
     versions: [BETA_DRAFT],
     blocks: [
@@ -495,7 +497,8 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
   {
     slug: "cookies",
     title: "Cookie Policy",
-    summary: "The small amount of storage we use, and what it's for.",
+    summary:
+      "The small amount of browser storage DesiAuction uses — a session cookie and on-device preferences — what each is for, and the trackers we never use.",
     effective: "16 Jul 2026",
     versions: [BETA_DRAFT],
     blocks: [
@@ -528,7 +531,8 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
   {
     slug: "data-retention",
     title: "Data Retention",
-    summary: "How long we keep things, and what happens on deletion.",
+    summary:
+      "How long DesiAuction keeps each kind of personal data, what is deleted automatically and when, and what happens to your data when you delete your account.",
     effective: "5 Dec 2026",
     versions: [BETA_DRAFT_3, BETA_DRAFT_2, BETA_DRAFT],
     blocks: [
@@ -678,7 +682,8 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
      */
     slug: "grievances",
     title: "Grievance Redressal",
-    summary: "How to complain, who handles it, and how long we take.",
+    summary:
+      "How to raise a complaint with DesiAuction, who handles it, our 24-hour acknowledgement and 15-day resolution, and where to go if it is not resolved.",
     effective: "23 Aug 2026",
     versions: [BETA_DRAFT],
     blocks: [
@@ -731,7 +736,8 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
   {
     slug: "competition-terms",
     title: "Season Participation Terms",
-    summary: "The terms for taking part in a season run on DesiAuction.",
+    summary:
+      "The terms for taking part in a season run on DesiAuction: your agreement is with the organizer, an owner's bids are binding, and the auction record is final.",
     effective: "16 Jul 2026",
     versions: [BETA_DRAFT],
     blocks: [
