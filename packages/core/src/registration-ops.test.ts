@@ -9,7 +9,7 @@ import {
   registrationTransition,
   type RegistrationBatchItem,
 } from "./competition";
-import { parseRegistrationCsv, tokenizeCsv } from "./registration-csv";
+import { parseRegistrationCsv, tokenizeCsv, UNVERIFIED_PHONE_SUFFIX } from "./registration-csv";
 
 describe("planRegistrationBatch — behaves identically to N individual actions", () => {
   const items: RegistrationBatchItem[] = [
@@ -205,6 +205,19 @@ describe("parseRegistrationCsv — validate before writing, reject partial corru
     expect(result.errors[0]?.line).toBe(3);
     expect(result.errors[0]?.message).toMatch(/name|phone|role/);
     // The valid row 2 still parses; the CALLER refuses to commit while errors exist.
+    expect(result.rows.map((r) => r.line)).toEqual([2]);
+  });
+
+  it("refuses an exported unverified contact number per row, and says why", () => {
+    // The export marks a number the player typed on the registration (web 0129).
+    const csv = `${HEADER}\nOk Player,9876543201,batter,\nTyped Player,+919812345670${UNVERIFIED_PHONE_SUFFIX},batter,`;
+    const result = parseRegistrationCsv(csv);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]?.line).toBe(3);
+    expect(result.errors[0]?.message).toMatch(
+      /typed by the player.*not verified — clear the cell to re-import/,
+    );
+    // Never read as a number: the row yields nothing to import.
     expect(result.rows.map((r) => r.line)).toEqual([2]);
   });
 

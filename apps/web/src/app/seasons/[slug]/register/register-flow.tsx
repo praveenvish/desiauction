@@ -1,6 +1,11 @@
 "use client";
 
-import { isMinor, normalizePhone, type AttributeOption } from "@desiauction/core";
+import {
+  isMinor,
+  looksLikePlaceholderPhone,
+  normalizePhone,
+  type AttributeOption,
+} from "@desiauction/core";
 import { Button, Card, Field, IconCheck, IconEye, PlayerImage, Select } from "@desiauction/ui";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
@@ -43,6 +48,24 @@ const STEP_TITLE: Record<Step, string> = {
 };
 
 const draftKey = (slug: string) => `da:reg-draft:${slug}`;
+
+/**
+ * Why a typed contact number cannot be used, or null when it can. The same
+ * shape rule as the server, and the import's own placeholder rule (9876543210,
+ * 9000000000…), so the Mobile step refuses what the server would.
+ */
+function contactPhoneProblem(typed: string): string | null {
+  const trimmed = typed.trim();
+  const read = normalizePhone(trimmed);
+  if (!read.ok) {
+    return trimmed === ""
+      ? "Enter your mobile number."
+      : "That doesn't look like an Indian mobile number — 10 digits starting 6–9.";
+  }
+  return looksLikePlaceholderPhone(read.phone)
+    ? "That looks like a placeholder, not a real number — enter your own mobile number."
+    : null;
+}
 
 /** The typed number in its stored shape when it is valid, as typed otherwise. */
 function normalizeOrRaw(typed: string): string {
@@ -368,7 +391,9 @@ export function RegisterFlow({
 
   const submit = () => {
     setError(null);
-    if (contactMode && !normalizePhone(contactPhone).ok) {
+    const contactProblem = contactMode ? contactPhoneProblem(contactPhone) : null;
+    if (contactProblem !== null) {
+      setContactError(contactProblem);
       goTo("mobile");
       return;
     }
@@ -438,6 +463,10 @@ export function RegisterFlow({
           // Storage blocked: there was no draft to clear.
         }
         setDone(true);
+      } else if (result.code === "invalid_contact_phone" && contactMode) {
+        // Said beside the field it is about, on the step that owns it.
+        setContactError(result.error ?? "Enter your own mobile number.");
+        goTo("mobile");
       } else {
         setError(result.error ?? "That didn't save. Try again.");
         // A duplicate means truth moved on another device — show the status.
@@ -518,13 +547,9 @@ export function RegisterFlow({
             data-testid="register-contact-form"
             onSubmit={(event) => {
               event.preventDefault();
-              const typed = contactPhone.trim();
-              if (!normalizePhone(typed).ok) {
-                setContactError(
-                  typed === ""
-                    ? "Enter your mobile number."
-                    : "That doesn't look like an Indian mobile number — 10 digits starting 6–9.",
-                );
+              const problem = contactPhoneProblem(contactPhone);
+              if (problem !== null) {
+                setContactError(problem);
                 return;
               }
               setContactError(null);

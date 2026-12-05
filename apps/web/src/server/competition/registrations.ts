@@ -5,6 +5,7 @@ import {
   isBattingStyle,
   isBowlingStyle,
   isRoleIn,
+  looksLikePlaceholderPhone,
   nameKey,
   normalizePhone,
   normalizeShareSource,
@@ -15,6 +16,7 @@ import {
   type PhotoTarget,
   sportPackFor,
   splitAttributeWrite,
+  UNVERIFIED_PHONE_SUFFIX,
   type RegistrationStatus,
 } from "@desiauction/core";
 import {
@@ -246,11 +248,11 @@ export async function submitRegistration(
   /** Raw `?ref` share source (bounded to an allowlist before it is persisted). */
   source?: string,
   /**
-   * The mobile number typed on the registration, for an account that has none
-   * while phone codes are off. `phoneCodes` defaults to the server's own
-   * environment (OTP_PROVIDER); only tests pass it, never a client.
+   * The mobile number typed on the registration. Read only for an account with
+   * no number while phone codes are off — a mode this function takes from the
+   * server's own environment (`phoneCodesOn`), never from its caller.
    */
-  contact?: { phone?: string; phoneCodes?: boolean },
+  typedPhone?: string,
 ): Promise<SubmitResult> {
   /*
    * THE SEASON DECIDES WHAT A ROLE IS, so the season has to be read first.
@@ -302,12 +304,24 @@ export async function submitRegistration(
   }
   let contactPhone: string | null = null;
   if (applicant.phone === null) {
-    if (contact?.phoneCodes ?? phoneCodesOn()) {
+    if (phoneCodesOn()) {
       return { ok: false, reason: "no_phone" };
     }
-    const typed = normalizePhone(contact?.phone ?? "");
-    if (!typed.ok) {
-      return { ok: false, reason: "invalid_contact_phone" };
+    const typed = normalizePhone(typedPhone ?? "");
+    // The import's own rule for numbers typed to fill a cell (9876543210…).
+    if (!typed.ok || looksLikePlaceholderPhone(typed.phone)) {
+      // Somebody already in this season hears that, not a complaint about a
+      // number their registration never needed again.
+      const [live] = await db
+        .select({ status: registrations.status })
+        .from(registrations)
+        .where(
+          and(eq(registrations.competitionId, competitionId), eq(registrations.personId, personId)),
+        )
+        .limit(1);
+      return live !== undefined && live.status !== "withdrawn"
+        ? { ok: false, reason: "duplicate" }
+        : { ok: false, reason: "invalid_contact_phone" };
     }
     contactPhone = typed.phone;
   }
@@ -1561,7 +1575,10 @@ export async function exportRegistrationsCsv(
         // A number typed on the registration (0129) is marked as unverified,
         // in the cell itself: the header stays byte-for-byte, and a re-import
         // refuses the marked cell rather than turning it into an account.
-        return row.phone ?? (row.contactPhone === null ? "" : `${row.contactPhone} (not verified)`);
+        return (
+          row.phone ??
+          (row.contactPhone === null ? "" : `${row.contactPhone}${UNVERIFIED_PHONE_SUFFIX}`)
+        );
       case "role":
         return row.role ?? "";
       case "base_price_band":
