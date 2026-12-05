@@ -481,7 +481,7 @@ export function BoardPanel({
                     <span className="board-progress-total">/{snapshot.lotsTotal}</span>
                   </span>
                 )}
-                <span className="board-progress-label">lots settled</span>
+                <span className="board-progress-label">players done</span>
                 <span className="board-progress-bar" aria-hidden="true">
                   <i
                     style={{
@@ -847,6 +847,8 @@ export function BoardPanel({
               <div className="board-verdict-body">
                 <SoldStamp
                   tone={verdict.kind === "sold" ? "sold" : "unsold"}
+                  // CONT-07: "PASSED", never "UNSOLD", on the hall screen.
+                  label={OUTCOME_TITLE[verdict.kind]}
                   size="stage"
                   className="board-verdict-stamp"
                 />

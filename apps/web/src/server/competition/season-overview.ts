@@ -125,6 +125,12 @@ export interface SeasonOverview {
   squadCap?: number | null;
   lotsSold: number;
   lotsTotal: number;
+  /**
+   * The auction pool: approved players who go under the hammer (pre-signed
+   * ones never do). `lotsTotal` counts only RESOLVED lots, so "5/6" over a
+   * 12-player pool read as nearly done (UX-12).
+   */
+  poolSize: number;
   auctionLive: boolean;
   /** The auction's own lifecycle — the season's CTA depends on it (DA-10). */
   auctionStatus: string | null;
@@ -219,6 +225,7 @@ export async function seasonOverview(
         : {}),
       lotsSold: 0,
       lotsTotal: 0,
+      poolSize: stats.approved,
       auctionLive: false,
       auctionStatus: null,
       topTeams: teams.map((team) => ({
@@ -278,6 +285,7 @@ export async function seasonOverview(
       : {}),
     lotsSold: lots.filter((lot) => lot.status === "sold").length,
     lotsTotal: lots.length,
+    poolSize: Math.max(lots.length, stats.approved - preSigned.length),
     auctionLive: auction.status === "live",
     auctionStatus: auction.status,
     topTeams: teams

@@ -926,7 +926,8 @@ export function OverviewPanel({
     view.pendingPlayers > 0 && view.auctionStatus !== null
       ? `${String(view.pendingPlayers)} awaiting review`
       : undefined;
-  const lotsPct = percent(view.lotsSold, view.lotsTotal);
+  // Out of the whole pool, not the lots resolved so far (UX-12).
+  const lotsPct = percent(view.lotsSold, view.poolSize);
 
   return (
     <>
@@ -1115,8 +1116,8 @@ export function OverviewPanel({
             ) : null}
             {view.auctionStatus !== null ? (
               <Figure
-                value={`${String(view.lotsSold)}/${String(view.lotsTotal)}`}
-                label="lots sold"
+                value={`${String(view.lotsSold)}/${String(view.poolSize)}`}
+                label="players sold"
                 hint={`${String(lotsPct)}% of the pool`}
                 testId="overview-lots"
               />

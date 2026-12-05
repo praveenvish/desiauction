@@ -145,8 +145,15 @@ export function LivePanel({
   const myPaddle =
     view.myPaddles.find((entry) => entry.paddleId === activePaddleId) ?? view.myPaddle;
 
+  // PROD-03: an owner granted exactly one team has nothing to choose — the
+  // team is pre-selected, so claiming is one tap. Two or more still choose.
+  const grantedTeamIds = view.myGrantTeamIds.filter((id) =>
+    view.teams.some((team) => team.id === id),
+  );
+  const claimChoice =
+    claimTeam !== "" ? claimTeam : grantedTeamIds.length === 1 ? (grantedTeamIds[0] ?? "") : "";
   const claim = async () => {
-    if (await send("claim", "ClaimPaddle", { teamId: claimTeam }, "Paddle claimed")) {
+    if (await send("claim", "ClaimPaddle", { teamId: claimChoice }, "Paddle claimed")) {
       router.refresh();
       // The claim form sits at the foot of the room and the paddle at its
       // head: on a phone the owner was left ~2,000px below the Raise button.
@@ -423,7 +430,7 @@ export function LivePanel({
         {lot === null || lot.bidHistory.length === 0 ? (
           <p className="room-muted" data-testid="bid-feed-empty">
             {lot === null
-              ? "Bids appear here once a lot opens."
+              ? "Bids appear here when the next player comes up."
               : "Bids will appear here the moment they land."}
           </p>
         ) : (
@@ -861,7 +868,7 @@ export function LivePanel({
                   <Select
                     label="Team"
                     name="claimTeam"
-                    value={claimTeam}
+                    value={claimChoice}
                     onChange={(event) => {
                       setClaimTeam(event.target.value);
                     }}
@@ -876,7 +883,7 @@ export function LivePanel({
                   <Button
                     onClick={() => void claim()}
                     loading={commands.pending("claim")}
-                    disabled={claimTeam === ""}
+                    disabled={claimChoice === ""}
                     data-testid="claim-paddle"
                   >
                     Claim paddle

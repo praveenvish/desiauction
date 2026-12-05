@@ -155,14 +155,18 @@ export default async function AuctionPage({ params }: { params: Promise<{ slug: 
               <div className="auc-head-actions">
                 <span className="date-row">
                   {inProgress ? (
+                    // UX-12: the pill already says LIVE, so this names where it
+                    // goes ("Go live" read as an act still to do). The one who
+                    // conducts gets the Cockpit as the main button; everyone
+                    // else gets the room.
                     <ButtonLink
                       href={`/seasons/${slug}/auction/live`}
-                      variant="secondary"
+                      variant={dashboard.viewer.canConduct ? "secondary" : "primary"}
                       size="sm"
                       data-testid="open-live"
                     >
                       <IconPlay size={16} />
-                      Go live
+                      Live room
                     </ButtonLink>
                   ) : null}
                   {status !== "completed" &&
@@ -171,7 +175,7 @@ export default async function AuctionPage({ params }: { params: Promise<{ slug: 
                   dashboard.viewer.canConduct ? (
                     <ButtonLink
                       href={`/seasons/${slug}/auction/cockpit`}
-                      variant="secondary"
+                      variant={inProgress ? "primary" : "secondary"}
                       size="sm"
                       data-testid="open-cockpit"
                     >

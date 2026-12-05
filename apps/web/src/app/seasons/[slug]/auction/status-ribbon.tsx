@@ -134,7 +134,7 @@ export function StatusRibbon({
     !room || snapshot === null || snapshot.lotsTotal === 0
       ? null
       : lot !== null
-        ? `Lot ${String(Math.min(snapshot.lotsResolved + 1, snapshot.lotsTotal))} of ${String(snapshot.lotsTotal)}`
+        ? `Player ${String(Math.min(snapshot.lotsResolved + 1, snapshot.lotsTotal))} of ${String(snapshot.lotsTotal)}`
         : `${String(snapshot.lotsResolved)} of ${String(snapshot.lotsTotal)} done`;
   return (
     // `role="status"` makes the whole strip a polite live region, which is what
