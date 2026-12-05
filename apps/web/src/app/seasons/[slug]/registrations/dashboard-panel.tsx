@@ -50,6 +50,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { noticeLine } from "../../../../lib/decision-notice";
 import { formatDate } from "../../../../lib/format-date";
 import { personContact, personLabel } from "../../../../lib/person-label";
 import { useHydrated } from "../../../../lib/use-hydrated";
@@ -572,7 +573,7 @@ export function RegistrationDashboardPanel({
       ...((result.skipped ?? 0) > 0 ? [`${String(result.skipped)} skipped`] : []),
       // Say whether the PEOPLE will be told, not just whether the database
       // changed (DA-35). Delivery itself is recorded on each timeline.
-      ...((result.notifying ?? 0) > 0 ? ["SMS on its way"] : []),
+      ...[noticeLine(result.notice)].filter((line): line is string => line !== null),
     ];
     toast({ title: parts.join(" · "), tone: "success" });
     setSelected(new Map());
@@ -658,7 +659,7 @@ export function RegistrationDashboardPanel({
       title: [
         `${String(result.applied ?? 0)} approved`,
         ...((result.skipped ?? 0) > 0 ? [`${String(result.skipped)} skipped`] : []),
-        ...((result.notifying ?? 0) > 0 ? ["messages on their way"] : []),
+        ...[noticeLine(result.notice)].filter((line): line is string => line !== null),
       ].join(" · "),
       tone: "success",
     });

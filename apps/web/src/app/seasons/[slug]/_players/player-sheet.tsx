@@ -15,6 +15,7 @@ import {
 } from "@desiauction/ui";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { noticeLine, type NoticePlan } from "../../../../lib/decision-notice";
 import { formatDateTime } from "../../../../lib/format-date";
 import { personContact } from "../../../../lib/person-label";
 import { isPreSigned, PRE_SIGNED_LABEL, preSignedKind } from "../../../../lib/pre-signed";
@@ -1351,12 +1352,16 @@ function metaLine(meta: unknown): ReactNode {
   return null;
 }
 
-/** The toast a decision earns — the verb in the past tense, and the SMS in words. */
+/**
+ * The toast a decision earns — the verb in the past tense, and the channel
+ * that will really carry the news (PROD-06), or "tell them yourself".
+ */
 export function decisionToast(
   name: string,
   action: TriageAction,
-  result: { notifying?: number },
+  result: { notice?: NoticePlan },
 ): string {
   const verb = PAST_TENSE[action] ?? action;
-  return (result.notifying ?? 0) > 0 ? `${name} ${verb} · SMS on its way` : `${name} ${verb}`;
+  const line = noticeLine(result.notice);
+  return line === null ? `${name} ${verb}` : `${name} ${verb} · ${line}`;
 }
