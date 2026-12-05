@@ -77,7 +77,19 @@ __ENGINE_DOMAIN__ {
 	# A websocket and JSON endpoint, never a page. It is said once here so no
 	# crawler that finds the hostname lists it (SEO-1).
 	header X-Robots-Tag "noindex, nofollow"
-	reverse_proxy __STACK__-engine:4000
+
+	# ONLY THE TWO DOORS THE OUTSIDE NEEDS (audit SEC-03): the browser's live
+	# socket and the uptime check. /command, /snapshot, /diagnostics,
+	# /admin/reset and /readyz are the web tier's, which reaches the engine on
+	# the internal network (ENGINE_URL=http://engine:4000); published here they
+	# stood behind one shared secret and nothing else.
+	@public path /ws /healthz
+	handle @public {
+		reverse_proxy __STACK__-engine:4000
+	}
+	handle {
+		respond 404
+	}
 }
 
 # Object storage, on its own hostname.

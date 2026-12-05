@@ -37,6 +37,13 @@ each with its own database, object store and secrets — beside a shared layer
 | Deploy-time DB work | `migrator` (profile `ops`) | `ops/deploy/migrator/` | freeze, migrate, grants, preflight — on the host |
 | Watchdog + alerts | `autoheal`; Grafana-provisioned rules (shared host layer) | `ops/platform/` | webhook to `ALERT_WEBHOOK_URL` |
 
+**Never serve people from `next dev`** — not over a tunnel, a LAN demo or a
+staging box (audit SEC-S1). Its pages carry React's debug rows with the raw
+result of every query, including names, dates of birth and photo keys the page
+itself hides. The dev scripts bind to `127.0.0.1` for that reason; a demo runs
+from `next build && next start` (`pnpm --filter @desiauction/web preview`) or a
+real deploy.
+
 Postgres is BUILT rather than pulled: `archive_command` runs inside the database
 container and `postgres:17-alpine` has no pgbackrest, so every WAL segment failed
 and the disk would have filled until writes stopped. See `ops/deploy/README.md`.
@@ -196,6 +203,7 @@ for validation; `.env.example` documents, it does not enforce.
 | `RAZORPAY_KEY_SECRET` | web | only if taking payments | Gateway secret. |
 | `RAZORPAY_WEBHOOK_SECRET` | web | only if taking payments | Keys the HMAC on `/api/webhooks/razorpay`. **Unset ⇒ the route 404s** — fail-closed, like the two SMS webhooks. Set it and payment capture cannot complete; leave it unset and callbacks are refused rather than trusted. Minimum 16 chars (`apps/web/src/env.ts`). |
 | `ENGINE_ALLOWED_ORIGINS` | engine | **yes in production** | Comma-separated browser origins allowed to open the spectate WebSocket. A ticket authorises an *auction*, not a *page*, so unset means any origin can open a socket with a scraped ticket. Unset = "do not check", correct only for local dev and native clients. |
+| `CSP_ENFORCE` | web | optional (unset = the nonce policy is report-only) | `1` enforces the script policy (audit SEC-02). Set it only by the one step in [PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md) §7 "Enforce it": read the `csp.violation` log first, outside any auction window. |
 | `WS_MAX_SOCKETS_PER_ROOM` | engine | optional (default 2000) | Per-auction socket ceiling; a DoS bound, not a product limit. |
 | `WS_MAX_SOCKETS_PER_IP` | engine | optional (default 50) | Per-client-address socket ceiling. |
 | `WS_COMPRESSION` | engine | optional (default `off`) | `on` compresses live-room frames (permessage-deflate, about 32 KB of memory per spectator). Measured 2026-09-29 on a 250-player night with 250 spectators: 46.9 to 8.1 KiB per spectator per bid, delivery to the last spectator 39 to 50 ms; a 40-bid burst settled in both modes at every size up to 1,000. At 1,000 spectators delivery slows from 130 to 180 ms. Turn on in staging first. |
