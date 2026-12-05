@@ -10,13 +10,13 @@
      venue screen showed a 96px phantom scrollbar with content hidden under it. */
   box-sizing: border-box;
   min-height: 100dvh;
-  padding: clamp(20px, 4vw, 48px);
+  padding: clamp(20px, 4cqw, 48px);
   background:
     radial-gradient(90% 60% at 50% -10%, #12203a 0%, transparent 55%), var(--surface-sunken);
   color: var(--text-primary);
   display: flex;
   flex-direction: column;
-  gap: clamp(20px, 3vw, 34px);
+  gap: clamp(20px, 3cqw, 34px);
   font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
 }
 
@@ -73,7 +73,7 @@
 .board-title {
   margin: 8px 0 4px;
   font-family: var(--font-display, inherit);
-  font-size: clamp(var(--text-3xl-size), 5vw, var(--display-lg-size));
+  font-size: clamp(var(--text-3xl-size), 5cqw, var(--display-lg-size));
   line-height: 1.02;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -93,12 +93,12 @@
   align-items: flex-end;
   justify-content: space-between;
   align-self: stretch;
-  gap: clamp(14px, 1.6vw, 28px);
+  gap: clamp(14px, 1.6cqw, 28px);
 }
 .board-head-brand {
   display: flex;
   align-items: center;
-  gap: clamp(12px, 1.2vw, 22px);
+  gap: clamp(12px, 1.2cqw, 22px);
 }
 .board-progress {
   display: grid;
@@ -108,7 +108,7 @@
   min-width: 240px;
 }
 .board-progress-count {
-  font-size: clamp(var(--text-2xl-size), 4vw, var(--display-md-size));
+  font-size: clamp(var(--text-2xl-size), 4cqw, var(--display-md-size));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text-heading);
@@ -117,8 +117,10 @@
   color: var(--text-muted);
   font-size: 0.6em;
 }
+/* UX-06: every label on the wall is 20px or more at 1080p — "current bid",
+   "seconds", "purse remaining" were 13-14px, unreadable past the front rows. */
 .board-progress-label {
-  font-size: var(--text-base-size);
+  font-size: var(--text-xl-size);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -184,7 +186,7 @@
   border-radius: var(--radius-lg, 16px);
 }
 .board-tile-label {
-  font-size: var(--text-base-size);
+  font-size: var(--text-xl-size);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -197,7 +199,7 @@
    The room reclaimed for it is the 184px of dead space that used to sit under
    the standings and the second column the "Most expensive" tile was taking. */
 .board-tile-value {
-  font-size: clamp(var(--text-2xl-size), 3.6vw, var(--display-lg-size));
+  font-size: clamp(var(--text-2xl-size), 3.6cqw, var(--display-lg-size));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--money-value);
@@ -207,18 +209,18 @@
 .board-tile-topbuy {
   display: flex;
   align-items: center;
-  gap: clamp(12px, 1.2vw, 20px);
+  gap: clamp(12px, 1.2cqw, 20px);
   min-width: 0;
 }
 .board-tile-face {
   flex: none;
-  width: clamp(56px, 4.6vw, 96px);
-  height: clamp(56px, 4.6vw, 96px);
+  width: clamp(56px, 4.6cqw, 96px);
+  height: clamp(56px, 4.6cqw, 96px);
 }
 /* The top buy shares its tile with a face, so its figure steps down a size
    to keep the unit inside the tile. */
 .board-tile-top {
-  font-size: clamp(var(--text-2xl-size), 2.6vw, var(--display-sm-size));
+  font-size: clamp(var(--text-2xl-size), 2.6cqw, var(--display-sm-size));
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -238,7 +240,7 @@
 /* --- standings --- */
 .board-section-title {
   margin-bottom: 14px;
-  font-size: var(--text-md-size);
+  font-size: var(--text-xl-size);
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -267,11 +269,11 @@
 /* --- the franchise crest ---------------------------------------------------
    A club is recognised across a hall by its colours and its badge, never by
    11px of text — the standings grid had neither, so eight cards differed only
-   in the words on them. The crest is sized in vw for the same reason every
+   in the words on them. The crest is sized in cqw for the same reason every
    other figure on this board is: a venue screen may be 1366 wide or 3840, and a
    fixed 40px badge is a different object on each of them. */
 .board-crest {
-  --board-crest: clamp(32px, 2.2vw, 46px);
+  --board-crest: clamp(32px, 2.2cqw, 46px);
   flex: none;
   width: var(--board-crest);
   height: var(--board-crest);
@@ -290,7 +292,7 @@
   display: grid;
   place-items: center;
   font-family: var(--font-display, inherit);
-  font-size: clamp(13px, 0.95vw, 19px);
+  font-size: clamp(13px, 0.95cqw, 19px);
   font-weight: 800;
   letter-spacing: 0.02em;
 }
@@ -318,7 +320,7 @@
   font-variant-numeric: tabular-nums;
 }
 .board-team-name {
-  font-size: clamp(var(--text-lg-size), 2vw, var(--text-3xl-size));
+  font-size: clamp(var(--text-lg-size), 2cqw, var(--text-3xl-size));
   font-weight: 700;
   color: var(--text-heading);
   line-height: 1.1;
@@ -332,13 +334,13 @@
   gap: 2px;
 }
 .board-purse-value {
-  font-size: clamp(var(--text-2xl-size), 2.8vw, var(--display-md-size));
+  font-size: clamp(var(--text-2xl-size), 2.8cqw, var(--display-md-size));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--money-remaining, var(--live));
 }
 .board-purse-label {
-  font-size: var(--text-sm-size);
+  font-size: var(--text-xl-size);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -352,7 +354,7 @@
   border-top: 1px solid var(--border-subtle);
 }
 .board-team-stats dt {
-  font-size: var(--text-sm-size);
+  font-size: var(--text-xl-size);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -384,21 +386,21 @@
   list-style: none;
 }
 .board-team-faces li {
-  width: clamp(34px, 2.5vw, 52px);
-  height: clamp(34px, 2.5vw, 52px);
+  width: clamp(34px, 2.5cqw, 52px);
+  height: clamp(34px, 2.5cqw, 52px);
   border-radius: var(--radius-full);
   /* A hairline of the card's own ground between overlapped faces. */
   box-shadow: 0 0 0 2px var(--surface-sunken);
 }
 .board-team-faces li + li {
-  margin-left: calc(clamp(34px, 2.5vw, 52px) * -0.22);
+  margin-left: calc(clamp(34px, 2.5cqw, 52px) * -0.22);
 }
 .board-team-faces-more {
   display: grid;
   place-items: center;
   background: var(--surface-raised);
   color: var(--text-secondary);
-  font-size: clamp(var(--text-sm-size), 1vw, var(--text-lg-size));
+  font-size: clamp(var(--text-sm-size), 1cqw, var(--text-lg-size));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -430,8 +432,8 @@
 }
 .board-recent-face {
   flex: none;
-  width: clamp(48px, 3.6vw, 72px);
-  height: clamp(48px, 3.6vw, 72px);
+  width: clamp(48px, 3.6cqw, 72px);
+  height: clamp(48px, 3.6cqw, 72px);
 }
 .board-recent-swatch {
   display: inline-block;
@@ -468,8 +470,8 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: stretch;
-  gap: clamp(16px, 2.6vw, 44px);
-  padding: clamp(16px, 2vw, 28px);
+  gap: clamp(16px, 2.6cqw, 44px);
+  padding: clamp(16px, 2cqw, 28px);
   border-radius: var(--radius-2xl, 24px);
   background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
   border: 1px solid color-mix(in srgb, var(--live) 34%, var(--border-subtle));
@@ -478,15 +480,15 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: clamp(12px, 1.6vw, 28px);
+  gap: clamp(12px, 1.6cqw, 28px);
   min-width: 0;
 }
 .board-block-row {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: clamp(16px, 3vw, 48px);
-  padding-top: clamp(12px, 1.4vw, 24px);
+  gap: clamp(16px, 3cqw, 48px);
+  padding-top: clamp(12px, 1.4cqw, 24px);
   border-top: 1px solid var(--border-subtle);
 }
 .board[data-status="paused"] .board-block,
@@ -503,7 +505,7 @@
 .board-block-name {
   margin: 6px 0 4px;
   font-family: var(--font-display, inherit);
-  font-size: clamp(var(--text-3xl-size), 5.4vw, var(--display-xl-size));
+  font-size: clamp(var(--text-3xl-size), 5.4cqw, var(--display-xl-size));
   line-height: 1;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -527,7 +529,7 @@
      the card lands ~300mm tall — a face (or its initials) that reads from the
      back of a 200-seat room. A projector is ONE frame: the headline tiles stand
      down while a lot is open (below) to pay for it. */
-  --board-card-w: clamp(140px, 13vw, 250px);
+  --board-card-w: clamp(140px, 13cqw, 250px);
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -557,7 +559,7 @@
   border-top-right-radius: var(--radius-md, 12px);
   background: var(--surface-sunken);
   color: var(--text-heading);
-  font-size: clamp(var(--text-base-size), 1.3vw, var(--text-2xl-size));
+  font-size: clamp(var(--text-base-size), 1.3cqw, var(--text-2xl-size));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -569,27 +571,185 @@
   min-width: 0;
 }
 .board-block-label {
-  font-size: var(--text-base-size);
+  font-size: var(--text-xl-size);
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 .board-block-amount {
-  font-size: clamp(var(--text-3xl-size), 4.6vw, var(--display-lg-size));
+  font-size: clamp(var(--text-3xl-size), 4.6cqw, var(--display-lg-size));
   line-height: 1.05;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--money-value);
 }
+/* UX-06: WHO IS WINNING HAS THE PRICE'S WEIGHT. The leading team was 24px
+   (2.2% of a 1080 frame) under a 64px bid — the hall could read the number
+   and not the buyer. 48px with its crest; a long name wraps to two lines
+   rather than running out of the block. */
 .board-block-leader {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
-  font-size: var(--text-2xl-size);
+  font-size: clamp(var(--text-2xl-size), 2.5cqw, var(--display-md-size));
+  line-height: 1.05;
   font-weight: 700;
   color: var(--ceremony-gold);
+}
+.board-block-leader .board-crest {
+  --board-crest: clamp(40px, 3.3cqw, 64px);
+}
+.board-block-leader-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* --- the verdict -----------------------------------------------------------
+   UX-05 / D6: SOLD or UNSOLD holds the whole frame for ~5s (the panel times
+   it): the player, the price and the buyer, every line above 5% of a 1080
+   frame. Built from the ceremony's own parts — the SoldStamp, the gold drift,
+   the player card — and its motion tokens. `fixed` resolves to the scaled
+   1920x1080 frame on a projector (the frame is transformed) and to the screen
+   on a phone. */
+.board-verdict {
+  position: fixed;
+  inset: 0;
+  /* Over the header, which a shared rule makes sticky at z-index 30. */
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 4.2cqw, 80px);
+  padding: clamp(20px, 4cqw, 72px);
+  overflow: hidden;
+  background:
+    radial-gradient(
+      70% 60% at 50% 40%,
+      color-mix(in srgb, var(--ceremony-gold) 18%, transparent),
+      transparent 70%
+    ),
+    var(--surface-sunken);
+  animation: board-verdict-in var(--duration-slow) var(--ease-out) both;
+}
+.board-verdict[data-tone="unsold"] {
+  background:
+    radial-gradient(
+      70% 60% at 50% 40%,
+      color-mix(in srgb, var(--text-muted) 14%, transparent),
+      transparent 70%
+    ),
+    var(--surface-sunken);
+}
+.board-verdict-drift {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.board-verdict-face {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  isolation: isolate;
+  margin: 0;
+  width: clamp(140px, 18cqw, 360px);
+  aspect-ratio: 4 / 5;
+  border: 4px solid var(--ceremony-gold);
+  border-radius: var(--radius-xl, 20px);
+  background: var(--identity-field);
+  box-shadow: var(--shadow-2);
+}
+.board-verdict[data-tone="unsold"] .board-verdict-face {
+  border-color: var(--border-strong);
+}
+.board-verdict-face [data-testid="player-portrait"] {
+  position: absolute;
+  inset: 0;
+}
+.board-verdict-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(12px, 1.6cqw, 32px);
+  min-width: 0;
+  max-width: 60%;
+}
+.board-verdict .board-verdict-stamp {
+  font-size: clamp(var(--text-3xl-size), 5cqw, var(--display-xl-size));
+}
+.board-verdict-name {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: clamp(var(--text-3xl-size), 5cqw, var(--display-xl-size));
+  line-height: 1.02;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+.board-verdict-price {
+  margin: 0;
+  font-size: clamp(var(--text-3xl-size), 6.25cqw, 120px);
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ceremony-gold);
+}
+.board-verdict-team {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.2cqw, 24px);
+  margin: 0;
+  font-size: clamp(var(--text-2xl-size), 3.4cqw, var(--display-lg-size));
+  line-height: 1.05;
+  font-weight: 700;
+  color: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+.board-verdict-team .board-crest {
+  --board-crest: clamp(48px, 4.6cqw, 88px);
+}
+@keyframes board-verdict-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Reduced motion: a plain crossfade at the fast rung, no scale (motion.css
+   policy). The stamp and the drift handle their own reduced-motion rules. */
+@media (prefers-reduced-motion: reduce) {
+  .board-verdict {
+    animation-name: board-verdict-fade;
+    animation-duration: var(--duration-fast);
+  }
+}
+@keyframes board-verdict-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 560px) {
+  .board-verdict {
+    flex-direction: column;
+    text-align: center;
+  }
+  .board-verdict-body {
+    align-items: center;
+    max-width: 100%;
+  }
 }
 .board-block-clock {
   display: flex;
@@ -599,7 +759,7 @@
   min-width: 120px;
 }
 .board-block-seconds {
-  font-size: clamp(var(--display-sm-size), 5vw, var(--display-xl-size));
+  font-size: clamp(var(--display-sm-size), 5cqw, var(--display-xl-size));
   line-height: 1;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -632,20 +792,20 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2) var(--space-4);
-  padding: clamp(12px, 1.6vw, 20px) clamp(16px, 2vw, 26px);
+  padding: clamp(12px, 1.6cqw, 20px) clamp(16px, 2cqw, 26px);
   border-radius: var(--radius-lg, 16px);
   background: color-mix(in srgb, var(--warning-base) 24%, var(--surface-sunken));
   border: var(--space-05) solid var(--warning-base);
 }
 .board-stale-head {
-  font-size: clamp(var(--text-2xl-size), 2.6vw, var(--display-sm-size));
+  font-size: clamp(var(--text-2xl-size), 2.6cqw, var(--display-sm-size));
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--warning-strong);
 }
 .board-stale-body {
-  font-size: clamp(var(--text-lg-size), 1.5vw, var(--text-3xl-size));
+  font-size: clamp(var(--text-lg-size), 1.5cqw, var(--text-3xl-size));
   color: var(--text-primary);
 }
 
@@ -654,15 +814,15 @@
 .board-doors {
   display: flex;
   flex-direction: column;
-  gap: clamp(16px, 2vw, 28px);
-  padding: clamp(20px, 3vw, 40px);
+  gap: clamp(16px, 2cqw, 28px);
+  padding: clamp(20px, 3cqw, 40px);
   border-radius: var(--radius-lg, 16px);
   background: color-mix(in srgb, var(--surface-raised) 70%, transparent);
   border: 1px solid var(--border-subtle);
 }
 .board-doors-lede {
   font-family: var(--font-display, inherit);
-  font-size: clamp(var(--text-3xl-size), 4.4vw, var(--display-lg-size));
+  font-size: clamp(var(--text-3xl-size), 4.4cqw, var(--display-lg-size));
   line-height: 1.05;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -672,7 +832,7 @@
 .board-doors-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: clamp(12px, 2vw, 28px);
+  gap: clamp(12px, 2cqw, 28px);
   margin: 0;
 }
 .board-doors-facts dt {
@@ -684,7 +844,7 @@
 }
 .board-doors-facts dd {
   margin: var(--space-1) 0 0;
-  font-size: clamp(var(--text-3xl-size), 3.6vw, var(--display-lg-size));
+  font-size: clamp(var(--text-3xl-size), 3.6cqw, var(--display-lg-size));
   line-height: 1.05;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -703,7 +863,7 @@
   color: var(--live);
 }
 .board-doors-watch-url {
-  font-size: clamp(var(--text-xl-size), 2.4vw, var(--display-sm-size));
+  font-size: clamp(var(--text-xl-size), 2.4cqw, var(--display-sm-size));
   font-weight: 700;
   color: var(--text-heading);
   overflow-wrap: anywhere;
@@ -714,16 +874,42 @@
    spends the room it freed. A venue screen is exactly ONE frame — nobody
    scrolls a projector — so above tablet width the board is locked to the
    viewport and the least important band, the older recent sales, is what gets
-   clipped rather than the standings or the lot on the block. Below that width
-   the board is a web page again and scrolls normally. */
-@media (min-width: 1600px) {
+   clipped rather than the standings or the lot on the block.
+
+   UX-03: that lock used to start at 1600px wide, so a 1366x768 projector or a
+   1280x720 laptop got a scrolling page with the clock cut in half. Now every
+   landscape screen gets the SAME frame: the board is laid out once at
+   1920x1080 and scaled to fit (letterboxed if the screen is not 16:9). Every
+   size on the board is in `cqw` of that frame rather than `vw` of the window,
+   so the scaled frame is the 1080p frame exactly. Portrait and phones keep the
+   ordinary scrolling page. `tan(atan2(a, b))` is a/b as a plain number — the
+   one way CSS can divide two lengths for `scale()` without script. */
+.board-frame {
+  container-type: inline-size;
+}
+@media (orientation: landscape) and (min-width: 1024px) {
+  .board-fit {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--surface-sunken);
+  }
+  .board-frame {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1920px;
+    height: 1080px;
+    transform: translate(-50%, -50%)
+      scale(min(tan(atan2(100vw, 1920px)), tan(atan2(100dvh, 1080px))));
+  }
   .board {
-    height: 100dvh;
+    height: 100%;
+    min-height: 0;
     overflow: hidden;
   }
   /* If anything has to give at projector size it is the sales HISTORY, never
-     the standings and never the lot on the block. Below 1600px this is a web
-     page on somebody's laptop, not a wall, and it simply scrolls. */
+     the standings and never the lot on the block. */
   .board-recent {
     display: flex;
     flex-direction: column;
@@ -744,7 +930,7 @@
      while the player's name and the live price carry the wall. */
   .board:has(.board-block) {
     gap: 22px;
-    padding: 30px clamp(20px, 4vw, 48px);
+    padding: 30px clamp(20px, 4cqw, 48px);
   }
   .board:has(.board-block) .board-tile {
     padding: 14px 22px;
@@ -754,7 +940,7 @@
     font-size: var(--display-sm-size);
   }
   .board:has(.board-block) .board-block-name {
-    font-size: clamp(var(--text-3xl-size), 4.4vw, var(--display-lg-size));
+    font-size: clamp(var(--text-3xl-size), 4.4cqw, var(--display-lg-size));
   }
   .board:has(.board-block) .board-block {
     padding: 22px 28px;
@@ -764,6 +950,111 @@
      back between lots, which is when they are read. */
   .board:has(.board-block) .board-tiles {
     display: none;
+  }
+  .board:has(.board-block) .board-title {
+    font-size: var(--display-md-size);
+  }
+  /* With a lot open, a full-size card (up to six teams) tightens its chrome
+     and sets Spent and Squad on one line, so a two-line franchise name still
+     ends inside the 1080 frame (it ended at y=1101 with three teams). */
+  .board:has(.board-block) .board-section-title {
+    margin-bottom: 8px;
+  }
+  .board:has(.board-block) .board-team {
+    gap: 8px;
+    padding: 14px 18px;
+  }
+  .board:has(.board-block) .board-team-stats {
+    display: flex;
+    gap: 24px;
+    padding-top: 8px;
+  }
+  .board:has(.board-block) .board-team-stats > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .board:has(.board-block) .board-team-stats dd {
+    margin: 0;
+  }
+  .board:has(.board-block) .board-purse-value {
+    line-height: 1.05;
+  }
+  .board:has(.board-block) .board-team-faces {
+    display: none;
+  }
+
+  /* UX-04: THE STANDINGS ALWAYS FIT. A 220px auto-fit grid put 10 teams in
+     three rows of 250px half-cards under the lot, the last three off the
+     frame. Up to six teams the card stays as it is (one row). From seven, the
+     grid is two rows deep whatever the count — `--board-cols` is half the
+     teams, set by the panel — and each card is a compact row: crest and name
+     on one line, purse and the squad's numbers under it. The faces stand
+     down; Recent sales carries them between lots. */
+  .board-team-grid[data-density="compact"] {
+    grid-template-columns: repeat(var(--board-cols, 5), minmax(0, 1fr));
+    gap: 12px;
+  }
+  .board-team-grid[data-density="compact"] .board-team {
+    gap: 4px;
+    padding: 10px 16px;
+  }
+  .board-team-grid[data-density="compact"] .board-team-name {
+    overflow: hidden;
+    font-size: var(--text-2xl-size);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .board-team-grid[data-density="compact"] .board-paddle {
+    height: 26px;
+    font-size: var(--text-sm-size);
+  }
+  .board-team-grid[data-density="compact"] .board-team-faces {
+    display: none;
+  }
+  .board-team-grid[data-density="compact"] .board-purse-value {
+    font-size: var(--text-2xl-size);
+    line-height: 1.2;
+  }
+  /* Purse and its label share one baseline: a card is three lines tall. */
+  .board-team-grid[data-density="compact"] .board-team-purse {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+  }
+  .board-team-grid[data-density="compact"] .board-purse-label,
+  .board-team-grid[data-density="compact"] .board-team-stats dt {
+    line-height: 1.1;
+    letter-spacing: 0.06em;
+  }
+  .board-team-grid[data-density="compact"] .board-crest {
+    --board-crest: 34px;
+  }
+  /* Ten teams under a lot: the identity line under the title stands down for
+     the lot (the title stays) so both rows of standings end inside 1080. */
+  .board:has(.board-block):has(.board-team-grid[data-density="compact"]) .board-sub {
+    display: none;
+  }
+  .board:has(.board-team-grid[data-density="compact"]) .board-block-body {
+    gap: 12px;
+  }
+  .board:has(.board-team-grid[data-density="compact"]) .board-block-row {
+    padding-top: 12px;
+  }
+  .board-team-grid[data-density="compact"] .board-team-stats {
+    display: flex;
+    gap: 16px;
+    padding-top: 6px;
+  }
+  .board-team-grid[data-density="compact"] .board-team-stats > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .board-team-grid[data-density="compact"] .board-team-stats dd {
+    margin: 0;
+    font-size: var(--text-xl-size);
   }
 }
 

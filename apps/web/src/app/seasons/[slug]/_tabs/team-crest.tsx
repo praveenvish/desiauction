@@ -3,6 +3,7 @@
 import { TeamShield, useTeamBadge } from "@desiauction/ui";
 
 import { CrestImage } from "../../../../components/team/crest-image";
+import { teamInitials } from "../../../../lib/team-initials";
 import "./team-crest.css";
 
 /**
@@ -10,19 +11,7 @@ import "./team-crest.css";
  * colour (the overview's team rows use the same formula). Always decorative —
  * the team's name is printed beside it.
  */
-export function teamInitials(name: string, short?: string | null): string {
-  if (short !== undefined && short !== null && short.trim() !== "" && short.trim().length <= 3) {
-    return short.trim().toUpperCase();
-  }
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  if (words.length === 1) return (words[0] ?? "?").slice(0, 2).toUpperCase();
-  return words
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join("")
-    .toUpperCase();
-}
+export { teamInitials };
 
 export function TeamCrest({
   name,

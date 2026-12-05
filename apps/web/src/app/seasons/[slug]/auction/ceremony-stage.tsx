@@ -20,14 +20,16 @@ const PHASE_TITLE: Record<CeremonyState["phase"], string> = {
   idle: "",
   opening: "ON THE BLOCK",
   bid: "CURRENT BID",
-  extension: "ANTI-SNIPE — TIME EXTENDED",
-  hold: "LOT FROZEN",
+  // CONT-07: the hall reads these. Plain words, never engine jargon, and
+  // never "unsold" on a public screen (help: a player "passes for now").
+  extension: "LAST-SECOND BID — CLOCK EXTENDED",
+  hold: "PAUSED FOR THE AUCTIONEER",
   sold: "SOLD",
-  unsold: "UNSOLD",
+  unsold: "PASSED",
   withdrawn: "WITHDRAWN",
   reopened: "UNDONE — BACK ON THE BLOCK",
   paused: "AUCTION PAUSED",
-  recovered: "ENGINE RECOVERED — STATE VERIFIED",
+  recovered: "BACK ON — NOTHING WAS LOST",
   completed: "AUCTION COMPLETE",
 };
 
@@ -42,9 +44,9 @@ const PHASE_TITLE: Record<CeremonyState["phase"], string> = {
  */
 export const OUTCOME_TITLE: Record<LotOutcomeKind, string> = {
   sold: "SOLD",
-  unsold: "UNSOLD",
+  unsold: "PASSED",
   withdrawn: "WITHDRAWN",
-  held: "LOT FROZEN",
+  held: "PAUSED FOR THE AUCTIONEER",
   reopened: "BACK ON THE BLOCK",
 };
 
@@ -66,7 +68,7 @@ export function outcomeMeta(
     case "sold":
       return outcome.teamName === null ? "Sold" : `to ${outcome.teamName}`;
     case "unsold":
-      return finished ? "No bids — unsold" : "No bids — back in the pool";
+      return finished ? "No bids — passed" : "No bids — back in the pool";
     case "withdrawn":
       return "Withdrawn from the auction";
     case "held":
@@ -301,7 +303,11 @@ export function CeremonyStage({
           neutral ink, brisk, C-23). Every other phase keeps its title line. */}
       {ceremony.phase === "sold" || ceremony.phase === "unsold" ? (
         <p className="ceremony-title ceremony-title--stamp" data-testid="ceremony-title">
-          <SoldStamp tone={ceremony.phase} size={stampSize} />
+          <SoldStamp
+            tone={ceremony.phase}
+            size={stampSize}
+            {...(ceremony.phase === "unsold" ? { label: PHASE_TITLE.unsold } : {})}
+          />
         </p>
       ) : (
         <p className="ceremony-title" data-testid="ceremony-title">
@@ -317,7 +323,7 @@ export function CeremonyStage({
             data-testid="ceremony-progress"
           >
             {snapshot.lotsResolved}/{snapshot.lotsTotal}{" "}
-            <span className="ceremony-finished-words">lots resolved</span>
+            <span className="ceremony-finished-words">players done</span>
           </p>
           {showcase.length > 0 ? (
             /* THE NIGHT'S HEADLINES — the biggest buys, by face, each ringed in
@@ -434,10 +440,10 @@ export function CeremonyStage({
         <div className="ceremony-lot ceremony-waiting">
           <span className="ceremony-waiting-dot" aria-hidden />
           <p className="ceremony-waiting-title">
-            {snapshot.lotsResolved === 0 ? "Ready" : "Between lots"}
+            {snapshot.lotsResolved === 0 ? "Ready" : "Between players"}
           </p>
           <p className="ceremony-meta" data-testid="ceremony-progress">
-            {snapshot.lotsResolved}/{snapshot.lotsTotal} lots resolved
+            {snapshot.lotsResolved}/{snapshot.lotsTotal} players done
           </p>
           <p className="ceremony-waiting-hint">
             {/* This read "0 players in the queue" on the pre-auction stage —
@@ -450,8 +456,8 @@ export function CeremonyStage({
                 ? `Doors open. ${String(snapshot.lotsTotal)} ${
                     snapshot.lotsTotal === 1 ? "player goes" : "players go"
                   } under the hammer tonight.`
-                : "Waiting for the auctioneer to open the first lot."
-              : "The next lot is coming up"}
+                : "Waiting for the auctioneer to call the first player."
+              : "Next player coming up"}
           </p>
         </div>
       )}

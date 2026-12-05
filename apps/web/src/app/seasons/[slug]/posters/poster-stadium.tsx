@@ -1,5 +1,4 @@
 import {
-  monogramOf,
   POSTER_SIZES,
   TEAM_PALETTE,
   type PlayerPoster,
@@ -10,6 +9,8 @@ import {
 import type { ReactNode } from "react";
 
 import type { TeamBadge } from "@desiauction/ui";
+
+import { teamInitials } from "../../../../lib/team-initials";
 
 import { contrast, luminance, mix, normalize, withAlpha } from "./poster-color";
 import { DEVANAGARI_HEAVY, DISPLAY, FIGURES } from "./poster-fonts";
@@ -962,22 +963,12 @@ export function renderStadiumPlayer(model: PlayerPoster, options: PosterRenderOp
 }
 
 /**
- * Initials for a crest with no image. Latin initials when the name has Latin
- * words ("Demo Falcons" → DF); otherwise the core's script-aware monogram, so
- * a Hindi name is cut on grapheme clusters, never mid-letter.
+ * Initials for a crest with no image: the same letters the auction room and
+ * the season tabs print for the team ("Demo Falcons" → DF), cut on letters so
+ * a Hindi name never loses half of one (QA-N1).
  */
 export function monogramFor(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter((word) => /^[A-Za-z]/.test(word));
-  if (words.length === 0) {
-    return monogramOf(name);
-  }
-  return words
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
+  return teamInitials(name);
 }
 
 // --- The squad ----------------------------------------------------------------

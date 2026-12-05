@@ -5,6 +5,7 @@ import { TeamShield, paintOnFill, useTeamBadge } from "@desiauction/ui";
 import type { AuctionSnapshot } from "@desiauction/core";
 import { CrestImage } from "../../../../components/team/crest-image";
 import { useMoney } from "../../../../components/money-unit";
+import { teamInitials } from "../../../../lib/team-initials";
 
 // THE PURSE BOARD — one treatment of "who can still play?", shared by every
 // live surface. It previously existed three times over: a bare list on
@@ -47,15 +48,7 @@ function paintOf(team: TeamIdentity | undefined): { background: string; color: s
 }
 
 function initialsOf(team: TeamIdentity | undefined, fallback: string): string {
-  if (team?.shortName != null && team.shortName !== "") {
-    return team.shortName.slice(0, 3).toUpperCase();
-  }
-  const words = (team?.name ?? fallback).trim().split(/\s+/);
-  return words
-    .slice(0, 3)
-    .map((word) => word.charAt(0))
-    .join("")
-    .toUpperCase();
+  return teamInitials(team?.name ?? fallback, team?.shortName);
 }
 
 /**

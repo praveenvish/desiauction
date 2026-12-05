@@ -49,10 +49,10 @@ const WATCH_VERB: Record<AuctionStatus, string> = {
 
 const FOLLOW_LINE: Record<AuctionStatus, (competition: string) => string> = {
   scheduled: (competition) => `${competition} goes under the hammer soon.`,
-  live: (competition) => `Follow every lot of ${competition} live.`,
-  paused: (competition) => `Follow every lot of ${competition} live.`,
-  completed: (competition) => `Every lot of ${competition}, and what each player went for.`,
-  reconciled: (competition) => `Every lot of ${competition}, and what each player went for.`,
+  live: (competition) => `Follow every bid of ${competition} live.`,
+  paused: (competition) => `Follow every bid of ${competition} live.`,
+  completed: (competition) => `Every player of ${competition}, and what each one went for.`,
+  reconciled: (competition) => `Every player of ${competition}, and what each one went for.`,
   abandoned: (competition) => `${competition}'s auction was abandoned.`,
 };
 

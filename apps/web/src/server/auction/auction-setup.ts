@@ -30,6 +30,12 @@ export interface AuctionSetupInput {
   timerSeconds?: string;
   extensionSeconds?: string;
   basePriceDefault?: string;
+  /**
+   * One bid step for the whole night, in the season's unit (PROD-02). Blank
+   * keeps the standard ladder (the rupee table, or the purse-scaled points
+   * ladder). The engine already takes a single open-ended slab ("flat mode").
+   */
+  bidIncrement?: string;
   /** Band label → base price in RUPEES, as typed. Blank drops the band. */
   bands?: Record<string, string>;
   /** The organizer has read the shortfall arithmetic and accepts it. */
@@ -175,6 +181,23 @@ export function parseAuctionSetup(
     fieldErrors["basePriceDefault"] = "The default base price can't be more than the purse.";
   }
 
+  let bidIncrement: number | null = null;
+  if ((input.bidIncrement ?? "").trim() !== "") {
+    const parsed = parseWhole(
+      input.bidIncrement,
+      "Bid increment",
+      { ...MONEY_LIMITS[unit].price, min: 1 },
+      unit,
+    );
+    if (!parsed.ok) {
+      fieldErrors["bidIncrement"] = parsed.error;
+    } else if (purse !== null && parsed.value > purse) {
+      fieldErrors["bidIncrement"] = "The bid increment can't be more than the purse.";
+    } else {
+      bidIncrement = parsed.value;
+    }
+  }
+
   // A band is dropped only when the organizer clears the field. A band with
   // nonsense in it is refused — it used to vanish from the locked config.
   const bands: Record<string, number> = {};
@@ -206,8 +229,15 @@ export function parseAuctionSetup(
     config: {
       ...defaults,
       pursePerTeam,
-      // The rupee ladder is a fixed table; a points ladder follows the purse.
-      slabs: unit === "points" ? pointsSlabs(pursePerTeam) : defaults.slabs,
+      // The organiser's own step, when typed, is one open-ended slab.
+      // Otherwise the rupee ladder is a fixed table; a points ladder follows
+      // the purse.
+      slabs:
+        bidIncrement !== null
+          ? [{ upTo: null, step: paise(bidIncrement * 100) }]
+          : unit === "points"
+            ? pointsSlabs(pursePerTeam)
+            : defaults.slabs,
       squadMin: squadMin ?? defaults.squadMin,
       squadMax: squadMax ?? defaults.squadMax,
       timer: {

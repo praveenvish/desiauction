@@ -257,7 +257,7 @@ export function OverlayPanel({
                   </span>
                   <span className="obs-lt-meta">
                     {snapshot !== null
-                      ? `${String(snapshot.lotsResolved)}/${String(snapshot.lotsTotal)} lots settled`
+                      ? `${String(snapshot.lotsResolved)}/${String(snapshot.lotsTotal)} players done`
                       : "Connecting…"}
                   </span>
                 </>

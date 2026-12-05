@@ -1009,7 +1009,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Build the auction" },
       {
         kind: "paragraph",
-        text: "From the Auction tab, create the auction. You set the configuration — purses, bid increments, the rules of the night — once, at creation. It's locked in from then on, so the night can't drift.",
+        text: "From the Auction tab, create the auction. You set the configuration — purses, squad sizes, the clock, base prices and, if you want one, a single bid increment — once, at creation. Leave the increment blank and rupee auctions use the standard ladder (+₹5,000 below ₹1 lakh, +₹10,000 below ₹5 lakh, +₹25,000 above); points auctions scale their steps to the purse. It's locked in from then on, so the night can't drift.",
       },
       { kind: "heading", level: 2, text: "Teams, owners and paddles" },
       {

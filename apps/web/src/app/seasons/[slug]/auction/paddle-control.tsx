@@ -4,7 +4,13 @@ import { IconHand, VisuallyHidden } from "@desiauction/ui";
 import type { PlanState } from "@desiauction/core";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 
-import { activeJump, jumpReducer, type BlockReason, type OwnerStance } from "./owner-state";
+import {
+  activeJump,
+  jumpReducer,
+  type BlockReason,
+  type OwnerStance,
+  type StateLine,
+} from "./owner-state";
 
 import type { AuctionRules } from "../../../../server/auction/live-summary";
 import { useMoney } from "../../../../components/money-unit";
@@ -48,6 +54,7 @@ export function PaddleControl({
   sending = busy,
   onBid,
   plan = null,
+  standing,
 }: {
   lotId: string;
   /** Authenticated room and held paddle, never inferred from a displayed amount. */
@@ -65,6 +72,12 @@ export function PaddleControl({
   onBid: (amount: number) => void;
   /** WR-1: the owner's plan folded against this frame; null when they have none. */
   plan?: PlanState | null;
+  /**
+   * The state line's sentence, repeated inside the pinned bar on a short phone
+   * (live.css), where the card above sits behind the bar (UX-07). The card
+   * stays the one the ear reads; this copy is for the eye only.
+   */
+  standing?: Pick<StateLine, "title" | "tone"> | undefined;
 }) {
   const money = useMoney();
   const { raise, jumps, ceiling, reason } = stance;
@@ -195,6 +208,16 @@ export function PaddleControl({
       data-chosen={chosen === null ? undefined : "true"}
       aria-label="Your paddle"
     >
+      {standing !== undefined ? (
+        <p
+          className="owner-dock-state"
+          data-tone={standing.tone}
+          data-testid="dock-state"
+          aria-hidden="true"
+        >
+          {standing.title}
+        </p>
+      ) : null}
       <p className="owner-budget" data-testid="bid-budget">
         {ceiling !== null ? (
           <span>

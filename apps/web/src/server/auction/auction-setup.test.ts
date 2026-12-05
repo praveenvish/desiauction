@@ -52,3 +52,44 @@ describe("parseAuctionSetup — points", () => {
     expect(ok.ok && ok.config.slabs).toEqual(DEFAULT_AUCTION_CONFIG.slabs);
   });
 });
+
+// PROD-02: one optional bid step; blank keeps the standard ladder.
+describe("parseAuctionSetup — bid increment", () => {
+  it("turns a typed increment into one open-ended slab", () => {
+    const result = parseAuctionSetup(
+      {
+        ...form({ pursePerTeam: "50000", basePriceDefault: "1000", bidIncrement: "500" }),
+        bands: {},
+      },
+      "inr",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.config.slabs).toEqual([{ upTo: null, step: paise(50_000) }]);
+    expect(isValidSlabs(result.config.slabs)).toBe(true);
+  });
+
+  it("keeps the standard rupee ladder when the field is blank", () => {
+    const result = parseAuctionSetup(
+      {
+        ...form({ pursePerTeam: "50000", basePriceDefault: "1000", bidIncrement: "  " }),
+        bands: {},
+      },
+      "inr",
+    );
+    expect(result.ok && result.config.slabs).toEqual(DEFAULT_AUCTION_CONFIG.slabs);
+  });
+
+  it("refuses a step that is not a whole number or is bigger than the purse", () => {
+    const words = parseAuctionSetup(form({ bidIncrement: "5k" }), "points");
+    expect(words.ok).toBe(false);
+    if (!words.ok) expect(words.fieldErrors["bidIncrement"]).toContain("whole number");
+    const big = parseAuctionSetup(form({ bidIncrement: "2000" }), "points");
+    expect(big.ok).toBe(false);
+    if (!big.ok) {
+      expect(big.fieldErrors["bidIncrement"]).toBe(
+        "The bid increment can't be more than the purse.",
+      );
+    }
+  });
+});
