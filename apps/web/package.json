@@ -58,6 +58,7 @@
     "drizzle-orm": "^0.45.2",
     "harfbuzzjs": "1.6.2",
     "idb-keyval": "6.3.0",
+    "import-in-the-middle": "3.3.1",
     "modern-screenshot": "4.7.0",
     "mp4-muxer": "5.2.2",
     "next": "^15.5.29",
@@ -67,6 +68,7 @@
     "qrcode-generator": "^2.0.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "require-in-the-middle": "8.0.1",
     "sharp": "^0.35.5",
     "zod": "^4.6.6"
   },
