@@ -14,8 +14,14 @@ test("stage 3 — results, squads and share cards", async ({ browser }) => {
   org.on("pageerror", (e) => errors.push(`${org.url()}: ${e.message}`));
 
   await org.goto(seasonUrl);
-  await expect(org.getByTestId("season-completed")).toBeVisible(COLD);
-  log(`season page: ${(await org.getByTestId("season-completed").textContent())?.trim()}`);
+  // Not "Season complete": this is a points season with no fixtures yet, and a
+  // points season is over when its matches are played, not at the hammer (the
+  // same rule points-auction.spec.ts proves). The season page says the auction
+  // is done and points onward.
+  await expect(org.getByTestId("competition-status")).toHaveText("auction done", COLD);
+  await expect(org.getByTestId("next-step")).toContainText("Squads are set");
+  await expect(org.getByTestId("season-completed")).toHaveCount(0);
+  log(`season page: ${(await org.getByTestId("next-step").textContent())?.trim()}`);
   await shot(org, "50-season-overview");
 
   await org.goto(`${seasonUrl}/teams`);

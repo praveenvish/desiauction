@@ -468,13 +468,28 @@ for (const width of [390, 1440]) {
         await settled(rival);
         await expect(bid).toBeEnabled();
         await s.owner.mouse.move(x, y);
+        // "The notice must not MOVE the button", measured by layout size and
+        // centre rather than the painted box: while a press is held the button
+        // eases into its 0.98 press scale (live.css `.owner-bid:active`), so the
+        // painted box shrinks about its centre between two reads. The first
+        // nightly ever to run this failed on exactly that 2%.
+        const placement = () =>
+          bid.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            return {
+              width: (element as HTMLElement).offsetWidth,
+              height: (element as HTMLElement).offsetHeight,
+              centreX: Math.round(box.x + box.width / 2),
+              centreY: Math.round(box.y + box.height / 2),
+            };
+          });
         const capturedMouseAmount = await bid.getAttribute("data-amount");
         await s.owner.mouse.down();
         if (releaseOrder === "touch first") {
-          const beforeNotice = await bid.boundingBox();
+          const beforeNotice = await placement();
           await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
           await expect(s.owner.getByTestId("bid-gesture-status")).toContainText("Press canceled");
-          expect(await bid.boundingBox()).toEqual(beforeNotice);
+          expect(await placement()).toEqual(beforeNotice);
           await s.owner.waitForTimeout(600);
           expect(posts).toBe(0);
         }
@@ -511,10 +526,10 @@ for (const width of [390, 1440]) {
           expect((await canonical(s.auctionId)).bids).toHaveLength(1);
         }
         if (releaseOrder === "mouse first") {
-          const beforeNotice = await bid.boundingBox();
+          const beforeNotice = await placement();
           await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
           await expect(s.owner.getByTestId("bid-gesture-status")).toContainText("Press canceled");
-          expect(await bid.boundingBox()).toEqual(beforeNotice);
+          expect(await placement()).toEqual(beforeNotice);
         }
         await s.owner.waitForTimeout(600);
         expect(posts).toBe(nativeMouseClicks);

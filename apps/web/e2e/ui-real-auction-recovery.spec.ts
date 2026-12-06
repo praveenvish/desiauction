@@ -73,61 +73,40 @@ test("a real owner's lost accepted bid remains single while another conductor ca
     expect(sold.projection.paddles[accepted.paddleId]?.committed).toBe(accepted.amount);
     expect(sold.bids).toHaveLength(1);
 
-    // Actual Undo acknowledgement, followed by an actual held-lot commit
-    // whose answer is lost: report the two stages without replaying either.
+    // Actual Undo: one engine step reopens the lot ALREADY HELD (audit 2026-12
+    // QA-02). The cockpit used to follow Undo with its own HoldLot command, and
+    // this test staged a lost reply to it; that second command no longer exists,
+    // so the proof is that none is sent and the room still ends up held once.
     let holds = 0;
-    let heldRequestFinished = false;
-    let holdCommandId = "";
     await s.conductor.route(`**/seasons/${s.data.slug}/auction/cockpit`, async (route) => {
       if (
         route.request().method() === "POST" &&
         route.request().postData()?.includes('"HoldLot"')
       ) {
         holds++;
-        const marker = (await recovery(s.conductor)).find(
-          (item) => item.type === "HoldLot" && item.state === "prepared",
-        );
-        if (!marker) throw new Error("Missing exact prepared Hold identity");
-        holdCommandId = marker.commandId;
-        expect(route.request().postData()).toContain(holdCommandId);
-        expect(route.request().postData()).toContain(accepted.lotId);
-        await route.fetch();
-        await route.abort("failed");
-        heldRequestFinished = true;
-      } else await route.continue();
+      }
+      await route.continue();
     });
     await s.conductor.getByTestId("cockpit-more").click();
     await s.conductor.getByTestId("cockpit-undo").click();
     await s.conductor.getByTestId("confirm-undo").click();
-    await expect.poll(() => heldRequestFinished).toBe(true);
     await expect
-      .poll(async () =>
-        (await recovery(s.conductor)).some(
-          (item) =>
-            item.commandId === holdCommandId && item.type === "HoldLot" && item.state === "unknown",
-        ),
+      .poll(
+        async () =>
+          (await canonical(s.auctionId)).lots.find((lot) => lot.id === accepted.lotId)?.status,
       )
-      .toBe(true);
-    await expect(s.conductor.getByTestId("auction-command-recovery")).toContainText(
-      "Command outcome unknown",
-    );
+      .toBe("frozen");
+    await settled(s.conductor);
     await s.conductor.unrouteAll({ behavior: "wait" });
     const restored = await canonical(s.auctionId);
-    expect(restored.lots.find((lot) => lot.id === accepted.lotId)?.status).toBe("frozen");
     expect(restored.lots.find((lot) => lot.id === accepted.lotId)?.soldPrice).toBeNull();
     expect(restored.projection.paddles[accepted.paddleId]?.committed).toBe(0);
     expect(restored.bids[0]?.status).toBe("invalidated");
     expect(restored.events.filter((event) => event.type === "LotHeld")).toHaveLength(1);
-    const holdMarker = (await recovery(s.conductor)).find((item) => item.type === "HoldLot");
-    if (!holdMarker) throw new Error("Missing unresolved Hold identity");
+    expect((await recovery(s.conductor)).some((item) => item.type === "HoldLot")).toBe(false);
     await s.conductor.reload();
-    await expect(s.conductor.getByTestId("auction-command-recovery")).toContainText(
-      "Command outcome unknown",
-    );
-    expect(
-      (await recovery(s.conductor)).find((item) => item.commandId === holdMarker.commandId)?.state,
-    ).toBe("unknown");
-    expect(holds).toBe(1);
+    await expect(s.conductor.getByTestId("auction-command-recovery")).toHaveCount(0);
+    expect(holds).toBe(0);
     expect(
       (await canonical(s.auctionId)).events.filter((event) => event.type === "LotHeld"),
     ).toHaveLength(1);

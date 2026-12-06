@@ -261,7 +261,11 @@ test("held Run again excludes a second card and lost composition retains dialog 
   }
 });
 
-test("unavailable actual browser storage prevents practice dispatch", async ({ browser }) => {
+// Browser storage that cannot be opened no longer blocks the desk (04788bc2,
+// 2026-10-14: "bidding and money never depend on browser storage"): recovery
+// moves to this tab and every control stays usable. This test used to assert
+// the opposite and had never run in CI.
+test("unavailable actual browser storage does not block the practice card", async ({ browser }) => {
   const data = await fixture();
   const context = await browser.newContext();
   try {
@@ -277,10 +281,8 @@ test("unavailable actual browser storage prevents practice dispatch", async ({ b
       if (request.method() === "POST" && request.headers()["next-action"]) writes++;
     });
     await openCard(page, data.slug);
-    await expect(page.getByTestId("practice-recovery")).toContainText(
-      "Recovery storage could not be opened",
-    );
-    await expect(page.getByTestId("practice-start")).toBeDisabled();
+    await expect(page.getByTestId("practice-start")).toBeEnabled();
+    await expect(page.getByTestId("practice-recovery")).toHaveCount(0);
     expect(await practices(data.seasonId)).toHaveLength(0);
     expect(writes).toBe(0);
   } finally {
