@@ -152,6 +152,19 @@ jobs:
             -v engine_password='ci-engine' -v runner_password='ci-runner' \
             -v live_password='ci-live' \
             -f ops/db/create-app-role.sql
+      # A test that hangs on the database leaves no trace by default: on
+      # 2026-12-06 three outbox tests each sat 5 s on a pending statement and
+      # the server log (printed when the job ends) said nothing. These settings
+      # make the next one name itself: any lock wait over 1 s is logged with
+      # who holds the lock, and any statement over 2 s with its text.
+      - name: Log lock waits and slow statements in the test database
+        run: |
+          PGPASSWORD=desiauction psql -h localhost -p 5433 -U desiauction -d desiauction \
+            -v ON_ERROR_STOP=1 \
+            -c "alter system set log_lock_waits = on" \
+            -c "alter system set deadlock_timeout = '1s'" \
+            -c "alter system set log_min_duration_statement = '2s'" \
+            -c "select pg_reload_conf()"
       - run: pnpm test:integration --force --concurrency=1
         env:
           APP_DATABASE_URL: postgres://desiauction_app:ci-app@localhost:5433/desiauction
