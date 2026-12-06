@@ -99,7 +99,10 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    # 10 → 15 (Dec 2026): the suite was at 9m16s on main before the audit fixes
+    # added tests; the first full run with them was cancelled at the limit with
+    # every test green.
     services:
       postgres:
         image: postgres:17-alpine
@@ -200,7 +203,10 @@ jobs:
   # exhausts the heap and produces restart flakes.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    # 30 → 40 (Dec 2026): 23 minutes on main; the audit fixes added specs and the
+    # codes-off registration step, and the job was cancelled at 30 with every
+    # test green.
     services:
       postgres:
         image: postgres:17-alpine
