@@ -179,6 +179,13 @@ test("a practice runs in the season's own room, touches nothing, and hands over 
   await organizer.getByTestId("cockpit-open-auction").click();
   await expect(organizer.getByTestId("cockpit-open-auction")).toHaveCount(0, COLD);
   await expect(organizer.getByTestId("auction-command-recovery")).toHaveCount(0, COLD);
+  // Out by the cockpit's own door, not `page.goto`: opening the auction ends in
+  // a `router.refresh()`, and on WebKit a document navigation issued while that
+  // refresh is in flight is "interrupted by another navigation to …/cockpit"
+  // (the race complete-auction.ts `leaveCockpit` describes). Failed on every
+  // WebKit nightly since the cockpit's open flow changed in the 2026-12 audit.
+  await organizer.getByRole("link", { name: "Leave auction" }).click();
+  await expect(organizer).toHaveURL(new RegExp(`/seasons/${slug}/auction$`), COLD);
   await organizer.goto(`/seasons/${slug}/auction/live`);
   await inRoom(organizer);
   await expect(organizer.getByTestId("connection-state")).toHaveText("Connected", {
