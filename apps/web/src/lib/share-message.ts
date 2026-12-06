@@ -107,8 +107,8 @@ export function teamShareMessage(facts: TeamShareFacts, language: ShareLanguage)
   }
   const top = facts.topBuy;
   if (language === "hi") {
-    const spent = facts.spentLabel === null ? "" : `, ${facts.spentLabel} खर्च`;
-    const lead = top === null ? "" : ` सबसे बड़ी खरीद: ${top.name}, ${top.priceLabel}।`;
+    const spent = facts.spentLabel === null ? "" : `, ${facts.spentLabel} ख़र्च`;
+    const lead = top === null ? "" : ` सबसे बड़ी ख़रीद: ${top.name}, ${top.priceLabel}।`;
     return `${team}: ${season} के लिए हमारी टीम — ${String(n)} खिलाड़ी${spent}।${lead}`;
   }
   const spent = facts.spentLabel === null ? "" : `, ${facts.spentLabel} spent`;

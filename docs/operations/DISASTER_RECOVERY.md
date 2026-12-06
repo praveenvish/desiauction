@@ -29,16 +29,23 @@ docker compose exec -T db psql -U postgres -Atc \
 `failed_count` rising, or `last_archived_time` older than a few minutes on a
 night with activity, means the recovery point is older than this table says.
 
-**These are targets, not a measured posture.** What exists as of 2026-09-23:
-the archive, the nightly backups, the object-storage mirror and the alerts on
-all three are automated in `ops/deploy/`. What does NOT exist yet is the place
-they write to: the off-box buckets are founder-held
-([PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md) §2), and until they are
-configured the pgBackRest sidecar refuses to run (unless the on-box interim is
-accepted in writing) and the mirror refuses outright. The one PITR restore ever
-performed was against the ON-box repo (ops/deploy/README "What was verified").
-Record the first off-box drill's RTO in RESTORE_RUNBOOK before quoting any
-number above as a capability.
+**These are targets, not a measured posture.** What exists: the archive, the
+nightly backups, the object-storage mirror and the alerts on all three are
+automated in `ops/deploy/`, and they write OFF the box — S3 Mumbai buckets
+`desiauction-prod-pitr` (pgBackRest) and `desiauction-prod-copies` (mirror),
+configured 2026-09-29 ([PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md) §2). The
+`backup-production` workflow checks every night that a WAL segment archives and
+that the newest backup is under 26 hours old; it restores nothing.
+
+What is NOT on record: a restore of production data from that off-box repo.
+The one PITR restore ever performed was against the ON-box repo, on a test
+database (ops/deploy/README "What was verified"); the production drill
+(`sudo bash ops/deploy/restore-drill-production.sh production`, outside an
+auction window) is still open in RESTORE_RUNBOOK "Rehearsal record" and
+PRODUCTION_CHECKLIST §5. So is the proof that the backup passphrase and the env
+files are escrowed off the host — without the passphrase the off-box backups
+cannot be read. Record the first off-box drill's RTO in RESTORE_RUNBOOK before
+quoting any number above as a capability.
 
 A note the rest of this runbook depends on: **migrations are forward-only** and
 there are no down migrations. A schema mistake is undone by a restore to a
@@ -70,12 +77,14 @@ re-fires; killing the runner at any instant loses nothing (ADR-4). Verified
 by the SIGTERM boot-smoke (2026-07-16).
 
 ### Database corruption / loss
-1. Freeze writes: scale engine + runner to zero, hold web deploys.
+1. Freeze writes: in the stack folder, `docker compose stop scheduler web engine live runner`;
+   hold deploys.
 2. Restore: PITR to the latest sane point, or `pg_restore` of the last daily
    dump into a NEW instance (never splice into the corrupted one — a restore
    is a prefix, finops RUNBOOKS §4).
 3. Re-create the runtime roles (they are cluster-level and do not travel with
-   logical dumps) — **all four passwords, or the script aborts**:
+   logical dumps) — **all five passwords, or the script aborts** (the deploy's
+   `migrator roles` step does the same, reading them from the env files):
 
    ```sh
    psql -v ON_ERROR_STOP=1 \
@@ -111,7 +120,7 @@ by the SIGTERM boot-smoke (2026-07-16).
    audit chain and pages nobody. The 43/43 figure was measured 2026-07-16, before
    migrations 0015–0026; the table count has moved since and the drill must be
    re-run.
-6. Point the apps at the restored instance, scale engine + runner up.
+6. Point the apps at the restored instance, then `docker compose up -d`.
 7. The finops supervisor and settlement meters flag any derived-state gap;
    replay heals projections.
 8. If events were lost inside the PITR gap: the event logs are append-only

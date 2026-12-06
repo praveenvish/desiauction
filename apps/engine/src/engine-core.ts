@@ -28,8 +28,8 @@ import {
   type AuctionSnapshot,
   type CommandAck,
 } from "@desiauction/core";
-import { auctions, paddles, type Db } from "@desiauction/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { auctionEvents, auctions, paddles, type Db } from "@desiauction/db";
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 
 // THE AUCTION ENGINE CORE (M-IP4-2). The single mutation authority for live
@@ -45,7 +45,7 @@ import type { FastifyBaseLogger } from "fastify";
 export const ENGINE_ACTOR = "00000000000000000000000000";
 
 /** Internal, engine-enqueued command types — never accepted from transport. */
-type InternalCommandType = "_TimerClose" | "_ClosingSoon";
+type InternalCommandType = "_TimerClose" | "_ClosingSoon" | "_OutagePause";
 
 /**
  * PER-ACTOR RATE LIMIT (audit 2026-08-18, P2-2).
@@ -82,6 +82,29 @@ type InternalCommandType = "_TimerClose" | "_ClosingSoon";
  */
 const DEFAULT_RATE_BURST = 200;
 const DEFAULT_RATE_REFILL_PER_SEC = 50;
+
+/**
+ * HOW MANY REFUSED BIDS ONE ACTOR MAY WRITE TO THE LEDGER (audit 2026-12 ARCH-07).
+ *
+ * Every refused bid wrote a BidRejected event, for ever, and the meter above
+ * allows 50 commands a second: one owner repeating a bid below the current
+ * price stored 6,000 refusals in five minutes, and every later command of the
+ * night re-reads them. Past this budget a refusal is still answered with its
+ * real reason, but it is not written. A bidder in a real bidding war is
+ * refused a handful of times a lot, far inside it; accepted bids never touch
+ * it, so it can never refuse or delay a bid that would have been accepted.
+ */
+const REFUSAL_RECORD_BURST = 30;
+
+/**
+ * How soon after loading an auction a deadline still counts as missed (audit
+ * 2026-12 review of ARCH-02). An engine back 300 ms before a lot's deadline
+ * was "running" when it passed, yet nobody could bid in those 300 ms: owners'
+ * screens were still reconnecting and their bids during the outage had been
+ * refused. Env ENGINE_OUTAGE_GRACE_MS.
+ */
+const DEFAULT_OUTAGE_GRACE_MS = 10_000;
+const REFUSAL_RECORD_PER_SEC = 1;
 
 /**
  * BOUNDED RESIDENCY (audit 2026-08-26, P3-1).
@@ -175,6 +198,14 @@ export interface AuctionState {
    * use, so residency and diagnostics never compare across two time axes.
    */
   lastTouchMs: number;
+  /** A rebuild after a failed command failed too: `version` may trail the log. */
+  behind?: boolean;
+  /**
+   * The lot that was already on the clock when this process loaded the
+   * auction (boot rehydration or a later lazy load), and when it loaded it.
+   * Only this lot can be outage-paused; a lot this process opened never is.
+   */
+  inheritedLot?: { lotId: string; endsAtMs: number; loadedAtMs: number };
 }
 
 /** What the engine is currently holding in memory (audit 2026-08-26, P3-1). */
@@ -193,6 +224,8 @@ export interface AuctionDiagnostics {
   auctionStatus: string | null;
   version: number;
   eventCount: number;
+  /** Epoch ms of the last command processed for this auction; 0 = none (audit 2026-12 ARCH-S2). */
+  lastCommandAtMs: number;
   halted: string | null;
   queueDepth: number;
   processed: number;
@@ -220,6 +253,8 @@ export interface EngineDeps {
   rateBurst?: number;
   rateRefillPerSec?: number;
   nowMs?: () => number;
+  /** Outage-pause grace after load (ms); see `tick`. Default 10 s. */
+  outageGraceMs?: number;
 }
 
 const ACK_CACHE_LIMIT = 512;
@@ -261,6 +296,7 @@ function sha256(value: string): string {
 export class AuctionEngine {
   private readonly states = new Map<string, AuctionState>();
   private readonly buckets = new Map<string, Bucket>();
+  private readonly refusalBuckets = new Map<string, Bucket>();
   private readonly rateBurst: number;
   private readonly rateRefillPerSec: number;
   private readonly queues = new Map<string, Promise<unknown>>();
@@ -286,6 +322,8 @@ export class AuctionEngine {
   private resetGeneration = 0;
   /** Commands enqueued but not yet finished — the diagnostics queue depth. */
   private readonly pending = new Map<string, number>();
+  /** The log's last seq when the in-flight command started (ARCH-04 lookup). */
+  private readonly seqBefore = new Map<string, number>();
   private readonly deps: EngineDeps;
   private readonly now: () => number;
   private lastBucketSweepMs = 0;
@@ -294,10 +332,19 @@ export class AuctionEngine {
   private evictedBuckets = 0;
   public lastTickMs = 0;
   public tickDriftMs = 0;
+  /**
+   * When this engine started keeping the clock (see `tick`, audit 2026-12
+   * ARCH-02). The engine is constructed only after it holds the single-writer
+   * lease, so before this instant no engine could have closed a lot.
+   */
+  private readonly bootMs: number;
+  private readonly outageGraceMs: number;
 
   constructor(deps: EngineDeps) {
     this.deps = deps;
     this.now = deps.nowMs ?? (() => Date.now());
+    this.bootMs = this.now();
+    this.outageGraceMs = deps.outageGraceMs ?? DEFAULT_OUTAGE_GRACE_MS;
     this.rateBurst = deps.rateBurst ?? DEFAULT_RATE_BURST;
     this.rateRefillPerSec = deps.rateRefillPerSec ?? DEFAULT_RATE_REFILL_PER_SEC;
   }
@@ -307,6 +354,27 @@ export class AuctionEngine {
    * sustained rate — the command is refused BEFORE it reaches the queue, so it
    * costs no fold, no broadcast and no head-of-line time.
    */
+  /**
+   * The actor's refusal-record budget (ARCH-07): `spend` false only asks
+   * whether a token is there; true takes it.
+   */
+  private refusalBudget(actor: string, spend: boolean): boolean {
+    const now = this.now();
+    const bucket = this.refusalBuckets.get(actor) ?? { tokens: REFUSAL_RECORD_BURST, lastMs: now };
+    const elapsedMs = Math.max(0, now - bucket.lastMs);
+    bucket.tokens = Math.min(
+      REFUSAL_RECORD_BURST,
+      bucket.tokens + (elapsedMs / 1000) * REFUSAL_RECORD_PER_SEC,
+    );
+    bucket.lastMs = now;
+    const available = bucket.tokens >= 1;
+    if (spend && available) {
+      bucket.tokens -= 1;
+    }
+    this.refusalBuckets.set(actor, bucket);
+    return available;
+  }
+
   private allow(actor: string): boolean {
     const now = this.now();
     this.sweepBuckets(now);
@@ -375,6 +443,13 @@ export class AuctionEngine {
       }
       this.buckets.delete(actor);
       this.evictedBuckets += 1;
+    }
+    // Same rule for the refusal budget: only a full bucket is dropped.
+    for (const [actor, bucket] of this.refusalBuckets) {
+      const idleMs = Math.max(0, nowMs - bucket.lastMs);
+      if (bucket.tokens + (idleMs / 1000) * REFUSAL_RECORD_PER_SEC >= REFUSAL_RECORD_BURST) {
+        this.refusalBuckets.delete(actor);
+      }
     }
   }
 
@@ -481,16 +556,48 @@ export class AuctionEngine {
          * never reached its rebuild. So rebuild here, before answering: the
          * room must not keep rendering a state the database has moved past.
          */
+        const state = this.states.get(envelope.auctionId);
         try {
-          const state = this.states.get(envelope.auctionId);
           if (state !== undefined) {
             await this.rebuild(state, envelope.auctionId);
           }
         } catch (rebuildError: unknown) {
           // If the rebuild ALSO fails the engine cannot prove its own state,
           // which is the genuine article — leave it to the halt machinery
-          // rather than papering over it here.
+          // rather than papering over it here. Marked, so the next command
+          // catches up first (`process`) instead of trusting a stale version.
+          if (state !== undefined) {
+            state.behind = true;
+          }
           this.deps.logger.error({ err: rebuildError }, "rebuild after command failure failed");
+        }
+        // Third (audit 2026-12 ARCH-04): if it committed, SAY so. A bid that
+        // is in the ledger was answered `command_failed`, and an owner who
+        // believed it could later dispute a purchase they "did not make".
+        const seqBefore = this.seqBefore.get(envelope.auctionId);
+        this.seqBefore.delete(envelope.auctionId);
+        // A dropped connection takes its pool siblings with it, so the first
+        // query after one often fails too: a few short retries, well inside
+        // the web tier's two-second budget.
+        if (state !== undefined && seqBefore !== undefined) {
+          for (const delayMs of [0, 100, 300]) {
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+            try {
+              const recorded = await this.recordedOutcome(envelope, seqBefore, state.version);
+              if (recorded !== null) {
+                this.deps.logger.warn(
+                  { commandId: envelope.commandId, accepted: recorded.accepted },
+                  "command failed after it was recorded — answering with the recorded outcome",
+                );
+                return this.remember(state, ackKeyOf(envelope), recorded);
+              }
+              break; // nothing recorded: `command_failed` is the truth
+            } catch (lookupError: unknown) {
+              // Still no database: if the retries run out the outcome is
+              // genuinely unknown, and the answer below says exactly that.
+              this.deps.logger.error({ err: lookupError }, "outcome lookup after failure failed");
+            }
+          }
         }
         return this.reject(
           envelope,
@@ -512,6 +619,97 @@ export class AuctionEngine {
 
   private reject(envelope: QueuedCommand, reason: string, version: number): CommandAck {
     return { commandId: envelope.commandId, accepted: false, reason, version };
+  }
+
+  /**
+   * WHAT A FAILED COMMAND ACTUALLY WROTE (audit 2026-12 ARCH-04).
+   *
+   * The events do not carry the transport's commandId, but they do not need
+   * to: commands run one at a time per auction and the engine is the only
+   * writer, so every event after `seqBefore` (the log's last seq when this
+   * command started) by this command's actor was written by this command.
+   * `seqBefore` is trustworthy because `process` catches up first whenever
+   * an earlier rebuild failed (`behind`). Nothing found means nothing was
+   * recorded, and the caller answers `command_failed` as before.
+   *
+   * The ack is rebuilt the way `execute` would have built it, including the
+   * fields callers read back (bid id, invite id, queued count, undo target).
+   */
+  private async recordedOutcome(
+    envelope: QueuedCommand,
+    seqBefore: number,
+    version: number,
+  ): Promise<CommandAck | null> {
+    const rows = await this.deps.db
+      .select({
+        seq: auctionEvents.seq,
+        type: auctionEvents.type,
+        actor: auctionEvents.actor,
+        payload: auctionEvents.payload,
+      })
+      .from(auctionEvents)
+      .where(and(eq(auctionEvents.auctionId, envelope.auctionId), gt(auctionEvents.seq, seqBefore)))
+      .orderBy(asc(auctionEvents.seq));
+    const mine = rows.filter((row) => row.actor === envelope.actor);
+    if (mine.length === 0) {
+      return null;
+    }
+    // A Recover that threw proved nothing, whatever else this actor wrote:
+    // only its own AuctionRecovered event says it ran (audit 2026-12 review).
+    if (
+      envelope.type === "RecoverAuction" &&
+      !mine.some((row) => row.type === "AuctionRecovered")
+    ) {
+      return null;
+    }
+    const last = rows.at(-1)?.seq ?? version;
+    const ack: CommandAck = {
+      commandId: envelope.commandId,
+      accepted: true,
+      version: Math.max(version, last),
+    };
+    const payloadOf = (type: string): Record<string, unknown> | undefined =>
+      mine.find((row) => row.type === type)?.payload as Record<string, unknown> | undefined;
+    const rejectedBid = payloadOf("BidRejected");
+    if (rejectedBid !== undefined) {
+      return { ...ack, accepted: false, reason: String(rejectedBid["code"]) };
+    }
+    const bid = payloadOf("BidAccepted");
+    if (bid !== undefined) {
+      return {
+        ...ack,
+        bidId: String(bid["bidId"]),
+        amount: Number(bid["amount"]),
+        extended: mine.some((row) => row.type === "TimerExtended"),
+      };
+    }
+    const invited = payloadOf("OwnerInvited");
+    if (invited !== undefined) {
+      return { ...ack, reason: `invite:${String(invited["inviteId"])}` };
+    }
+    const joined = payloadOf("OwnerAccepted");
+    if (joined !== undefined) {
+      return { ...ack, reason: `team:${String(joined["teamId"])}` };
+    }
+    const reopened = payloadOf("LotReopened");
+    if (reopened !== undefined) {
+      return {
+        ...ack,
+        reason: `reopened:${String(reopened["lotId"])}@${String(reopened["compensatesSeq"])}`,
+      };
+    }
+    if (envelope.type === "QueueLots") {
+      return {
+        ...ack,
+        reason: `queued:${String(mine.filter((row) => row.type === "LotQueued").length)}`,
+      };
+    }
+    const recovered = payloadOf("AuctionRecovered");
+    if (recovered !== undefined) {
+      const divergences = Number(recovered["divergences"]);
+      return { ...ack, reason: divergences > 0 ? `healed:${String(divergences)}` : "verified:0" };
+    }
+    return ack;
   }
 
   /**
@@ -584,6 +782,18 @@ export class AuctionEngine {
     }
     this.loading.delete(auctionId);
     if (state !== null) {
+      // Boot rehydration and a lazy load after it (say, rehydration failed)
+      // both come through here: whatever lot is on the clock right now was
+      // not watched by this process until this instant.
+      const lot = state.snapshot?.currentLot;
+      if (
+        state.snapshot?.auctionStatus === "live" &&
+        lot !== null &&
+        lot !== undefined &&
+        lot.endsAtMs !== null
+      ) {
+        state.inheritedLot = { lotId: lot.lotId, endsAtMs: lot.endsAtMs, loadedAtMs: this.now() };
+      }
       this.states.set(auctionId, state);
     }
     return state;
@@ -682,6 +892,7 @@ export class AuctionEngine {
       this.pending.clear();
       this.loading.clear();
       this.buckets.clear();
+      this.refusalBuckets.clear();
     }
   }
 
@@ -703,6 +914,7 @@ export class AuctionEngine {
       auctionStatus: state.snapshot?.auctionStatus ?? null,
       version: state.version,
       eventCount: stats.eventCount,
+      lastCommandAtMs: stats.lastCommandAtMs,
       halted: state.halted,
       queueDepth: this.pending.get(auctionId) ?? 0,
       processed: stats.processed,
@@ -748,10 +960,17 @@ export class AuctionEngine {
       return this.remember(state, ackKey, this.reject(envelope, "engine_halted", state.version));
     }
 
+    if (state.behind === true) {
+      // Catch up before executing, so `seqBefore` below is the log's real end.
+      await this.rebuild(state, envelope.auctionId);
+      state.behind = false;
+    }
     const started = performance.now();
+    this.seqBefore.set(envelope.auctionId, state.version);
     const ack = await this.execute(state, envelope);
     // Rebuild + verify + broadcast after every executed command (fail closed).
     await this.rebuild(state, envelope.auctionId);
+    this.seqBefore.delete(envelope.auctionId);
     const elapsed = performance.now() - started;
     const stats = state.stats;
     stats.processed += 1;
@@ -790,10 +1009,11 @@ export class AuctionEngine {
      * command produced, which is what joins this line to `auction_events` and
      * to the audit row beside it.
      *
-     * The engine's own timer commands are left out: `_ClosingSoon` is asked for
-     * on every tick inside the closing window and answered from the ack cache
-     * before it reaches here, but `_TimerClose` retries are not, and a line
-     * every 250 ms is noise that would bury the ones that matter.
+     * The engine's own timer commands are left out. A repeat of `_ClosingSoon`
+     * or `_TimerClose` (same lot, same deadline, so the same command id) is
+     * answered from the ack cache above and never reaches here; the first of
+     * each would still be a line per lot from the engine itself, which is noise
+     * that would bury the commands people sent.
      */
     if (envelope.actor !== ENGINE_ACTOR) {
       this.deps.logger.info(
@@ -911,13 +1131,33 @@ export class AuctionEngine {
           .limit(1);
         const holder = paddle?.personId === actor;
         const manualMode = envelope.conduct && envelope.manage === true;
+        const recordRefusal = this.refusalBudget(actor, false);
         const result = await placeBid(db, auction, actor, {
           lotId,
           paddleId,
           amountRaw,
           bidderAuthorized: holder || manualMode,
+          recordRefusal,
           ...(envelope.receivedAtMs === undefined ? {} : { receivedAtMs: envelope.receivedAtMs }),
         });
+        if (!result.ok && recordRefusal && result.code !== "not_found") {
+          this.refusalBudget(actor, true);
+        }
+        if (!result.ok && !recordRefusal) {
+          // Past the actor's refusal budget nothing is written to the log, so
+          // this line is the only trace (audit 2026-12 review). Ids only.
+          this.deps.logger.warn(
+            {
+              auctionId: auction.id,
+              actor,
+              lotId,
+              amount: amountRaw,
+              code: result.code,
+              receivedAtMs: envelope.receivedAtMs ?? null,
+            },
+            "bid refusal not recorded (refusal budget spent)",
+          );
+        }
         return result.ok
           ? accept({ bidId: result.bidId, amount: result.amount, extended: result.extended })
           : rejected(result.code);
@@ -946,6 +1186,39 @@ export class AuctionEngine {
           return rejected("invalid_payload");
         }
         const result = await markLotClosingSoon(db, auction, lotId, actor);
+        return result.ok ? accept() : rejected(result.reason);
+      }
+      case "_OutagePause": {
+        // Only the lot the tick saw, still open on the same deadline: anything
+        // that ran in between (a gavel, a pause) has already decided it.
+        const lotId = this.str(envelope.payload, "lotId");
+        const missedEndsAtMs = envelope.payload["endsAtMs"];
+        const lot = state.snapshot?.currentLot;
+        if (
+          state.snapshot?.auctionStatus !== "live" ||
+          lot === null ||
+          lot === undefined ||
+          lot.lotId !== lotId ||
+          lot.endsAtMs !== missedEndsAtMs ||
+          typeof missedEndsAtMs !== "number"
+        ) {
+          return rejected("outage_pause_stale");
+        }
+        const result = await transitionAuction(
+          db,
+          auction,
+          actor,
+          "pause",
+          "engine outage: the lot's clock ran out while the engine was down",
+          false,
+          { missedEndsAtMs },
+        );
+        if (result.ok) {
+          this.deps.logger.warn(
+            { auctionId: auction.id, lotId, missedEndsAtMs, bootMs: this.bootMs },
+            "auction paused: the lot's deadline passed while the engine was down",
+          );
+        }
         return result.ok ? accept() : rejected(result.reason);
       }
       case "OpenAuction":
@@ -1157,7 +1430,43 @@ export class AuctionEngine {
       if (lot === null || lot.endsAtMs === null) {
         continue;
       }
-      if (now >= lot.endsAtMs) {
+      const inherited = state.inheritedLot;
+      const missedWhileDown =
+        inherited !== undefined &&
+        inherited.lotId === lot.lotId &&
+        inherited.endsAtMs === lot.endsAtMs &&
+        lot.endsAtMs < inherited.loadedAtMs + this.outageGraceMs;
+      if (now >= lot.endsAtMs && missedWhileDown) {
+        /*
+         * THE DEADLINE PASSED WHILE NO ENGINE WAS RUNNING (audit 2026-12
+         * ARCH-02, founder decision D1). Closing here sold the player to
+         * whoever led before the crash, the instant the engine came back, while
+         * every owner who tried to bid during the outage had been refused. So
+         * the engine pauses the auction instead and the auctioneer resumes it;
+         * the lot then gets a fresh clock (`transitionAuction`, outage).
+         *
+         * How "while I was down" is told apart from "while I was running": the
+         * one fact this process knows for certain is when it loaded the
+         * auction (boot rehydration, or a lazy load later). Only the lot that
+         * was ALREADY on the clock then (`inheritedLot`, same deadline: a bid
+         * since makes it an ordinary running lot) can be paused, and only if
+         * its deadline fell before load + a grace (`outageGraceMs`, 10 s):
+         * back 300 ms before the deadline is still an outage for the room,
+         * whose screens are reconnecting. A lot this process opened is never
+         * inherited, so it closes as it always has. The gap between two ticks
+         * is NOT used: a busy event loop or a test driving the clock looks the
+         * same as a frozen process, and treating every slow tick as an outage
+         * would pause healthy nights.
+         */
+        void this.enqueue({
+          commandId: `outage-pause-${lot.lotId}-${String(lot.endsAtMs)}`,
+          auctionId,
+          type: "_OutagePause",
+          actor: ENGINE_ACTOR,
+          conduct: true,
+          payload: { lotId: lot.lotId, endsAtMs: lot.endsAtMs },
+        });
+      } else if (now >= lot.endsAtMs) {
         void this.enqueue({
           commandId: `timer-close-${lot.lotId}-${String(lot.endsAtMs)}`,
           auctionId,

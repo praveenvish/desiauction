@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { personContact, personInitials, personLabel } from "./person-label";
+import { personContact, personInitials, personLabel, registrationContact } from "./person-label";
 
 describe("personLabel", () => {
   it("prefers the name they gave", () => {
@@ -55,5 +55,24 @@ describe("personInitials", () => {
 
   it("handles a non-latin name without splitting a surrogate pair", () => {
     expect(personInitials({ name: "रवि कुमार" })).toBe("रक");
+  });
+});
+
+describe("registrationContact", () => {
+  it("shows the account's verified number as it is, never marked", () => {
+    expect(registrationContact({ phone: "+919812345670", contactPhone: "+919811111112" })).toBe(
+      "+91 98123 45670",
+    );
+  });
+
+  it("marks a number typed on the registration as not verified", () => {
+    expect(registrationContact({ phone: null, contactPhone: "+919812345670" })).toBe(
+      "+91 98123 45670 · not verified",
+    );
+  });
+
+  it("falls back as personContact does when there is neither", () => {
+    expect(registrationContact({ phone: null, contactPhone: null })).toBe("—");
+    expect(registrationContact({ phone: null, email: "a@example.test" })).toBe("a@example.test");
   });
 });

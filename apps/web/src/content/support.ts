@@ -32,7 +32,7 @@ export const SUPPORT = {
       // silence at the phone step. Both fixed: the real limits (from
       // server/auth/otp.ts) first, and the passkey named as prevention for next
       // time rather than as a way out of this.
-      body: "A code lasts five minutes; you can ask for another after 30 seconds, up to five an hour, and five wrong entries lock that number for a while. If the screen has gone quiet you have probably hit one of those limits — waiting an hour clears it. Check the number you typed and your spam folder or SMS filters, and email us if you are still stuck.",
+      body: "A code lasts five minutes; you can ask for another after 30 seconds, up to five an hour, and five wrong entries lock that code. If the screen has gone quiet you have probably hit one of those limits — waiting an hour clears it. Check the email or number you typed (and your spam folder, for an email code), and email us if you are still stuck.",
       link: { label: "Read: signing in & passkeys", href: "/help/signing-in" },
     },
     {

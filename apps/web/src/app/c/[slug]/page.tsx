@@ -397,7 +397,9 @@ export default async function PublicCompetitionPage({
               <ButtonLink
                 href="#players-heading"
                 size="lg"
-                variant={auctionDone ? "secondary" : "primary"}
+                // Second to the table or the results when either leads: one
+                // main action, never two identical gold buttons (UX-12).
+                variant={seasonPhase || auctionDone ? "secondary" : "primary"}
                 data-testid="public-squads-cta"
               >
                 See the squads
@@ -674,10 +676,14 @@ export default async function PublicCompetitionPage({
         {view.open ? (
           <PageSection headingId="how-it-works" title="How registration works">
             <p className="public-hint">
-              Sign in with your email or mobile number, tell us your name and playing role, and
-              submit. The organizer reviews every registration — you can check your status here any
-              time. Approved players enter the player pool for the auction, where team owners bid to
-              build their squads.
+              {/* The door the login page really shows (login/page.tsx): no
+                  phone door while OTP_PROVIDER is none (audit PROD-01). */}
+              {env.OTP_PROVIDER === "none"
+                ? "Sign in with your email"
+                : "Sign in with your email or mobile number"}
+              , tell us your name and playing role, and submit. The organizer reviews every
+              registration — you can check your status here any time. Approved players enter the
+              player pool for the auction, where team owners bid to build their squads.
             </p>
           </PageSection>
         ) : null}

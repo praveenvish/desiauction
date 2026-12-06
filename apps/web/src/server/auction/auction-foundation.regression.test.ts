@@ -463,6 +463,20 @@ describe("AUCTION FOUNDATION — bids: the gauntlet + immutable evidence", () =>
     // A roster that keeps a player the ledger says was never signed is the
     // failure mode that looks correct, so it never gets reported.
     expect(await registrationTeamOf(auction.id, "Kohli Local")).toBeNull();
+    // An undone lot comes back HELD, off the clock (audit 2026-12 QA-02): no
+    // bid lands until the auctioneer restarts it, as the cockpit does —
+    // requeue the frozen lot, then open it.
+    expect((await lotByPlayer(auction.id, "Kohli Local")).status).toBe("frozen");
+    expect(
+      await placeBid(db, auction, owner, {
+        lotId: lot1.id,
+        paddleId: paddleIds[1] as string,
+        amountRaw: 5_500_000,
+        bidderAuthorized: true,
+      }),
+    ).toEqual({ ok: false, code: "LOT_NOT_OPEN" });
+    expect((await transitionLot(db, auction, lot1.id, owner, "requeue")).ok).toBe(true);
+    expect((await transitionLot(db, auction, lot1.id, owner, "open")).ok).toBe(true);
     // Re-run the sale so the rest of the suite sees the state it expects.
     expect(
       await placeBid(db, auction, owner, {

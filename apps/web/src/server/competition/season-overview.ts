@@ -9,7 +9,7 @@ import {
   settlementObligations,
   type Db,
 } from "@desiauction/db";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 
 import { preSignedPlayers, resolvedLots, rulesOf } from "../auction/live-summary";
 import { storage } from "../media";
@@ -125,6 +125,12 @@ export interface SeasonOverview {
   squadCap?: number | null;
   lotsSold: number;
   lotsTotal: number;
+  /**
+   * The auction pool: approved players who go under the hammer (pre-signed
+   * ones never do). `lotsTotal` counts only RESOLVED lots, so "5/6" over a
+   * 12-player pool read as nearly done (UX-12).
+   */
+  poolSize: number;
   auctionLive: boolean;
   /** The auction's own lifecycle — the season's CTA depends on it (DA-10). */
   auctionStatus: string | null;
@@ -179,6 +185,9 @@ export async function seasonOverview(
       .select({ id: auctions.id, status: auctions.status, config: auctions.config })
       .from(auctions)
       .where(and(eq(auctions.competitionId, competition.id), isRealAuction()))
+      // The newest real auction, as `auctionOf` picks it: with no order, a
+      // re-created auction could leave the overview reading the old one.
+      .orderBy(desc(auctions.createdAt))
       .limit(1),
     db
       .select({
@@ -219,6 +228,7 @@ export async function seasonOverview(
         : {}),
       lotsSold: 0,
       lotsTotal: 0,
+      poolSize: stats.approved,
       auctionLive: false,
       auctionStatus: null,
       topTeams: teams.map((team) => ({
@@ -278,6 +288,7 @@ export async function seasonOverview(
       : {}),
     lotsSold: lots.filter((lot) => lot.status === "sold").length,
     lotsTotal: lots.length,
+    poolSize: Math.max(lots.length, stats.approved - preSigned.length),
     auctionLive: auction.status === "live",
     auctionStatus: auction.status,
     topTeams: teams

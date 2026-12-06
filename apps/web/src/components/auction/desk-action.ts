@@ -153,14 +153,17 @@ export function deskActionWords(
       return {
         label: `Hold to sell to ${action.teamName} · ${amount}`,
         shortLabel: `Hold to sell · ${team} ${amount}`,
-        why: "Hold the button (or Space) until it fills. Letting go early does nothing.",
+        // UX-Q2: the engine is the timer authority — a lot whose clock runs
+        // out closes by itself, so the hold is for closing EARLY. An
+        // auctioneer who expects to bring the hammer down must know that.
+        why: "Hold the button (or Space) until it fills to sell now. At zero the clock sells to the leader by itself.",
       };
     }
     case "pass":
       return {
         label: "Hold to pass — no bids",
         shortLabel: "Hold to pass — no bids",
-        why: "No paddle has bid. Holding closes the lot unsold.",
+        why: "No paddle has bid. Holding closes the lot unsold now; at zero the clock closes it by itself.",
       };
     case "open-next":
       return {

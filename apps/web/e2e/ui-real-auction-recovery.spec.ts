@@ -336,7 +336,9 @@ test("a committed Undo with a lost answer stops before Hold and retains the exac
     });
     await s.conductor.getByTestId("cockpit-more").click();
     await s.conductor.getByTestId("cockpit-undo").click();
-    await expect(s.conductor.getByTestId("undo-held-note")).toContainText("then requests a hold");
+    await expect(s.conductor.getByTestId("undo-held-note")).toContainText(
+      "reopens the lot already held",
+    );
     await s.conductor.getByTestId("confirm-undo").click();
     await expect
       .poll(
@@ -356,11 +358,12 @@ test("a committed Undo with a lost answer stops before Hold and retains the exac
     await expect(s.conductor.getByTestId("confirm-undo")).toBeDisabled();
     await s.conductor.unrouteAll({ behavior: "wait" });
     const restored = await canonical(s.auctionId);
-    expect(restored.lots.find((lot) => lot.id === accepted.lotId)?.status).toBe("on_block");
+    // One engine step reopens AND holds (audit 2026-12 QA-02): no clock ran.
+    expect(restored.lots.find((lot) => lot.id === accepted.lotId)?.status).toBe("frozen");
     expect(restored.lots.find((lot) => lot.id === accepted.lotId)?.soldPrice).toBeNull();
     expect(restored.projection.paddles[accepted.paddleId]?.committed).toBe(0);
     expect(restored.bids[0]?.status).toBe("invalidated");
-    expect(restored.events.filter((event) => event.type === "LotHeld")).toHaveLength(0);
+    expect(restored.events.filter((event) => event.type === "LotHeld")).toHaveLength(1);
     await s.conductor.reload();
     await expect(s.conductor.getByTestId("auction-command-recovery")).toContainText(
       "Undo the last outcome",
@@ -373,7 +376,7 @@ test("a committed Undo with a lost answer stops before Hold and retains the exac
     expect(holds).toBe(0);
     const afterReload = await canonical(s.auctionId);
     expect(afterReload.events.filter((event) => event.type === "LotReopened")).toHaveLength(1);
-    expect(afterReload.events.filter((event) => event.type === "LotHeld")).toHaveLength(0);
+    expect(afterReload.events.filter((event) => event.type === "LotHeld")).toHaveLength(1);
   } finally {
     release();
     await s.conductorContext.close();

@@ -283,6 +283,12 @@ export const emailVerifications = pgTable(
     consumedAt: ts("consumed_at"),
     /** Per-IP throttling for the PUBLIC sign-in form — see 0061. */
     requestIp: text("request_ip"),
+    /**
+     * Added by 0128 for a per-browser cap, which the audit D review removed (a
+     * cookie is the asker's to clear). Always null now; the cap keys on
+     * `requestIp`. Left in place rather than dropped by another migration.
+     */
+    requestDevice: text("request_device"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (table) => [
@@ -649,6 +655,10 @@ export const otpCodes = pgTable(
     consumedAt: ts("consumed_at"),
     // Per-IP throttling (M-IP2-2 hardening); IPs age out with the codes.
     requestIp: text("request_ip"),
+    // Added by 0128 for a per-browser cap that the audit D review removed (a
+    // cookie is the asker's to clear). Always null now: the per-requester cap
+    // keys on `requestIp`. Left in place rather than dropped by a migration.
+    requestDevice: text("request_device"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (table) => [
@@ -1232,6 +1242,14 @@ export const registrations = pgTable(
     enteredPhotoKey: text("entered_photo_key"),
     enteredPhotoConsentAt: ts("entered_photo_consent_at"),
     enteredPhotoConsentVia: text("entered_photo_consent_via"),
+    /**
+     * The mobile number a player gave ON THIS REGISTRATION while phone codes
+     * are off (0129) — contact data for the organizer, NOT VERIFIED and not an
+     * identity. Never copied to `people.phone`, never unique, never used to
+     * sign in, match or merge people, or for automatic texts. Null whenever
+     * the account holds a verified number of its own.
+     */
+    contactPhone: text("contact_phone"),
     role: text("role"),
     status: text("status", {
       enum: ["draft", "submitted", "approved", "rejected", "waitlisted", "withdrawn"],

@@ -300,6 +300,27 @@ describe("FLOODLIGHT ceremony derivation (deterministic, presentation-only)", ()
     expect(deriveCeremony(sold, reopened)).toEqual({ phase: "reopened", key: "reopened-16" });
   });
 
+  // Audit 2026-12 review: Undo writes LotReopened + LotHeld together (QA-02),
+  // and the hold used to overwrite the outcome, so the room saw "frozen" and
+  // never "undone".
+  it("Undo's reopen-and-hold still reaches the room as UNDONE", () => {
+    const events = [...undoNight(), ev("LotHeld", { lotId: "lot1", heldRemainingMs: 30_000 })];
+    const sold = snapshotAt(events.slice(0, 14));
+    const undone = snapshotAt(events);
+    expect(undone.lastOutcome).toMatchObject({ kind: "reopened", lotId: "lot1", atSeq: 16 });
+    expect(undone.currentLot).toBeNull(); // held, off the block
+    expect(deriveCeremony(sold, undone)).toEqual({ phase: "reopened", key: "reopened-16" });
+    // Deterministic: the same log folds to the same bytes.
+    expect(serializeSnapshot(snapshotAt(events))).toBe(serializeSnapshot(undone));
+  });
+
+  it("a plain hold (not after an undo) is still a hold", () => {
+    const opened = undoNight().slice(0, 12); // lot1 on the clock, seq 12
+    seq = 12;
+    const events = [...opened, ev("LotHeld", { lotId: "lot1", heldRemainingMs: 10_000 })];
+    expect(snapshotAt(events).lastOutcome).toMatchObject({ kind: "held", lotId: "lot1" });
+  });
+
   it("anti-snipe extension dominates the simultaneous bid", () => {
     seq = 0;
     const base = [

@@ -10,7 +10,6 @@ import {
 } from "@desiauction/ui";
 import {
   DEFAULT_AUCTION_CONFIG,
-  isTier,
   isValidMediaKey,
   mayPublishPhoto,
   MAX_IMAGE_BYTES,
@@ -58,6 +57,7 @@ import { env } from "../../env";
 import { currentSession } from "../auth/actions";
 import { dbHandle, systemDb } from "../db";
 import { storage } from "../media";
+import { posterShowsAddress } from "../entitlements";
 import { canCompetition } from "./authz";
 import { competitionForRegistration, resolveCompetition } from "./competitions";
 import { isPreSigned, preSignedKind } from "../../lib/pre-signed";
@@ -98,7 +98,7 @@ export interface PosterRefusal {
 export interface PosterSource<T> {
   readonly ok: true;
   readonly input: T;
-  /** Tier-gated: the free tier carries the DesiAuction strip, paid passes do not. */
+  /** Tier-gated: the free tier's footer carries the `desiauction.in` line, paid passes do not. */
   readonly showBranding: boolean;
   /** Filename used when the caller asked for a download. */
   readonly filename: string;
@@ -294,10 +294,8 @@ export async function posterGateFor(personId: string, slug: string): Promise<Gat
     competition,
     logoKey: row?.logoKey ?? null,
     published: row?.visibility === "public",
-    // An unreadable tier falls back to `free`, which is the branded behaviour.
-    // Failing the other way would let one bad row silently strip the platform's
-    // own mark off every poster a season produces.
-    showBranding: row !== undefined && isTier(row.tier) ? row.tier === "free" : true,
+    // Unreadable tier falls back to `free`: see posterShowsAddress.
+    showBranding: posterShowsAddress(row?.tier),
     unit: row?.unit ?? "inr",
     noPhoto: isNoPhotoStyle(row?.noPhoto) ? row.noPhoto : "initials",
     teamBadge: isTeamBadge(row?.teamBadge) ? row.teamBadge : DEFAULT_TEAM_BADGE,
@@ -524,6 +522,7 @@ async function playerPosterFrom(
               await db
                 .select({
                   name: teams.name,
+                  shortName: teams.shortName,
                   logoKey: teams.logoUrl,
                   colour: teams.primaryColor,
                 })
@@ -585,6 +584,7 @@ async function playerPosterFrom(
         lotNumber: lot?.lotNumber ?? null,
         jerseyNumber: row.jerseyNumber,
         teamName: outcome === "pool" ? null : (team?.name ?? null),
+        teamShortName: team?.shortName ?? null,
         teamCrestKey: team?.logoKey ?? null,
         teamColor:
           teamId === null || team === undefined
@@ -634,6 +634,7 @@ async function playerPosterFrom(
       outcome: read.outcome,
       pricePaise: read.pricePaise,
       teamName: read.teamName,
+      teamShortName: read.teamShortName,
       teamCrestUrl,
       teamColor: read.teamColor,
       competitionName: gated.competition.name,
@@ -1139,6 +1140,7 @@ async function topBuysPosterFrom(
                 price: registrations.offlinePrice,
                 teamId: teams.id,
                 teamName: teams.name,
+                teamShortName: teams.shortName,
                 teamColor: teams.primaryColor,
                 teamCrestKey: teams.logoUrl,
               })
@@ -1166,6 +1168,7 @@ async function topBuysPosterFrom(
                 price: lots.soldPrice,
                 teamId: teams.id,
                 teamName: teams.name,
+                teamShortName: teams.shortName,
                 teamColor: teams.primaryColor,
                 teamCrestKey: teams.logoUrl,
               })
@@ -1230,6 +1233,7 @@ async function topBuysPosterFrom(
         photoUrl: photos[index] ?? null,
         pricePaise: row.price ?? 0,
         teamName: row.teamName,
+        teamShortName: row.teamShortName,
         teamColor: row.teamColor,
         teamCrestUrl: crests[index] ?? null,
       })),

@@ -35,7 +35,7 @@ export function HandoverAccept({ token }: { token: string }) {
     <main className="score-home">
       <h1>Take over scoring</h1>
       <p>
-        Sign in with an account authorised to score this match. The current scorer’s link expires
+        Sign in with an account authorized to score this match. The current scorer’s link expires
         after ten minutes and can be used once.
       </p>
       {error && <p role="alert">{error}</p>}

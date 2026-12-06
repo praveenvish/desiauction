@@ -5,6 +5,7 @@ import type {
 import { can } from "../entitlements";
 import { sponsorDetails } from "./sponsor";
 import { sportPack } from "@desiauction/core";
+import { parseSeasonScoringRules } from "@desiauction/core/scoring";
 import {
   competitions,
   fixtures,
@@ -35,6 +36,8 @@ export interface PublicPageFacts {
   slug: string;
   season: string;
   kickoffAt: string | null;
+  /** The season's public delay (`publicDelaySeconds`): how far behind the ground the page runs (UX-Q5). */
+  delaySeconds?: number;
   venue: string | null;
   hasMatch: boolean;
   proof: PublicAccessProof;
@@ -186,6 +189,7 @@ export async function publicPage(
     slug: fixture.slug,
     season: fixture.season,
     kickoffAt: fixture.kickoffAt,
+    delaySeconds: parseSeasonScoringRules(current.rules).publicDelaySeconds,
     venue: fixture.ground ?? fixture.venue,
     hasMatch: fixture.matchId !== null,
     proof,

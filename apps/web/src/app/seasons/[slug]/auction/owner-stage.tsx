@@ -181,12 +181,13 @@ export function OwnerStage({
     );
   }
 
+  const line = stance === null ? null : stateLineOf(stance, money.ledger);
   return (
     <div className="owner-stage" data-has-paddle={stance === null ? "false" : "true"}>
       <section className="owner-standing" aria-label="The bidding">
         <LotPrice basePrice={lot.basePrice} bid={bid} teams={teams} />
-        {stance !== null ? (
-          <OwnerStateLine line={stateLineOf(stance, money.ledger)} reason={stance.reason} />
+        {stance !== null && line !== null ? (
+          <OwnerStateLine line={line} reason={stance.reason} />
         ) : null}
         {/* WR-1: the plan's line sits under the sentence, never above it. */}
         {stance !== null && plan !== null ? <PlanLine state={plan} names={planNames} /> : null}
@@ -203,6 +204,7 @@ export function OwnerStage({
           sending={sending ?? busy}
           onBid={onBid}
           plan={plan}
+          standing={line ?? undefined}
         />
       ) : null}
     </div>

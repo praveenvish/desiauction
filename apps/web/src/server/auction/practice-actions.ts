@@ -329,7 +329,7 @@ export async function startPracticeAction(
 ): Promise<PracticeActionResult> {
   const gate = await manageGate(slug);
   if (gate === null) {
-    return { ok: false, error: "Only the season's organisers can run a practice." };
+    return { ok: false, error: "Only the season's organizers can run a practice." };
   }
   if (!isPracticeSquadSize(perTeam)) {
     return { ok: false, error: "Pick 2 or 3 players per team." };
@@ -341,7 +341,7 @@ export async function startPracticeAction(
 export async function endPracticeAction(slug: string): Promise<PracticeActionResult> {
   const gate = await manageGate(slug, true);
   if (gate === null) {
-    return { ok: false, error: "Only the season's organisers can end a practice." };
+    return { ok: false, error: "Only the season's organizers can end a practice." };
   }
   const practice = await inOrg(gate.personId, gate.competition, (db) =>
     practiceOf(db, gate.competition.id),
@@ -383,7 +383,7 @@ export async function endPracticeCommandAction(
 export async function runPracticeAgainAction(slug: string): Promise<PracticeActionResult> {
   const gate = await manageGate(slug);
   if (gate === null) {
-    return { ok: false, error: "Only the season's organisers can run a practice." };
+    return { ok: false, error: "Only the season's organizers can run a practice." };
   }
   const practice = await inOrg(gate.personId, gate.competition, (db) =>
     practiceOf(db, gate.competition.id),

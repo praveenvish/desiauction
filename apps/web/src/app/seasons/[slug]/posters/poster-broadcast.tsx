@@ -27,6 +27,7 @@ import {
   LABEL,
   NIGHT,
   Portrait,
+  fitText,
   fitSize,
   monogramFor,
   splitPrice,
@@ -412,6 +413,19 @@ function ListRow({
     Math.round(height * 0.24),
   );
   const subSize = Math.max(10, Math.round(height * 0.15));
+  // A long team name is cut to the row, never run under the figure (UX-08).
+  // Spaced caps run wide, hence the pessimistic 0.7 of the room.
+  const subText =
+    sub === null
+      ? null
+      : fitText(
+          sub,
+          (room - leadWidth - figureRoom - height * 0.2) * 0.7,
+          subSize,
+          subSize,
+          subSize,
+          1,
+        ).text;
   return (
     <div
       style={{
@@ -462,7 +476,7 @@ function ListRow({
               />
             )}
             <Spaced
-              text={sub}
+              text={subText ?? sub}
               size={subSize}
               color={withAlpha("#FFFFFF", 0.55)}
               style={{
@@ -818,9 +832,25 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
   const priceWord = model.outcome === "pool" ? "BASE" : null;
   const barLabel = model.teamName === null ? null : VERDICT[model.outcome];
   const barLine = model.teamName ?? model.outcomeLine ?? VERDICT[model.outcome];
-  const nameSize = fitSize(model.name, room - L.pad, L.name, Math.round(L.name * 0.5));
+  const nameRoom = room - L.pad;
+  const nameFit = fitText(
+    model.name,
+    nameRoom,
+    L.name,
+    Math.round(L.name * 0.6),
+    Math.round(L.name * 0.4),
+  );
+  const nameSize = nameFit.size;
   const priceRoom =
     price === null ? 0 : estimateTextWidth(price, L.price) + (priceWord === null ? 0 : L.price);
+  const barRoom = room - priceRoom - L.pad * 1.4;
+  const bar = fitText(
+    barLine,
+    barRoom,
+    Math.round(L.bar * 0.36),
+    Math.round(L.bar * 0.24),
+    Math.round(L.bar * 0.18),
+  );
   const sub = [model.roleLine.toUpperCase(), model.lotLabel]
     .filter((part): part is string => part !== null && part !== "")
     .join("  ·  ");
@@ -850,7 +880,7 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
           L={{ ...SPLIT[options.size], kicker: L.kicker }}
           tones={tones}
           crest={model.teamName === null ? model.competitionLogoUrl : model.teamCrestUrl}
-          monogram={monogramFor(model.teamName ?? model.competitionName)}
+          monogram={model.teamMonogram ?? monogramFor(model.competitionName)}
           text={`${model.competitionName.toUpperCase()} · AUCTION`}
           team={model.teamName !== null}
         />
@@ -893,13 +923,14 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
             <div
               style={{
                 display: "flex",
+                width: nameRoom,
                 fontFamily: FACE,
                 fontSize: nameSize,
                 lineHeight: 1.12,
                 color: "#0B0B0B",
               }}
             >
-              {model.name}
+              {nameFit.text}
             </div>
             {sub === "" ? null : (
               <Spaced
@@ -914,8 +945,10 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              height: L.bar,
-              padding: `0 ${String(Math.round(L.pad * 0.5))}px`,
+              // At least the bar; a team name on two lines makes it taller
+              // rather than spilling over the name card (UX-08).
+              minHeight: L.bar,
+              padding: `${String(Math.round(L.bar * 0.12))}px ${String(Math.round(L.pad * 0.5))}px`,
               backgroundImage: `linear-gradient(90deg, ${tones.shade}, ${INK})`,
               borderLeft: `${String(Math.round(L.pad * 0.2))}px solid ${tones.base}`,
             }}
@@ -932,18 +965,14 @@ export function renderBroadcastPlayer(model: PlayerPoster, options: PosterRender
               <div
                 style={{
                   display: "flex",
+                  width: barRoom,
                   fontFamily: FACE,
-                  fontSize: fitSize(
-                    barLine,
-                    room - priceRoom - L.pad * 1.4,
-                    Math.round(L.bar * 0.36),
-                    Math.round(L.bar * 0.2),
-                  ),
+                  fontSize: bar.size,
                   lineHeight: 1.15,
                   color: "#FFFFFF",
                 }}
               >
-                {barLine}
+                {bar.text}
               </div>
             </div>
             {price === null ? null : (

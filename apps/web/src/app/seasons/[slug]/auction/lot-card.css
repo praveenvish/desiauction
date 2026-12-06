@@ -317,11 +317,15 @@
   height: 26px;
 }
 
+/* Two lines before it gives way: on a 360px phone one line cut the leader to
+   "Mumbai M…", and who leads is the half of the row an owner reads (UX-07). */
 .owner-price-team {
+  display: -webkit-box;
   overflow: hidden;
   max-width: 18ch;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .owner-price-leader--none {

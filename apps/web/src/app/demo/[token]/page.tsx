@@ -42,7 +42,7 @@ export default async function DemoBookingPage({ params }: { params: Promise<{ to
   if (booking.cancelledAt !== null) {
     return (
       <main className="content-page content-narrow">
-        <h1>This demo is cancelled</h1>
+        <h1>This demo is canceled</h1>
         <p className="content-lead demo-cancelled">
           The call on {whenWords(booking.slotStart)} was called off
           {booking.cancelledBy === "organizer" ? " by us" : ""}, and nobody will ring.

@@ -134,7 +134,7 @@ export function StatusRibbon({
     !room || snapshot === null || snapshot.lotsTotal === 0
       ? null
       : lot !== null
-        ? `Lot ${String(Math.min(snapshot.lotsResolved + 1, snapshot.lotsTotal))} of ${String(snapshot.lotsTotal)}`
+        ? `Player ${String(Math.min(snapshot.lotsResolved + 1, snapshot.lotsTotal))} of ${String(snapshot.lotsTotal)}`
         : `${String(snapshot.lotsResolved)} of ${String(snapshot.lotsTotal)} done`;
   return (
     // `role="status"` makes the whole strip a polite live region, which is what
@@ -247,9 +247,21 @@ export function StatusRibbon({
             {connectionLabel(connection, offline)}
           </Badge>
         )}
+        {/* Only the team name gives way on a narrow strip: the paddle number is
+            how the owner checks which paddle they hold, so it never ellipsises.
+            The cell is positioned so its ear-only gap stays inside it: unclipped,
+            that span sat where the untruncated name would end and widened the
+            whole page, pushing the pinned Bid button off a 360px phone (UX-01). */}
         {viewer !== undefined ? (
           <span className="ribbon-viewer" data-testid="ribbon-viewer">
-            {"label" in viewer ? viewer.label : `${viewer.teamName} · ${viewer.paddleNumber}`}
+            {"label" in viewer ? (
+              <span className="ribbon-viewer-team">{viewer.label}</span>
+            ) : (
+              <>
+                <span className="ribbon-viewer-team">{viewer.teamName}</span>
+                <span className="ribbon-viewer-paddle">{` · ${viewer.paddleNumber}`}</span>
+              </>
+            )}
             <RibbonGap />
           </span>
         ) : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { PlaceholderPhone } from "@desiauction/core";
+import type { PlaceholderPhone, RepeatedName } from "@desiauction/core";
 
 import { formatPhone } from "../../../../lib/format-phone";
 
@@ -20,6 +20,7 @@ export function ImportNotices({
   flagged,
   withoutPhone,
   withoutRole,
+  repeatedNames = [],
   realPhones,
   onRealPhones,
 }: {
@@ -33,6 +34,8 @@ export function ImportNotices({
   flagged: readonly PlaceholderPhone[];
   withoutPhone: number;
   withoutRole: number;
+  /** Names more than one row of this file shares (QA-03). */
+  repeatedNames?: readonly RepeatedName[];
   /** Numbers the organizer ticked as real — they import as phones. */
   realPhones: readonly string[];
   onRealPhones: (next: string[]) => void;
@@ -95,6 +98,33 @@ export function ImportNotices({
           They&apos;ll be added for your club only. They can still be approved and auctioned; nobody
           can sign in as them, and no messages are sent to them.
         </p>
+      ) : null}
+      {repeatedNames.length > 0 ? (
+        // QA-03: a warning, not a refusal — two real players can share a name,
+        // but a Form export often holds one person twice, and the auction would
+        // then sell them twice.
+        <div className="reg-warning import-notice" data-testid="import-repeated-names">
+          <p>
+            <strong>
+              {repeatedNames.length === 1
+                ? "One name appears more than once"
+                : `${String(repeatedNames.length)} names appear more than once`}
+            </strong>{" "}
+            in this file. Each row will be added as its own player. If any of these is the same
+            person entered twice, delete the extra row from the file before importing.
+          </p>
+          <ul className="import-notice-list">
+            {repeatedNames.map((entry) => (
+              <li key={entry.lines.join(",")}>
+                {entry.name}
+                <span className="dash-hint">
+                  {" "}
+                  · rows {entry.lines.slice(0, -1).join(", ")} and {entry.lines.at(-1)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {withoutRole > 0 ? (
         <p className="dash-hint import-notice" data-testid="import-without-role">

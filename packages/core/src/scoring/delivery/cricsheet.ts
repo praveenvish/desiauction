@@ -1161,9 +1161,10 @@ export function toCricsheet(state: MatchState, names: NameBook): object {
         ...(derived.method === "super_over"
           ? { eliminator: teamName(derived.winnerTeamId), result: "tie" }
           : {}),
-        ...(/^by \d+ runs$/.test(derived.marginText)
+        // "by 1 run" / "by 1 wicket" too (QA-N1): the margin is singular for one.
+        ...(/^by \d+ runs?$/.test(derived.marginText)
           ? { by: { runs: Number(derived.marginText.split(" ")[1]) } }
-          : /^by \d+ wickets$/.test(derived.marginText)
+          : /^by \d+ wickets?$/.test(derived.marginText)
             ? { by: { wickets: Number(derived.marginText.split(" ")[1]) } }
             : {}),
       }

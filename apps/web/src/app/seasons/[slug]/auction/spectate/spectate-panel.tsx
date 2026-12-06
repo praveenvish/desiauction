@@ -502,10 +502,10 @@ export function SpectatePanel({
                       : // The guard asks whether there is anyone left to sell,
                         // not whether the AUCTION is over.
                         (snapshot?.queue.length ?? 0) > 0
-                        ? "That lot is done. The next player is coming up."
+                        ? "That player is done. The next player is coming up."
                         : (snapshot?.lotsResolved ?? 0) > 0
                           ? "That was the last player in the queue."
-                          : "Bids appear here once a lot opens."}
+                          : "Bids appear here when the next player comes up."}
                   </p>
                 ) : (
                   <ol className="spectate-bids">

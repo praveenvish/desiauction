@@ -17,6 +17,7 @@ import { LEGAL_DOCUMENTS, legalDocument } from "./legal";
 import { legalIdentityPublished, missingLegalIdentity, type LegalIdentity } from "./company";
 import { FEATURE_GROUPS, LANDING, PRICING } from "./marketing";
 import { RELEASES } from "./releases";
+import { can, posterShowsAddress } from "../server/entitlements";
 import { HAS_CASE_STUDIES } from "./case-studies";
 import { SEARCH_INDEX, allContentLinks, searchContent } from "./search";
 import { SUPPORT } from "./support";
@@ -630,8 +631,33 @@ describe("pricing — the page may not promise a ceiling the product has no idea
    * When enforcement lands, this test should fail — and the sentence should
    * change at the same time, which is the point of pinning it.
    */
-  it("says plainly that no limit is enforced during beta", () => {
-    expect(PRICING.betaBanner).toContain("no limits enforced");
+  // Enforcement landed (packages/core/src/tiers.ts, server/entitlements.ts),
+  // and the sentence changed with it (audit PROD-04): a season set up in beta
+  // has no limit, and the one place Free applies today is said out loud.
+  it("says which seasons the limits do not apply to, and which they do", () => {
+    expect(PRICING.betaBanner).toContain("no team or player limit");
+    expect(PRICING.betaBanner).toContain("quick match");
+  });
+
+  it("lists as Pro only what the code gates behind Pro", () => {
+    const row = (label: string) => PRICING.comparison.rows.find((r) => r.label === label)?.cells;
+    // Columns are Free, Pro, Association; each cell must be what the real gate says.
+    const tiers = ["free", "pro", "association"];
+    expect(row("Venue board and broadcast overlay")).toEqual(
+      tiers.map((tier) => can({ tier }, "overlay_sponsor")),
+    );
+    expect(row("The captain’s brief before each match")).toEqual(
+      tiers.map((tier) => can({ tier }, "captain_brief")),
+    );
+    expect(row("Posters without the desiauction.in address line")).toEqual(
+      tiers.map((tier) => !posterShowsAddress(tier)),
+    );
+    expect(can({ tier: "free" }, "captain_brief")).toBe(false);
+    expect(can({ tier: "pro" }, "captain_brief")).toBe(true);
+    expect(can({ tier: "free" }, "overlay_sponsor")).toBe(true);
+    expect(posterShowsAddress("free")).toBe(true);
+    expect(posterShowsAddress("pro")).toBe(false);
+    expect(JSON.stringify(PRICING)).not.toContain("auction overlays");
   });
 
   it("still quotes the tier numbers, so the promise itself is unchanged", () => {

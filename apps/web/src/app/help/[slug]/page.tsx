@@ -34,7 +34,7 @@ export async function generateMetadata({
     return { title: "Help" };
   }
   return {
-    title: `${article.title} · Help`,
+    title: article.seoTitle ?? `${article.title} · Help`,
     description: article.summary,
     alternates: { canonical: `${env.PUBLIC_BASE_URL}/help/${slug}` },
   };

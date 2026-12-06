@@ -16,7 +16,7 @@ export const SHARED_EVENT_NAMES: Readonly<Record<string, string>> = {
   "fixture.created": "Match added",
   "fixture.start": "Match started",
   "fixture.complete": "Match finished",
-  "fixture.cancel": "Match cancelled",
+  "fixture.cancel": "Match canceled",
   "fixture.rescheduled": "Match moved",
   "fixture.result.recorded": "Result entered",
   "fixture.result_recorded": "Result entered",

@@ -303,12 +303,12 @@ export const SPORT_PAGES: readonly SportPage[] = [
     title: "Basketball league auction",
     headline: "Auction players for your basketball league",
     description:
-      "Run a player auction for your basketball league: guards, forwards and centres, live bidding from phones, and a table that scores a loss the FIBA way.",
-    lede: "Guards, forwards, centres — register players by position, build five-a-side rosters on auction night, and run a season whose table scores games the way basketball does.",
+      "Run a player auction for your basketball league: guards, forwards and centers, live bidding from phones, and a table that scores a loss the FIBA way.",
+    lede: "Guards, forwards, centers — register players by position, build five-a-side rosters on auction night, and run a season whose table scores games the way basketball does.",
     angles: [
       {
-        title: "Guards, forwards, centres",
-        body: "Players register by position and it shows on their auction card, so an owner knows whether the next lot is the centre they still need.",
+        title: "Guards, forwards, centers",
+        body: "Players register by position and it shows on their auction card, so an owner knows whether the next lot is the center they still need.",
       },
       {
         title: "A loss still scores",

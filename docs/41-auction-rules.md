@@ -43,6 +43,7 @@ Accepted → `bid.placed` event appended (seq assigned), broadcast, timer extend
 - `endsAt` is engine truth, broadcast absolute (clients render drift-corrected countdowns, 51).
 - On each accepted bid: `endsAt := max(endsAt, now + timerExtension)` — **the timer never shrinks** (invariant 14; also never extends beyond `now + timerInitial`).
 - Expiry closes the lot in-engine. A durable watchdog (53) re-checks from persisted state if the engine restarts — the same idempotent close, exactly-once by seq.
+- **Deadline passed while the engine was down** (audit 2026-12 ARCH-02, founder decision D1): the restarted engine does **not** close the lot. Nobody could bid during the outage, so selling to the pre-outage leader would be a sale the room never agreed to. It pauses the auction instead (`AuctionPaused` by the engine, payload `cause: "engine_outage"`, plus `TimerHeld` banking a fresh opening window of `timerInitial`) and waits for the auctioneer; **Resume** puts the lot back on the clock with that fresh window. "While down" means: the lot was already on the clock when this engine process loaded the auction (at boot, or later if loading at boot failed), its deadline has not moved since (no bid), and that deadline falls before the load time plus a grace of 10 s (`ENGINE_OUTAGE_GRACE_MS`; an engine back 300 ms before the deadline still leaves the room no time to bid). A lot opened by the running engine, or one bid on since the restart, closes as above, unchanged.
 
 ## Close semantics
 
@@ -56,7 +57,7 @@ Atomic (ledger append + projections in one transaction):
 
 `auction.start / pause / resume / complete`, `lot.open` (order control, skip/bring-forward), `lot.close` (gavel — hold gesture, 15), `lot.reopen` (undo). All capability-checked (36), all ledger events, all audited.
 
-**Undo (`lot.reopen`)** — the highest-friction action (28 ladder 4): allowed until the next lot opens; appends compensating events (purchase reversal, purse restoration) — never deletes (invariant 10); reopened lot returns to `OnBlock` with prior bids voided-but-visible in history; requires `tournament:override`.
+**Undo (`lot.reopen`)** — the highest-friction action (28 ladder 4): allowed until the next lot opens; appends compensating events (purchase reversal, purse restoration) — never deletes (invariant 10); reopened lot returns to `OnBlock` with prior bids voided-but-visible in history and is **held in the same step** (`LotReopened` + `LotHeld` in one transaction, audit 2026-12 QA-02), so no clock runs until the conductor deliberately runs it again (requeue, then open); requires `tournament:override`.
 
 ## Manual conduct mode (degraded/hall-auction mode)
 

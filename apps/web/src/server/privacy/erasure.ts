@@ -55,7 +55,8 @@ import { storage } from "../media";
  * WHAT IS ANONYMIZED (shared records keep their shape, lose the person):
  *   `people` — name, phone, email and photo emptied, `erased_at` stamped;
  *   `registrations` — the self-declared profile on each entry (date of birth,
- *   father's name, kit sizes, jersey, playing styles, sport attributes) and the
+ *   father's name, the contact number typed on it, kit sizes, jersey, playing
+ *   styles, sport attributes) and the
  *   organizer's free-text note about them. Role, status, team and fee amounts
  *   stay: they are the club's record of a season, not facts about a person.
  *   `problem_reports` — the report is about the platform and stays; its reply
@@ -243,6 +244,9 @@ export async function executeErasure(input: {
         .set({
           dateOfBirth: null,
           fatherName: null,
+          // The mobile number they typed on the entry while phone codes were
+          // off (0129) — theirs, unverified, and nothing the season's record needs.
+          contactPhone: null,
           // Where their Form photo sits in the club's Drive (0092).
           photoDriveId: null,
           jerseyName: null,

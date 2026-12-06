@@ -20,14 +20,16 @@ const PHASE_TITLE: Record<CeremonyState["phase"], string> = {
   idle: "",
   opening: "ON THE BLOCK",
   bid: "CURRENT BID",
-  extension: "ANTI-SNIPE — TIME EXTENDED",
-  hold: "LOT FROZEN",
+  // CONT-07: the hall reads these. Plain words, never engine jargon, and
+  // never "unsold" on a public screen (help: a player "passes for now").
+  extension: "LAST-SECOND BID — CLOCK EXTENDED",
+  hold: "PAUSED FOR THE AUCTIONEER",
   sold: "SOLD",
-  unsold: "UNSOLD",
+  unsold: "PASSED",
   withdrawn: "WITHDRAWN",
   reopened: "UNDONE — BACK ON THE BLOCK",
   paused: "AUCTION PAUSED",
-  recovered: "ENGINE RECOVERED — STATE VERIFIED",
+  recovered: "BACK ON — NOTHING WAS LOST",
   completed: "AUCTION COMPLETE",
 };
 
@@ -42,10 +44,52 @@ const PHASE_TITLE: Record<CeremonyState["phase"], string> = {
  */
 export const OUTCOME_TITLE: Record<LotOutcomeKind, string> = {
   sold: "SOLD",
-  unsold: "UNSOLD",
+  unsold: "PASSED",
   withdrawn: "WITHDRAWN",
-  held: "LOT FROZEN",
+  held: "PAUSED FOR THE AUCTIONEER",
   reopened: "BACK ON THE BLOCK",
+};
+
+/**
+ * WHO IS READING THE STAGE (audit B review).
+ *
+ * The hall — big screen, owner room, overlay, spectators — reads "player" and
+ * "PASSED". The organiser's cockpit keeps its working words: "lot" and
+ * "UNSOLD", the vocabulary of the run sheet and the results export. Same
+ * stage, same moments; only the nouns change.
+ */
+export type StageVocabulary = "hall" | "desk";
+
+/** The organiser's word for an outcome; the hall keeps OUTCOME_TITLE. */
+export const DESK_OUTCOME_TITLE: Record<LotOutcomeKind, string> = {
+  ...OUTCOME_TITLE,
+  unsold: "UNSOLD",
+};
+
+const STAGE_WORDS: Record<
+  StageVocabulary,
+  {
+    unsold: string;
+    done: string;
+    between: string;
+    next: string;
+    first: string;
+  }
+> = {
+  hall: {
+    unsold: "PASSED",
+    done: "players done",
+    between: "Between players",
+    next: "Next player coming up",
+    first: "Waiting for the auctioneer to call the first player.",
+  },
+  desk: {
+    unsold: "UNSOLD",
+    done: "lots resolved",
+    between: "Between lots",
+    next: "The next lot is coming up",
+    first: "Waiting for the auctioneer to open the first lot.",
+  },
 };
 
 /**
@@ -61,18 +105,21 @@ export function outcomeMeta(
    * once the night has ended there is none: an unsold player is simply unsold.
    */
   finished = false,
+  vocabulary: StageVocabulary = "hall",
 ): string {
   switch (outcome.kind) {
     case "sold":
       return outcome.teamName === null ? "Sold" : `to ${outcome.teamName}`;
     case "unsold":
-      return finished ? "No bids — unsold" : "No bids — back in the pool";
+      return finished
+        ? `No bids — ${vocabulary === "desk" ? "unsold" : "passed"}`
+        : "No bids — back in the pool";
     case "withdrawn":
       return "Withdrawn from the auction";
     case "held":
       return "Clock stopped for the auctioneer";
     case "reopened":
-      return "Result undone — bidding reopens";
+      return "Result undone — waiting for the auctioneer";
   }
 }
 
@@ -118,7 +165,10 @@ export function CeremonyStage({
   resolved = [],
   teams = [],
   serverStatus,
+  vocabulary = "hall",
 }: {
+  /** `desk` inside the organiser's cockpit: "lot" and "UNSOLD". */
+  vocabulary?: StageVocabulary;
   /** The season's roles, so a football night is not named in cricket. */
   roles: readonly { key: string; label: string }[];
   snapshot: AuctionSnapshot | null;
@@ -136,6 +186,7 @@ export function CeremonyStage({
   teams?: readonly TeamIdentity[];
 }) {
   const money = useMoney();
+  const words = STAGE_WORDS[vocabulary];
   const labelOf = useMemo(() => roleLabeller(roles), [roles]);
   // "Waiting for the first snapshot…" told a guest, in the product's own
   // internals, that something they have no name for has not happened. Eight
@@ -301,7 +352,11 @@ export function CeremonyStage({
           neutral ink, brisk, C-23). Every other phase keeps its title line. */}
       {ceremony.phase === "sold" || ceremony.phase === "unsold" ? (
         <p className="ceremony-title ceremony-title--stamp" data-testid="ceremony-title">
-          <SoldStamp tone={ceremony.phase} size={stampSize} />
+          <SoldStamp
+            tone={ceremony.phase}
+            size={stampSize}
+            {...(ceremony.phase === "unsold" ? { label: words.unsold } : {})}
+          />
         </p>
       ) : (
         <p className="ceremony-title" data-testid="ceremony-title">
@@ -317,7 +372,7 @@ export function CeremonyStage({
             data-testid="ceremony-progress"
           >
             {snapshot.lotsResolved}/{snapshot.lotsTotal}{" "}
-            <span className="ceremony-finished-words">lots resolved</span>
+            <span className="ceremony-finished-words">{words.done}</span>
           </p>
           {showcase.length > 0 ? (
             /* THE NIGHT'S HEADLINES — the biggest buys, by face, each ringed in
@@ -427,17 +482,19 @@ export function CeremonyStage({
             {/* The buyer is already named in display type above on a sale;
                 repeating "to Strikers" here said it twice. The queue position
                 is the fact that line has left to give. */}
-            {outcome.kind === "sold" ? outcome.lotNumber : outcomeMeta(outcome, finished)}
+            {outcome.kind === "sold"
+              ? outcome.lotNumber
+              : outcomeMeta(outcome, finished, vocabulary)}
           </p>
         </div>
       ) : (
         <div className="ceremony-lot ceremony-waiting">
           <span className="ceremony-waiting-dot" aria-hidden />
           <p className="ceremony-waiting-title">
-            {snapshot.lotsResolved === 0 ? "Ready" : "Between lots"}
+            {snapshot.lotsResolved === 0 ? "Ready" : words.between}
           </p>
           <p className="ceremony-meta" data-testid="ceremony-progress">
-            {snapshot.lotsResolved}/{snapshot.lotsTotal} lots resolved
+            {snapshot.lotsResolved}/{snapshot.lotsTotal} {words.done}
           </p>
           <p className="ceremony-waiting-hint">
             {/* This read "0 players in the queue" on the pre-auction stage —
@@ -450,8 +507,8 @@ export function CeremonyStage({
                 ? `Doors open. ${String(snapshot.lotsTotal)} ${
                     snapshot.lotsTotal === 1 ? "player goes" : "players go"
                   } under the hammer tonight.`
-                : "Waiting for the auctioneer to open the first lot."
-              : "The next lot is coming up"}
+                : words.first
+              : words.next}
           </p>
         </div>
       )}

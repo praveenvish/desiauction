@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { adminCanManagePeople, adminUsers } from "../../../server/admin/actions";
 import { platformAdminPageGate } from "../../../server/admin/authz";
-import { InvitePerson } from "./person-actions";
+import { ClearSignInLimit, InvitePerson } from "./person-actions";
 import { ROLE_OPTIONS } from "./role-options";
 import { UsersPanel } from "./users-panel";
 import "../../seasons/seasons.css";
@@ -14,7 +14,8 @@ export const metadata = { title: "People · Platform admin" };
 
 /**
  * PX-9 §3 / AC-1.2 — People. Gate first, then stream. Read for every admin;
- * a superadmin also gets Invite here and the controls on each person's page.
+ * a superadmin also gets Invite and "Clear sign-in code limit" (SEC-Q4) here,
+ * and the controls on each person's page.
  */
 export default async function AdminUsersPage({
   searchParams,
@@ -72,7 +73,16 @@ async function Directory({
     <UsersPanel
       directory={directory}
       paged={after !== undefined}
-      {...(canManage ? { invite: <InvitePerson options={ROLE_OPTIONS} /> } : {})}
+      {...(canManage
+        ? {
+            invite: (
+              <>
+                <InvitePerson options={ROLE_OPTIONS} />
+                <ClearSignInLimit />
+              </>
+            ),
+          }
+        : {})}
     />
   );
 }

@@ -5,6 +5,7 @@ import { DISPLAY } from "./poster-fonts";
 import {
   BrandLockup,
   PosterShield,
+  badgeScale,
   drawsShield,
   shown,
   vis,
@@ -231,7 +232,7 @@ export function Coin({
         color: labelColour,
         fontFamily: DISPLAY,
         fontWeight: 800,
-        fontSize: Math.round(size * 0.36),
+        fontSize: Math.round(size * 0.36 * badgeScale(label)),
         backgroundImage: `radial-gradient(circle at 32% 24%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0) 42%), radial-gradient(circle at 50% 50%, ${colour} 58%, ${mix(colour, "#000000", 0.45)} 100%)`,
         boxShadow: `inset 0 ${String(Math.max(1, Math.round(size / 40)))}px 0 rgba(255,255,255,0.35), inset 0 -${String(Math.round(size / 14))}px ${String(Math.round(size / 8))}px rgba(0,0,0,0.35), 0 ${String(Math.round(size / 7))}px ${String(Math.round(size / 3))}px rgba(0,0,0,0.45)`,
         ...vis(ctx, layer),

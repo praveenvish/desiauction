@@ -24,6 +24,7 @@ import {
   type ImportFieldOption,
   type CsvRowError,
   type PlaceholderPhone,
+  type RepeatedName,
   type DateOrder,
   type DetectedMapping,
   type ImportPolicy,
@@ -48,7 +49,7 @@ import {
   withTenantDb,
   type Db,
 } from "@desiauction/db";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isNoPhotoStyle, isTeamBadge } from "@desiauction/ui";
@@ -134,6 +135,9 @@ import {
 import { playerDeskContext, type PlayerDeskContext } from "./player-desk";
 import { parseWhatsAppLanguage } from "../../lib/whatsapp-consent";
 import { setWhatsappOptIn } from "../messaging/whatsapp";
+import { can } from "../orgs/authz";
+import { mailerConfigured } from "@desiauction/messaging/mail-provider-config";
+import type { NoticePlan } from "../../lib/decision-notice";
 import type { ExportRows } from "../../lib/export-columns";
 import { captainLockRefusal } from "./captain-lock";
 import { captainRefusalMessage, marksFreezeWithRoster, squadMarksIn } from "./roster-lock";
@@ -157,6 +161,7 @@ import { parseIstLocal } from "../../lib/ist-time";
 import { notifyFirstRegistration } from "../orgs/organizer-notify";
 import { notifyAuctionSchedule } from "./auction-schedule-notify";
 import { notifyDecision, notifyRegistrationReceived } from "./registration-notify";
+import { decidedPeople, planDecisionNotices } from "./decision-plan";
 import { seasonOverview, type SeasonOverview } from "./season-overview";
 import { teamsWorkspace, workspaceSightFor, type TeamsWorkspace } from "./team-workspace";
 import {
@@ -399,6 +404,12 @@ export interface SeasonOverviewView extends SeasonOverview {
     canSeeMoney: boolean;
     /** `settlement.view` — whether /seasons/[slug]/money will actually open. */
     canSettle: boolean;
+    /**
+     * `grant.issue` on the club (its owner): the person who can hand the
+     * money role to themselves, and so must not be told to "ask an owner"
+     * (PROD-08).
+     */
+    canGrantMoney: boolean;
   };
   /** What still stands between this season and a public page (DA-12). */
   publishBlockers: PublishBlocker[];
@@ -447,10 +458,11 @@ export async function seasonOverviewView(slug: string): Promise<SeasonOverviewVi
   }
   const scope = { orgId: competition.orgId, competitionId: competition.id };
   return inCompetitionOrg(session.personId, competition, async (db) => {
-    const [canManage, canReview, canSettle] = await Promise.all([
+    const [canManage, canReview, canSettle, canGrantMoney] = await Promise.all([
       canCompetition(db, session.personId, scope, "competition.manage"),
       canCompetition(db, session.personId, scope, "registration.review"),
       canSettlement(db, session.personId, competition.orgId, "settlement.view"),
+      can(db, session.personId, { scopeType: "org", scopeId: competition.orgId }, "grant.issue"),
     ]);
     // DA-13: money sight is decided BEFORE the read, and the read obeys it.
     // Running the season is money authority over the season's own auction
@@ -480,6 +492,7 @@ export async function seasonOverviewView(slug: string): Promise<SeasonOverviewVi
         canReview,
         canSeeMoney,
         canSettle: canSettle && competition.auctionUnit === "inr",
+        canGrantMoney,
       },
       publishBlockers:
         hold === null
@@ -1088,7 +1101,7 @@ export async function triageRegistrationAction(
   reason?: string,
   /** Organizer-only. Never reaches the player — invariant 6. */
   note?: string,
-): Promise<{ ok: boolean; error?: string; notifying?: number }> {
+): Promise<{ ok: boolean; error?: string; notice?: NoticePlan }> {
   const gate = await reviewGate(slug);
   if (!gate.ok) {
     return { ok: false, error: gate.error };
@@ -1121,7 +1134,7 @@ export async function triageRegistrationAction(
             : "That action isn't available for this registration.",
     };
   }
-  return { ok: true, notifying: await notifyLater(gate, [registrationId], event) };
+  return { ok: true, notice: await notifyLater(gate, [registrationId], event) };
 }
 
 /**
@@ -1136,28 +1149,30 @@ export async function triageRegistrationAction(
  *
  * Honesty is kept where it can be read: every outcome (sent, failed,
  * suppressed) is still written to the registration's timeline by
- * `notifyDecision`, and the count returned here is how many people we are
- * about to text, never a claim that they were reached.
+ * `notifyDecision`, and the plan returned here is which channel the queue will
+ * use for each person, never a claim that they were reached.
  *
- * Only people WITH a phone count: a club-only player (0104) has none, and an
- * email-only account cannot be texted either — the outbox suppresses both, so
- * a toast saying "SMS on its way" for them was a promise nothing would keep.
+ * PROD-06: it used to count everyone with a phone as "SMS on its way", while
+ * production has no SMS gateway — only an email went, if anything. Now each
+ * person is counted by the outbox's own decision (`planDecisionNotices`, which
+ * asks the drain's gate); nobody reached is counted too, so the toast can say
+ * "tell them yourself".
  */
 async function notifyLater(
   gate: { personId: string; competition: CompetitionSummary },
   registrationIds: readonly string[],
   event: RegistrationEvent,
-): Promise<number> {
+): Promise<NoticePlan> {
   if (registrationIds.length === 0 || event.type === "submit") {
-    return 0;
+    return { whatsapp: 0, sms: 0, email: 0, unreachable: 0 };
   }
-  const textable = await inCompetitionOrg(gate.personId, gate.competition, async (db) => {
-    const rows = await db
-      .select({ id: registrations.id })
-      .from(registrations)
-      .innerJoin(people, eq(people.id, registrations.personId))
-      .where(and(inArray(registrations.id, [...registrationIds]), isNotNull(people.phone)));
-    return rows.length;
+  const decided = await inCompetitionOrg(gate.personId, gate.competition, (db) =>
+    decidedPeople(db, registrationIds),
+  );
+  const plan = await planDecisionNotices(decided, {
+    orgId: gate.competition.orgId,
+    event: event.type,
+    mailerReady: mailerConfigured(env),
   });
   after(async () => {
     const notice = await notifyAffected(gate, registrationIds, event);
@@ -1173,7 +1188,7 @@ async function notifyLater(
       );
     }
   });
-  return textable;
+  return plan;
 }
 
 /**
@@ -1250,8 +1265,8 @@ export async function bulkTriageAction(
   ok: boolean;
   applied?: number;
   skipped?: number;
-  /** How many people will be texted — see `notifyLater`. */
-  notifying?: number;
+  /** Who will hear, and by which channel — see `notifyLater`. */
+  notice?: NoticePlan;
   error?: string;
 }> {
   const gate = await reviewGate(slug);
@@ -1276,7 +1291,7 @@ export async function bulkTriageAction(
     ok: true,
     applied: result.applied.length,
     skipped: result.skipped.length,
-    notifying: await notifyLater(gate, result.applied, event),
+    notice: await notifyLater(gate, result.applied, event),
   };
 }
 
@@ -1450,8 +1465,11 @@ export async function withdrawMyRegistrationAction(
 export interface SubmitRegistrationResult {
   error?: string;
   done?: boolean;
-  /** The player already has a live registration here — another device got there first. */
-  code?: "already_registered";
+  /**
+   * `already_registered`: another device got there first. `invalid_contact_phone`:
+   * the number typed on the Mobile step was refused — the form goes back there.
+   */
+  code?: "already_registered" | "invalid_contact_phone";
 }
 
 export async function submitRegistrationAction(
@@ -1581,15 +1599,32 @@ export async function submitRegistrationAction(
           undefined,
           profile,
           source,
+          // Only read when the account has no number AND the server's own
+          // environment says phone codes are off — see `submitRegistration`.
+          formString(formData, "contactPhone"),
         );
         if (entered.ok) {
+          /*
+           * What the registration actually holds, read back in the same
+           * transaction: a number typed on it (0129) is unverified and never
+           * texted, so neither an SMS consent nor a WhatsApp opt-in may be
+           * recorded on its strength. The WhatsApp tick is hidden in that
+           * mode; a request that sends it anyway is ignored here.
+           */
+          const [held] = await db
+            .select({ accountPhone: people.phone, contactPhone: registrations.contactPhone })
+            .from(registrations)
+            .innerJoin(people, eq(people.id, registrations.personId))
+            .where(eq(registrations.id, entered.registrationId))
+            .limit(1);
           await recordRegistrationConsents(db, {
             personId: session.personId,
             slug,
             publicationWording: consentText === "" ? null : consentText,
             guardian: minor ? { name: guardianName, wording: guardianWording || null } : null,
+            textable: held?.contactPhone == null,
           });
-          if (whatsappOptIn) {
+          if (whatsappOptIn && held !== undefined && held.accountPhone !== null) {
             await setWhatsappOptIn(db, {
               personId: session.personId,
               granted: true,
@@ -1621,6 +1656,13 @@ export async function submitRegistrationAction(
       return {
         code: "already_registered",
         error: "You've already registered for this competition — check your status.",
+      };
+    }
+    if (result.reason === "invalid_contact_phone") {
+      return {
+        code: "invalid_contact_phone",
+        error:
+          "Enter your own mobile number — 10 digits starting 6–9 — so the organizer can reach you.",
       };
     }
     return {
@@ -1748,6 +1790,8 @@ async function recordRegistrationConsents(
     slug: string;
     publicationWording: string | null;
     guardian: { name: string; wording: string | null } | null;
+    /** False when the number is one typed on the registration (0129): no SMS consent. */
+    textable: boolean;
   },
 ): Promise<void> {
   await recordConsent(db, {
@@ -1757,16 +1801,18 @@ async function recordRegistrationConsents(
     source: "registration",
     evidence: { competition: input.slug, wording: input.publicationWording },
   });
-  await recordConsent(db, {
-    personId: input.personId,
-    purpose: "sms.transactional",
-    granted: true,
-    source: "registration",
-    evidence: {
-      competition: input.slug,
-      basis: "gave a mobile number to be told the outcome of this registration",
-    },
-  });
+  if (input.textable) {
+    await recordConsent(db, {
+      personId: input.personId,
+      purpose: "sms.transactional",
+      granted: true,
+      source: "registration",
+      evidence: {
+        competition: input.slug,
+        basis: "gave a mobile number to be told the outcome of this registration",
+      },
+    });
+  }
   if (input.guardian !== null) {
     await recordConsent(db, {
       personId: input.personId,
@@ -1800,6 +1846,15 @@ export interface DashboardParams {
   page?: string;
 }
 
+/** A non-empty string argument, as a server action must be sent one (SEC-N2). */
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value !== "";
+}
+
+/** A plain object argument (the dashboards' filter params). */
+function isRecord(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 /**
  * The dashboard's filter from its URL parameters — ONE parser for the page, its
  * "select all matching" and its "export this view", so the three cannot answer
@@ -1885,6 +1940,11 @@ export async function registrationDashboard(
   slug: string,
   params: DashboardParams,
 ): Promise<RegistrationDashboard | null> {
+  // A server action is a public endpoint: a call with a missing argument is
+  // refused like any other bad request, not answered with a TypeError (SEC-N2).
+  if (!isText(slug) || !isRecord(params)) {
+    return null;
+  }
   const session = await requireSession();
   const competition = await resolveCompetitionScoped(session.personId, slug);
   if (competition === null) {
@@ -2268,6 +2328,11 @@ export async function registrationRowsAction(
   slug: string,
   registrationIds: readonly string[],
 ): Promise<{ ok: true; rows: RegistrationRow[] } | { ok: false; error: string }> {
+  // Checked before anything reads it: a missing list threw for every caller,
+  // signed in or not, ahead of the gate (SEC-N2).
+  if (!isText(slug) || !Array.isArray(registrationIds) || !registrationIds.every(isText)) {
+    return { ok: false, error: "Not available." };
+  }
   if (registrationIds.length > 200) return { ok: false, error: "Too many players at once." };
   const gate = await reviewGate(slug);
   if (!gate.ok) {
@@ -2797,6 +2862,11 @@ export interface ImportPreview {
    * organizer sees each one by name and can say "that one is real".
    */
   placeholders?: PlaceholderPhone[];
+  /**
+   * Names more than one importable row shares (QA-03) — imported as separate
+   * players, but said first, since a Form export often holds one person twice.
+   */
+  repeatedNames?: RepeatedName[];
   /** Valid players arriving with no phone at all — club-only (0104). */
   withoutPhone?: number;
   /** Valid players arriving with no role — set before approving. */
@@ -3189,6 +3259,14 @@ export async function importPreviewAction(
     errors,
     unplaced,
     placeholders: result.placeholders,
+    // Only rows that will import: a copy the stored screen refused is no
+    // longer half of a pair.
+    repeatedNames: result.repeatedNames
+      .map((entry) => ({
+        ...entry,
+        lines: entry.lines.filter((line) => screened.rows.some((row) => row.line === line)),
+      }))
+      .filter((entry) => entry.lines.length > 1),
     withoutPhone: screened.rows.filter((row) => row.phone === null).length,
     withoutRole: screened.rows.filter((row) => row.role === "").length,
     photoLinks: screened.rows.filter((row) => row.photoDriveId !== null).length,

@@ -180,11 +180,11 @@ export async function homeResponsibilities(
         : result.state === "waiting"
           ? "Your team has responded. An unresolved review remains; you do not need to repeat that response."
           : result.state === "resolved"
-            ? "An authorised review has resolved this revision. You can still inspect the result."
+            ? "An authorized review has resolved this revision. You can still inspect the result."
             : "An eligible manager's response is recorded for your team and this revision. You can still review it.",
       action: "Review the result",
       href: result.href,
-      completion: "A linked team response or authorised resolution exists for this exact revision.",
+      completion: "A linked team response or authorized resolution exists for this exact revision.",
       retention: "server",
     });
   }
@@ -210,7 +210,7 @@ export async function homeResponsibilities(
             context: org.name,
             explanation: actionable
               ? "This recorded settlement case needs attention. Open it to see the actions available to you."
-              : "This case needs an authorised officer or collector. You can inspect the permitted case status.",
+              : "This case needs an authorized officer or collector. You can inspect the permitted case status.",
             action: "Open settlement case",
             href: `/seasons/${row.competitionSlug}/money/case/${row.caseId}`,
             completion: "Accepted audited case state resolves its current exception.",

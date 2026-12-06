@@ -21,7 +21,7 @@
 - [ ] `pnpm --filter @desiauction/engine perf:scale` sanity-run if the pool exceeds 500 lots.
 
 **T−1 hour**
-- [ ] Engine `/healthz` returns 200 (`db: ok`, `watchdog: ok`).
+- [ ] Engine `/readyz` returns 200 (`db: ok`, `watchdog: ok`). `/healthz` answers only `watchdog` — it is liveness and deliberately ignores the database.
 - [ ] `QueueLots` **now, before opening** — at 2 500 lots this occupies the command queue for ~5 s (see [PERFORMANCE](PERFORMANCE.md) §6).
 - [ ] Owners claim paddles (`ClaimPaddle`). Confirm paddle count ≥ 2 (the open guard).
 - [ ] Diagnostics: `halted: null`, `queueDepth: 0`, watchdog `stalled: false`.
@@ -40,6 +40,11 @@
 
 ## 2 · Engine startup
 
+**Production:** the engine is a container in the Compose stack on the host;
+seeing it, reading its log and restarting it are in
+[AUCTION_NIGHT](../operations/AUCTION_NIGHT.md). The commands below are for a
+**local** checkout only:
+
 ```bash
 docker compose up -d db
 pnpm --filter @desiauction/engine db:migrate      # idempotent; safe to re-run
@@ -47,8 +52,10 @@ pnpm --filter @desiauction/engine dev             # or: node dist/index.mjs
 ```
 
 The engine binds `PORT` (default 4000) and requires `ENGINE_SECRET` and
-`DATABASE_URL`. It **replays every auction it touches from the log on first
-access** — startup does no eager work and holds no state that survives a restart.
+`DATABASE_URL`. It **replays every auction from the log** — at boot it
+rehydrates every `live` or `paused` auction so their clocks resume
+(`apps/engine/src/index.ts`), and any other auction on first access. It holds no
+state that survives a restart.
 
 **A dead process is safer than a lying one.** Unhandled rejections and uncaught
 exceptions call `die()`: log, flush Sentry, `exit(1)`. Restart it; it recovers.

@@ -178,7 +178,7 @@ export async function appendScoringEvents(
   const authority = await authorityKind(db, actorId, fixture);
   if (!authority) return { ok: false, error: "forbidden", message: "You cannot score this match." };
   if (input.events.some((event) => event.type === "match_voided") && authority !== "a")
-    return { ok: false, error: "forbidden", message: "Only an organiser can void the match." };
+    return { ok: false, error: "forbidden", message: "Only an organizer can void the match." };
   // F09: once finished, a correction comes from the scorer who finished the
   // match or from an organiser — never from whoever holds the claim since.
   let correctsFinished = authority === "a";

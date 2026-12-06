@@ -8,8 +8,9 @@
 #   migrator grants        assert the five runtime roles still match the manifest
 #   migrator preflight     cross-service production env check over /env/*.env
 #
-# DATABASE_URL (migrator.env) is the database OWNER. DEPLOY_ANYWAY=1 is passed
-# through to live-window by the deploy job only when the operator ticked it.
+# DATABASE_URL (migrator.env) is the database OWNER. DEPLOY_ANYWAY=1 and
+# DEPLOY_DESPITE_UNANNOUNCED=1 are passed through to live-window by the deploy
+# job only when the operator ticked the matching input.
 set -eu
 cd /repo
 

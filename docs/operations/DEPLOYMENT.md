@@ -37,6 +37,13 @@ each with its own database, object store and secrets — beside a shared layer
 | Deploy-time DB work | `migrator` (profile `ops`) | `ops/deploy/migrator/` | freeze, migrate, grants, preflight — on the host |
 | Watchdog + alerts | `autoheal`; Grafana-provisioned rules (shared host layer) | `ops/platform/` | webhook to `ALERT_WEBHOOK_URL` |
 
+**Never serve people from `next dev`** — not over a tunnel, a LAN demo or a
+staging box (audit SEC-S1). Its pages carry React's debug rows with the raw
+result of every query, including names, dates of birth and photo keys the page
+itself hides. The dev scripts bind to `127.0.0.1` for that reason; a demo runs
+from `next build && next start` (`pnpm --filter @desiauction/web preview`) or a
+real deploy.
+
 Postgres is BUILT rather than pulled: `archive_command` runs inside the database
 container and `postgres:17-alpine` has no pgbackrest, so every WAL segment failed
 and the disk would have filled until writes stopped. See `ops/deploy/README.md`.
@@ -85,8 +92,10 @@ when an organizer publishes or unpublishes them.
 
 **The first deploy onto an empty database** passes the freeze on its own: an
 unmigrated database has no `auctions` table, which the check reads as "nothing
-can be live" (any other error is still a refusal). Create the four roles
-(below) after that first migrate, then re-run the deploy so `grants` passes.
+can be live" (any other error is still a refusal). The deploy then creates
+the five runtime roles itself (`migrator roles`, between migrate and grants:
+`ops/deploy/migrator/run.sh`, passwords read from the service env files), so
+there is no hand step and no re-run.
 
 ### Required status checks (branch protection — set by hand)
 
@@ -97,8 +106,11 @@ these checks, by the names GitHub shows for them:
 - `quality`
 - `integration`
 - `e2e`
-- `image (web)`, `image (engine)`, `image (finops-runner)`, `image (migrator)`,
-  `image (db)`
+- `image (web)`, `image (engine)`, `image (live)`, `image (finops-runner)`,
+  `image (migrator)`, `image (db)` — each one now also boots its image and
+  waits for it to be ready (`scripts/ci-boot-image.sh`). `image (live)` was
+  missing from the protected list as of December 2026 (audit OPS-09); adding it
+  is a GitHub setting only the founder can change.
 - `secrets-scan`
 - `pr-title`
 
@@ -191,9 +203,11 @@ for validation; `.env.example` documents, it does not enforce.
 | `RAZORPAY_KEY_SECRET` | web | only if taking payments | Gateway secret. |
 | `RAZORPAY_WEBHOOK_SECRET` | web | only if taking payments | Keys the HMAC on `/api/webhooks/razorpay`. **Unset ⇒ the route 404s** — fail-closed, like the two SMS webhooks. Set it and payment capture cannot complete; leave it unset and callbacks are refused rather than trusted. Minimum 16 chars (`apps/web/src/env.ts`). |
 | `ENGINE_ALLOWED_ORIGINS` | engine | **yes in production** | Comma-separated browser origins allowed to open the spectate WebSocket. A ticket authorises an *auction*, not a *page*, so unset means any origin can open a socket with a scraped ticket. Unset = "do not check", correct only for local dev and native clients. |
-| `WS_MAX_SOCKETS_PER_ROOM` | engine | optional (default 2000) | Per-auction socket ceiling; a DoS bound, not a product limit. |
-| `WS_MAX_SOCKETS_PER_IP` | engine | optional (default 50) | Per-client-address socket ceiling. |
-| `WS_COMPRESSION` | engine | optional (default `off`) | `on` compresses live-room frames (permessage-deflate, about 32 KB of memory per spectator). Measured 2026-09-29 on a 250-player night with 250 spectators: 46.9 to 8.1 KiB per spectator per bid, delivery to the last spectator 39 to 50 ms; a 40-bid burst settled in both modes at every size up to 1,000. At 1,000 spectators delivery slows from 130 to 180 ms. Turn on in staging first. |
+| `CSP_ENFORCE` | web | optional (unset = the nonce policy is report-only) | `1` enforces the script policy (audit SEC-02). Set it only by the one step in [PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md) §7 "Enforce it": read the `csp.violation` log first, outside any auction window. |
+| `WS_MAX_SOCKETS_PER_ROOM` | engine | optional (default 2000) | Per-auction spectator socket ceiling (room sockets are bounded per address); a DoS bound, not a product limit. |
+| `WS_MAX_SOCKETS_PER_IP` | engine | set by `init-env.sh` (200; default 200) | Per-client-address ceiling for the room's own sockets: auctioneer, board, owners (tickets that see every purse or their own team's). A hall on one Wi-Fi is one address. |
+| `WS_MAX_SPECTATOR_SOCKETS_PER_IP` | engine | set by `init-env.sh` (500; default 500) | Per-client-address ceiling for spectator sockets (a ticket that sees no purse), counted separately so spectators can never crowd out the room (audit 2026-12 SEC-05). Hosts created before this: the defaults apply once the new engine is deployed; to pin them, add both lines to `engine.env` and restart the engine outside an auction. |
+| `WS_COMPRESSION` | engine | `init-env.sh` sets `on` (default `off`) | `on` compresses live-room frames (permessage-deflate, about 32 KB of memory per spectator). Measured 2026-09-29 on a 250-player night with 250 spectators: 46.9 to 8.1 KiB per spectator per bid, delivery to the last spectator 39 to 50 ms; a 40-bid burst settled in both modes at every size up to 1,000. At 1,000 spectators delivery slows from 130 to 180 ms. Measured again 2026-12-05 on a 100-player night (audit ARCH-06, `perf-scale.ts` spectator phase at 100 lots, three runs each, on a heavily loaded machine): 16.6 to 3.1 KiB per spectator per bid at 100 spectators (21.2 to 4.1 at 200); delivery to the last spectator 46-180 ms off, 55-112 ms on; a 40-bid burst settled in 1.8-3.6 s off, 1.8-4.2 s on, every spectator still attached. Re-measured the same evening on a quieter machine (three alternating runs each; no context takeover in both directions, as it has been since the option shipped): 16.6 to 3.0 KiB per spectator per bid at 100 spectators, 21.2 to 4.0 at 200; delivery to the last spectator 29-42 ms off, 34-45 ms on; a 40-bid burst settled in 0.9-1.1 s off, 1.0-1.2 s on. Hosts created before this keep their `engine.env`: add the line after a rehearsal, and restart the engine outside an auction. |
 | `EMAIL_API_ENDPOINT` | web **and runner** | **all three or none** (runner: **required in production**) | Provider send endpoint (`https://api.resend.com/emails`). |
 | `EMAIL_API_KEY` | web **and runner** | **all three or none** (runner: **required in production**) | Provider key, sent as a bearer token. |
 | `EMAIL_FROM` | web **and runner** | **all three or none** (runner: **required in production**) | Envelope sender, e.g. `DesiAuction <no-reply@mail.desiauction.in>`. On the **sending subdomain**, never the root — the root's reputation carries the statutory `privacy@` and `navrangi@` mailboxes. Miss any one of these three and `transactionalMailer()` returns `UnconfiguredMailer`, which reports `"unconfigured"` rather than pretending to send. |
@@ -221,10 +235,21 @@ stops the deploy.
 3. **Record the restore point.** Write down the PITR timestamp (or take the labelled dump) taken immediately before the migration step, and put it in the deploy note alongside the currently-deployed image id. Migrations are forward-only; this timestamp is the only thing that can undo one. A deploy with a migration and no recorded restore point has no rollback path at all.
 4. `pnpm --filter @desiauction/web grants:verify` against the target database if the release adds a table or a write path.
 5. Confirm no auction is LIVE (C-22). The deploy runs this on the host and
-   refuses on a live or paused auction; by hand on the host:
+   refuses on a live or paused auction, on one announced to start within 120
+   minutes (or announced up to 180 minutes ago and not yet started), and on a
+   real auction that is scheduled on a season with no auction start time set
+   and was created, or changed (its newest event), in the last 7 days — it
+   could start at any moment. The refusal names the season and the auction:
+   set the season's start time, or abort an auction that is not going to
+   happen. An older one does not count, so a forgotten auction cannot hold
+   deploys for ever. By hand on the host:
    `docker compose --profile ops run --rm migrator live-window`. An unreachable
    database is also a refusal: it is not evidence the room is empty.
-   `deploy_anyway` is the only override and is recorded in the run summary.
+   Two overrides, both recorded in the run summary: `deploy_despite_unannounced`
+   waives ONLY the no-start-time refusal (when you have checked that auction is
+   not about to start) and never a live, paused or imminent one;
+   `deploy_anyway` waives everything and is for when the engine is already
+   broken and the deploy is the repair.
 6. **When the roles or grants changed in this release** — a new table, a new
    write path, a `create-app-role.sql` edit — run the rehearsal against a
    database with the target's roles:
@@ -330,8 +355,12 @@ this release ship a migration?"** (pre-deploy checklist item 2).
    - All three: set `TAG=` to the previous image tag in `/srv/apps/desiauction/<env>/.env`
      on the host and `docker compose up -d`. Images are immutable and every
      build is tagged with its commit, so the previous release is still in the
-     registry. State lives in Postgres, not the container. A failed deploy
-     prints this exact command with the previous tag filled in.
+     registry. State lives in Postgres, not the container. When the container
+     swap itself fails and the release changes no migration and no grant
+     (`ops/db/create-app-role.sql`), `deploy-host.yml` now does this by itself (with the previous stack files from `previous/`),
+     waits for `/readyz`, and writes "ROLLED BACK" in the run's summary; the
+     deploy is still marked failed. In every other case a failed deploy prints
+     the command with the previous tag filled in.
    - Leave `DB_TAG` alone — it tracks the database Dockerfile, not the release,
      and rolling it back would restart Postgres for no reason.
    - This is the safe, boring case, and most releases are it.
@@ -356,16 +385,35 @@ this release ship a migration?"** (pre-deploy checklist item 2).
    Rolling *forward* with a corrective migration is usually faster and is the
    preferred answer whenever the defect is not corrupting data.
 
+### After a failed swap that was not rolled back: fixing forward
+
+When the swap fails and the deploy does NOT roll back (a migration or grant
+change, or the automatic rollback itself failed), `.env` on the host keeps
+`TAG=` **the failed release**, and `previous/` holds the last good stack files.
+The printed manual command names the last good tag — use it if you want the
+old release back. If instead you fix forward (push a fix, let `ci` pass, deploy
+again), know that the next deploy reads its "previous release" from `.env`: its
+rollback target, its `previous/` snapshot and any manual command it prints all
+name the FAILED tag, not the last good one. So before dispatching the fix,
+either put the last good release back with the printed command (then the fix
+deploy's rollback target is good again), or accept that if the fix also fails
+its swap, the automatic rollback would restore the broken release — in that
+case read the summary and roll back by hand to the last good tag, which is in
+the failed run's summary.
+
 ### The honest state of option 3
 
 The restore point that option 3 depends on is pgBackRest PITR
-(RESTORE_RUNBOOK "Point-in-time restore"). The machinery is in the stack; the
-OFF-BOX repo it should write to is **founder-held and not yet provisioned**, and
-until it is, the sidecar refuses to run unless the on-box interim is accepted in
-writing ([PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md)
-§2). `pnpm --filter @desiauction/web db:restore-verify` proves that
-`pg_dump` → `pg_restore` is row-count-lossless on a locally dumped database; it
-has never restored a stored backup, and no drill has been run against a real
-backup. Until that is provisioned and drilled, a release containing a
-destructive migration has **no proven rollback path** and should not be deployed
-into a live beta window.
+(RESTORE_RUNBOOK "Point-in-time restore"). The machinery is in the stack and the
+OFF-BOX repo is provisioned and in use (S3 Mumbai, 2026-09-29,
+[PRODUCTION_CHECKLIST](PRODUCTION_CHECKLIST.md) §2): `backup-production`
+checks every night that WAL archives and that a backup under 26 hours old
+exists. What has **not** been done is a restore from it: the one PITR restore
+on record was against the on-box repo on a test database (ops/deploy/README
+"What was verified"), and the production drill
+(`sudo bash ops/deploy/restore-drill-production.sh production`) is still open
+(RESTORE_RUNBOOK "Rehearsal record"). `pnpm --filter @desiauction/web
+db:restore-verify` proves only that `pg_dump` → `pg_restore` is
+row-count-lossless on a locally dumped database. Until the production drill is
+run and recorded, a release containing a destructive migration has **no proven
+rollback path** and should not be deployed into a live beta window.

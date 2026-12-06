@@ -187,6 +187,13 @@ button.rd-fact:focus-visible {
   color: var(--text-heading);
 }
 
+/* A private season: who the link reaches, and what publishing adds (PROD-07). */
+.rd-share-note {
+  margin: 0;
+  font-size: var(--text-xs-size);
+  color: var(--text-muted);
+}
+
 .rd-share-input:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
@@ -230,8 +237,10 @@ button.rd-fact:focus-visible {
     display: none;
   }
 
+  /* Copy, WhatsApp and Share ran 23px off a 320px screen: they wrap instead. */
   .rd-share-actions {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   .rd-share-actions > * {

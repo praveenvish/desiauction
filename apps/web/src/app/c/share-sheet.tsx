@@ -283,7 +283,7 @@ export function ShareSheet({
               setLanguage("hi");
             }}
           >
-            हिंदी
+            हिन्दी
           </button>
         </div>
       </div>

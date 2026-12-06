@@ -14,6 +14,8 @@ export interface ProfilePanelProps {
   name: string | null;
   /** The address on file, if any, and whether it has been confirmed. */
   email: { email: string | null; verified: boolean };
+  /** Phone codes can be sent (OTP_PROVIDER is not `none`). */
+  phoneCodes?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface ProfilePanelProps {
  * The number is the one change that can take an account away from somebody, so
  * it never sits open beside the display name.
  */
-export function ProfilePanel({ phone, name, email }: ProfilePanelProps) {
+export function ProfilePanel({ phone, name, email, phoneCodes = true }: ProfilePanelProps) {
   const router = useRouter();
   const toast = useToast();
   const [state, formAction, pending] = useActionState(updateProfileAction, {});
@@ -71,7 +73,7 @@ export function ProfilePanel({ phone, name, email }: ProfilePanelProps) {
         </Button>
       </form>
       <div className="acct-contacts">
-        <PhoneChange current={phone} />
+        <PhoneChange current={phone} phoneCodes={phoneCodes} />
         {/* Beside the identity it belongs to: this is a contact route the
             product will actually use (receipts, documents), not a credential. */}
         <EmailVerify current={email.email} verified={email.verified} />

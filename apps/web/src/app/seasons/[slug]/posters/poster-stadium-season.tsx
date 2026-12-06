@@ -22,6 +22,7 @@ import {
   Portrait,
   Stage,
   fitSize,
+  fitText,
   metal,
   monogramFor,
   splitPrice,
@@ -274,7 +275,11 @@ export function renderStadiumTopBuys(model: TopBuysPoster, options: PosterRender
               <div style={{ display: "flex", marginTop: Math.round(L.kicker * 0.5) }}>
                 <Price label={first.priceLabel} size={L.heroPrice} />
               </div>
-              <TeamLine row={first} size={Math.round(L.kicker * 1.3)} />
+              <TeamLine
+                row={first}
+                size={Math.round(L.kicker * 1.3)}
+                room={room - L.hero - L.pad}
+              />
             </div>
           </div>
         )}
@@ -323,7 +328,7 @@ export function renderStadiumTopBuys(model: TopBuysPoster, options: PosterRender
                   >
                     {row.name}
                   </div>
-                  <TeamLine row={row} size={Math.round(rowHeight * 0.16)} />
+                  <TeamLine row={row} size={Math.round(rowHeight * 0.16)} room={room * 0.45} />
                 </div>
                 <Price label={row.priceLabel} size={Math.round(rowHeight * 0.36)} />
               </div>
@@ -340,8 +345,17 @@ export function renderStadiumTopBuys(model: TopBuysPoster, options: PosterRender
 }
 
 /** "● आशापुरा इलेवन" — the buying team, dotted in its own colour. */
-function TeamLine({ row, size }: { row: TopBuyRow; size: number }) {
+function TeamLine({ row, size, room }: { row: TopBuyRow; size: number; room: number }) {
   const tones = tonesFor(row.teamColor, row.teamName);
+  // Shrinks, then is cut to its line (UX-08): the row has no room for a second.
+  const team = fitText(
+    row.teamName,
+    room - size * 1.2,
+    size,
+    Math.round(size * 0.8),
+    Math.round(size * 0.7),
+    1,
+  );
   return (
     <div
       style={{
@@ -365,12 +379,12 @@ function TeamLine({ row, size }: { row: TopBuyRow; size: number }) {
         style={{
           display: "flex",
           fontFamily: FACE,
-          fontSize: size,
+          fontSize: team.size,
           lineHeight: 1.2,
           color: withAlpha("#FFFFFF", 0.8),
         }}
       >
-        {row.teamName}
+        {team.text}
       </div>
     </div>
   );

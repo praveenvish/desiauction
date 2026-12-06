@@ -83,6 +83,7 @@ export {
   parseRegistrationCsv,
   parseRegistrationRecords,
   tokenizeCsv,
+  UNVERIFIED_PHONE_SUFFIX,
   validateNewPlayer,
 } from "./registration-csv";
 export { isAmbiguousDate, parseCsvDate } from "./csv-date";
@@ -135,6 +136,7 @@ export type {
   CsvParseOptions,
   CsvParseResult,
   PlaceholderPhone,
+  RepeatedName,
   NewPlayerCheck,
   NewPlayerInput,
   PlayerField,

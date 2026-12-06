@@ -3145,10 +3145,14 @@ details.squad-team[open] .squad-team-caret {
 }
 
 /* --- the sound switch in the shell strip ---------------------------------- */
+/* A 44px thumb target (UX-11) that still takes the strip's 32px: the extra
+   6px each side is negative margin, so the owner room's header keeps its
+   height and width on a phone. */
 .ribbon-sound {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  margin: -6px;
 }
 
 /* Auctioneer appointment (launch polish, Phase 3) — a console-kit card. */

@@ -365,7 +365,7 @@ export function MatchPanel({
       {fixture.status === "cancelled" ? (
         <section className="mx-section">
           <p className="st-note">
-            This match was cancelled
+            This match was canceled
             {fixture.cancelReason !== null ? ` — ${fixture.cancelReason}` : ""}.
           </p>
         </section>

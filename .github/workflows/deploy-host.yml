@@ -13,9 +13,12 @@
 # run in the `migrator` image (ops/deploy/migrator), built beside the app
 # images, over the same SSH session that swaps the containers.
 #
-# Order: CI green for this exact commit → build → [host] preflight → freeze →
-# pull → migrate → grants → engine swap + /readyz → the rest + /readyz →
-# publish the site file to the shared edge Caddy.
+# Order: CI green for this exact commit → build → stack files to incoming/ →
+# [host] preflight → freeze → pull → migrate → grants → freeze again → stack
+# files into place → engine swap + /readyz → the rest + /readyz → publish the
+# site file to the shared edge Caddy. A failed swap with no migration or grant
+# change puts the previous release back by itself; any failure is written to
+# the summary.
 #
 # ONE HOST, MANY STACKS. Each environment lives in /srv/apps/desiauction/<env>
 # as Compose project da-prod or da-staging (ops/deploy/docker-compose.production.yml
@@ -32,6 +35,10 @@ on:
         default: staging
       deploy_anyway:
         description: "Override the live-auction refusal (engine already broken, deploy IS the repair)"
+        type: boolean
+        default: false
+      deploy_despite_unannounced:
+        description: "Waive ONLY the 'auction scheduled with no start time' refusal (never a live, paused or imminent auction)"
         type: boolean
         default: false
 
@@ -91,13 +98,18 @@ jobs:
     environment: ${{ inputs.environment }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Record that the freeze will be overridden
         if: ${{ inputs.deploy_anyway }}
         run: |
           echo "⚠️ The live-auction freeze is OVERRIDDEN for this deploy (deploy_anyway)." >> "$GITHUB_STEP_SUMMARY"
           echo "This is only correct when the engine is already broken and the deploy is the repair." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record that the no-start-time refusal will be waived
+        if: ${{ inputs.deploy_despite_unannounced }}
+        run: |
+          echo "⚠️ Auctions scheduled with NO start time will not hold this deploy (deploy_despite_unannounced). Live, paused and imminent auctions still refuse." >> "$GITHUB_STEP_SUMMARY"
 
       # --- Build the images ---------------------------------------------------
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -177,6 +189,16 @@ jobs:
       # host running last month's copy of them is a deploy nobody reviewed. The
       # env files are NOT in git and are never touched. Anything edited by hand
       # on the host under these names is overwritten — change it here instead.
+      #
+      # INTO incoming/, NOT OVER THE LIVE FILES (audit 2026-12, OPS-10). This
+      # step used to write straight into the stack directory, before the
+      # preflight and the freeze had run, so a deploy those gates REFUSED had
+      # already changed the compose file every later `docker compose` reads and
+      # the scheduler script and Postgres config mounted into running
+      # containers. Now the files wait in incoming/ (emptied first), the gates
+      # read the compose file from there, and the host step copies them into
+      # place only after every gate has passed, keeping the old ones in
+      # previous/ for the automatic rollback.
       - name: Ship the stack definition to the host
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
@@ -189,8 +211,9 @@ jobs:
           # `ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2`
           fingerprint: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
           source: "ops/deploy/docker-compose.production.yml,ops/deploy/site.caddy,ops/deploy/jobs,ops/deploy/postgresql.conf.d"
-          target: /srv/apps/desiauction/${{ inputs.environment }}
+          target: /srv/apps/desiauction/${{ inputs.environment }}/incoming
           strip_components: 2
+          rm: true
 
       # The sitemap as the OLD site serves it, so the announce step after the
       # swap can tell search engines only what this release changed
@@ -208,9 +231,22 @@ jobs:
       # recorded in the deploy note is the only undo (DEPLOYMENT.md §Rollback).
       #
       # Nothing below changes what is SERVING until the migrate step: the
-      # preflight and the freeze run first, and `.env` keeps the old TAG until
+      # preflight and the freeze run first, `.env` keeps the old TAG and the
+      # stack files stay as they were (the new ones wait in incoming/) until
       # the swap begins — a refused deploy leaves the host exactly as it was,
       # so a later manual `docker compose up -d` cannot half-apply it.
+      #
+      # A FAILED SWAP PUTS THE PREVIOUS RELEASE BACK BY ITSELF (audit 2026-12,
+      # OPS-09) when that is safe: the release has no new migration and no
+      # grant change (its migration files and ops/db/create-app-role.sql are
+      # byte-for-byte the previous release's) and there is
+      # a different previous tag. On 2026-10-22 the new `live` image
+      # crash-looped and production ran half-swapped for hours while the
+      # rollback command sat in the log waiting for a human. Otherwise the
+      # deploy still stops and prints the manual command, because rolling the
+      # images back under a new schema is a decision (DEPLOYMENT.md §Rollback).
+      # Either way the deploy FAILS, and the next step writes what happened
+      # into the job summary.
       - name: Gate, migrate and swap on the host
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
@@ -234,7 +270,7 @@ jobs:
           # script logs out again on success and on failure.
           envs: GHCR_USER,GHCR_TOKEN
           # bash, not sh: the ERR trap (and -E, so it fires inside functions)
-          # is what prints the rollback instructions on a failed swap.
+          # is what runs the rollback (or prints its instructions) on a failed swap.
           script: |
             set -Eeuo pipefail
             APP_DIR="/srv/apps/desiauction/${{ inputs.environment }}"
@@ -244,6 +280,44 @@ jobs:
             NEW_DB_TAG="${{ env.DB_TAG }}"
             PREV_TAG="$(sed -n 's/^TAG=//p' .env)"
             STAGE=gates
+            NEW_MIGRATIONS=unknown
+            MOVE_STARTED=no
+
+            # What happened, for the job summary (the step after this one reads
+            # it back when this step fails). The first line names this run, so
+            # a file left by an earlier deploy is never reported as this one's.
+            RESULT="${APP_DIR}/deploy-result.txt"
+            printf 'run=%s\n' "${{ github.run_id }}" > "$RESULT"
+            note() { echo "$*"; echo "$*" >> "$RESULT"; }
+
+            # Until every gate has passed, the NEW stack files are in incoming/
+            # and the live ones are untouched: everything up to the swap reads
+            # the new compose file from there, with this directory (its .env,
+            # env files and Compose project) as the project directory.
+            dc() {
+              docker compose --project-directory "$APP_DIR" \
+                -f "$APP_DIR/incoming/docker-compose.production.yml" "$@"
+            }
+            STACK_FILES="docker-compose.production.yml site.caddy jobs postgresql.conf.d"
+            # Copy one release's stack files over the live ones IN PLACE.
+            # jobs/scheduler.mjs and postgresql.conf.d are bind-mounted into
+            # running containers; a directory replaced by a new one would leave
+            # Postgres reading the old, deleted copy on its next reload.
+            put_stack() { # from-dir
+              local from="$1" item f
+              for item in $STACK_FILES; do
+                if [ ! -e "${from}/${item}" ]; then continue; fi
+                if [ -d "${from}/${item}" ]; then
+                  mkdir -p "$item"
+                  for f in "$item"/*; do
+                    if [ -e "$f" ] && [ ! -e "${from}/${f}" ]; then rm -rf "$f"; fi
+                  done
+                  cp -R "${from}/${item}/." "$item/"
+                else
+                  cp "${from}/${item}" "$item"
+                fi
+              done
+            }
 
             # The synced file is the stack, and the environment names the
             # Compose project; say both once so every plain `docker compose …`
@@ -252,45 +326,172 @@ jobs:
             grep -q '^COMPOSE_FILE=' .env || echo 'COMPOSE_FILE=docker-compose.production.yml' >> .env
             grep -q '^COMPOSE_PROJECT_NAME=' .env || echo "COMPOSE_PROJECT_NAME=${STACK}" >> .env
             grep -qx "COMPOSE_PROJECT_NAME=${STACK}" .env \
-              || { echo "${APP_DIR}/.env names a different Compose project than ${STACK}"; exit 1; }
+              || { note "${APP_DIR}/.env names a different Compose project than ${STACK}"; exit 1; }
 
             # The shared layer must be up: this deploy hands its hostnames to it.
             docker inspect edge-caddy >/dev/null 2>&1 \
-              || { echo "edge-caddy is not running — apply ops/platform first (ops/platform/README.md)"; exit 1; }
+              || { note "edge-caddy is not running — apply ops/platform first (ops/platform/README.md)"; exit 1; }
+
+            # /readyz, asked of the NEW container from inside it: it answers
+            # only once the process is up AND its database is reachable. A
+            # container that never gets there fails the deploy with its logs.
+            wait_ready() {
+              local svc="$1" port="$2" deadline=$(( $(date +%s) + $3 ))
+              until docker compose exec -T "$svc" /nodejs/bin/node -e \
+                "fetch('http://127.0.0.1:${port}/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
+                >/dev/null 2>&1; do
+                if [ "$(date +%s)" -ge "$deadline" ]; then
+                  note "${svc}: /readyz not healthy after ${3}s"
+                  docker compose logs --tail 60 "$svc"
+                  return 1
+                fi
+                sleep 5
+              done
+              echo "${svc}: /readyz healthy"
+            }
+            # No port to probe on these two; "running, not restarting" is the
+            # claim that can be checked.
+            check_portless() {
+              local svc
+              sleep 10
+              for svc in runner scheduler; do
+                if ! docker compose ps --status running --services | grep -qx "$svc"; then
+                  note "${svc} is not running"
+                  docker compose logs --tail 60 "$svc"
+                  return 1
+                fi
+              done
+            }
+            # postgresql.conf.d is read at start or when Postgres is told to.
+            # Tell it: a setting that is on disk and not in the running server
+            # (archive_timeout was the case in point) is a recovery objective
+            # the runbook states and nothing delivers. Never fatal — a reload
+            # that cannot be sent must not stop a deploy that is otherwise
+            # sound — but never silent either.
+            reload_pg() {
+              docker compose exec -T db psql -U postgres -qAtc "select pg_reload_conf()" >/dev/null \
+                || echo "WARNING: could not reload Postgres — postgresql.conf.d changes are NOT live yet"
+            }
+
+            # THE AUTOMATIC ROLLBACK (OPS-09), for a failed swap only. Safe
+            # when the release changes no migration and no grant: the previous
+            # images then run on exactly the schema and grants they were built
+            # for. Puts back the
+            # previous TAG and the previous stack files; DB_TAG is left alone
+            # (DEPLOYMENT.md §Rollback: it tracks the database Dockerfile, and
+            # rolling it back would restart Postgres for nothing).
+            # Returns 0 rolled back, 1 not attempted (not safe), 2 attempted
+            # and failed.
+            auto_rollback() {
+              if [ "$NEW_MIGRATIONS" != no ]; then
+                note "No automatic rollback: schema/grant changes in this release: ${NEW_MIGRATIONS}."
+                return 1
+              fi
+              case "$PREV_TAG" in
+                "" | none-yet | "$NEW_TAG")
+                  note "No automatic rollback: there is no different previous release to put back."
+                  return 1 ;;
+              esac
+              note "AUTOMATIC ROLLBACK: this release changes no migration or grant; putting ${PREV_TAG} back."
+              if [ "$MOVE_STARTED" = yes ]; then put_stack previous || return 2; fi
+              sed -i "s|^TAG=.*|TAG=${PREV_TAG}|" .env || return 2
+              # The shell's TAG (exported above for the new release) beats .env.
+              export TAG="$PREV_TAG"
+              docker compose up -d --remove-orphans || return 2
+              reload_pg
+              wait_ready engine 4000 180 || return 2
+              wait_ready web 3000 180 || return 2
+              wait_ready live 4100 180 || return 2
+              check_portless || return 2
+            }
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
             on_failure() {
-              docker logout ghcr.io >/dev/null 2>&1 || true
               echo ""
-              echo "DEPLOY FAILED during: ${STAGE}"
+              note "DEPLOY FAILED during: ${STAGE}"
               case "$STAGE" in
                 gates)
-                  echo "Nothing was changed. The previous release (${PREV_TAG}) is still serving." ;;
+                  note "Nothing was changed. The previous release (${PREV_TAG}) is still serving;"
+                  note "the new stack files were left in ${APP_DIR}/incoming, not put in place." ;;
                 migrate)
-                  echo "Serving containers were NOT swapped (still ${PREV_TAG}). A failed migration"
-                  echo "batch rolls back as one transaction; the roles and grants steps run after"
-                  echo "it has committed and are safe to re-run. Read the error above before retrying." ;;
+                  note "Serving containers were NOT swapped (still ${PREV_TAG}) and the stack files"
+                  note "were not changed. A failed migration batch rolls back as one transaction;"
+                  note "the roles and grants steps run after it has committed and are safe to"
+                  note "re-run. Read the error above before retrying." ;;
                 freeze)
-                  echo "An auction went live, or came within its start window, WHILE this deploy was"
-                  echo "running. Serving containers were NOT swapped (still ${PREV_TAG}) and the room"
-                  echo "was not touched. Migrations for ${NEW_TAG} are applied; they are expand-only,"
-                  echo "so ${PREV_TAG} keeps serving on them. Dispatch again when the auction is over." ;;
+                  note "An auction went live, or came within its start window, WHILE this deploy was"
+                  note "running. Serving containers were NOT swapped (still ${PREV_TAG}), the stack"
+                  note "files were not changed and the room was not touched. Migrations for ${NEW_TAG}"
+                  note "are applied; they are expand-only, so ${PREV_TAG} keeps serving on them."
+                  note "Dispatch again when the auction is over." ;;
+                swap)
+                  RB=0
+                  auto_rollback || RB=$?
+                  if [ "$MOVE_STARTED" = yes ]; then
+                    RESTORE_FILES="cp -R previous/. . && "
+                  else
+                    RESTORE_FILES=""
+                    note "The stack files were not changed (the swap failed before they were moved)."
+                  fi
+                  case "$RB" in
+                    0)
+                      note "ROLLED BACK: ${PREV_TAG} is serving again and passed /readyz; ${NEW_TAG} is NOT"
+                      note "deployed. Read the failing service's log above before trying again." ;;
+                    2)
+                      note "PRODUCTION MAY BE HALF-SWAPPED: the AUTOMATIC ROLLBACK to ${PREV_TAG} FAILED."
+                      note "This release changed no migration or grant, so ${PREV_TAG} runs on this schema."
+                      note "Read the failing service's log above, then by hand:"
+                      note "  cd ${APP_DIR}"
+                      note "  ${RESTORE_FILES}sed -i 's|^TAG=.*|TAG=${PREV_TAG}|' .env && docker compose up -d --remove-orphans" ;;
+                    *)
+                      note "PRODUCTION MAY BE HALF-SWAPPED. Migrations for ${NEW_TAG} are applied."
+                      note "To put the previous images and stack files back by hand:"
+                      note "  cd ${APP_DIR}"
+                      note "  ${RESTORE_FILES}sed -i 's|^TAG=.*|TAG=${PREV_TAG}|' .env && docker compose up -d --remove-orphans"
+                      note "That is safe only if this release's migrations are expand-only —"
+                      note "DEPLOYMENT.md §Rollback decides; a destructive one means restore." ;;
+                  esac ;;
                 *)
-                  echo "Migrations for ${NEW_TAG} are applied. To put the previous images back:"
-                  echo "  cd ${APP_DIR}"
-                  echo "  sed -i 's|^TAG=.*|TAG=${PREV_TAG}|' .env && docker compose up -d"
-                  echo "That is safe only if this release's migrations are expand-only —"
-                  echo "DEPLOYMENT.md §Rollback decides; a destructive one means restore." ;;
+                  note "The new release (${NEW_TAG}) is serving and passed /readyz; publishing its"
+                  note "site file to the edge failed. If Caddy refused it (validate or reload), the"
+                  note "previous site file was put back on disk (none, on a first deploy) and Caddy kept"
+                  note "the configuration it was running. Read the error above; the containers do not"
+                  note "need rolling back for this." ;;
               esac
+              docker logout ghcr.io >/dev/null 2>&1 || true
             }
             trap on_failure ERR
 
             # Compose reads shell env before .env, so the NEW tags apply to the
             # commands below without writing them to .env yet.
             export TAG="$NEW_TAG" DB_TAG="$NEW_DB_TAG"
-            ops() { docker compose --profile ops run --rm "$@"; }
+            # `compose run` starts the service's dependencies, and with the NEW
+            # compose file a changed `db` service would be RECREATED — a
+            # Postgres restart before the freeze has even been asked. When db
+            # is already running, --no-deps uses it as it is. When it is not
+            # (a first deploy, or a stack that is down), run starts it as
+            # before, which is what such a stack needs.
+            ops() {
+              if docker compose ps --status running --services 2>/dev/null | grep -qx db; then
+                dc --profile ops run --rm --no-deps "$@"
+              else
+                dc --profile ops run --rm "$@"
+              fi
+            }
+            live_window() {
+              local flags=""
+              if [ "${{ inputs.deploy_anyway }}" = "true" ]; then flags="$flags -e DEPLOY_ANYWAY=1"; fi
+              if [ "${{ inputs.deploy_despite_unannounced }}" = "true" ]; then
+                flags="$flags -e DEPLOY_DESPITE_UNANNOUNCED=1"
+              fi
+              # shellcheck disable=SC2086 # flags is a list of words on purpose
+              ops $flags migrator live-window
+            }
 
-            docker compose --profile ops pull migrator
+            test -f incoming/docker-compose.production.yml \
+              || { note "incoming/docker-compose.production.yml is missing — the copy step did not deliver"; false; }
+
+            dc --profile ops pull migrator
 
             # 1. The cross-service env check, over the real env files.
             #    Blocking for production; advisory on staging, whose env is a
@@ -303,18 +504,50 @@ jobs:
 
             # 2. THE C-22 FREEZE. "No production deploy while any auction is
             #    LIVE": an engine restart stops the countdown in the room. An
-            #    unreachable database also refuses. deploy_anyway is the ONE
-            #    override, and it is passed through explicitly so the script
-            #    still names the rooms it is walking into.
-            if [ "${{ inputs.deploy_anyway }}" = "true" ]; then
-              ops -e DEPLOY_ANYWAY=1 migrator live-window
-            else
-              ops migrator live-window
-            fi
+            #    unreachable database also refuses. deploy_anyway is the one
+            #    override for everything; deploy_despite_unannounced waives
+            #    only "scheduled with no start time". Both are passed through
+            #    explicitly so the script still names the rooms.
+            live_window
 
-            docker compose pull
+            dc pull
 
-            # 3. Forward-only migrations, then the four runtime roles and their
+            # Does this release change the schema or the grants? Compared from
+            # the two migrator images (each carries its release's migration
+            # files and ops/db/create-app-role.sql), not from the database, so
+            # the answer is the same before and after migrate. A roles-only
+            # release counts: rolling back onto grants the old code was not
+            # written for is not "no change". "unknown" (first deploy, TAG still
+            # none-yet, an image that cannot be read) is treated like "yes": no
+            # automatic rollback.
+            #
+            # The body runs in a subshell with the ERR trap OFF and errexit off:
+            # a failing `docker compose run` inside a command substitution can
+            # otherwise fire on_failure in the middle of a deploy that then
+            # carries on (seen on bash 3.2). Only a 64-hex digest is an answer.
+            migration_fingerprint() { # tag -> digest on stdout, or nothing
+              (
+                trap - ERR
+                set +e +o pipefail
+                out="$(TAG="$1" dc --profile ops run --rm --no-deps -T --entrypoint sh migrator -c \
+                  'cd /repo && test -f ops/db/create-app-role.sql && { find packages/db/migrations apps/engine/drizzle/migrations -name "*.sql" | sort | xargs cat; cat ops/db/create-app-role.sql; } | sha256sum' \
+                  2>/dev/null | awk '{print $1}')"
+                if printf '%s' "$out" | grep -Eqx '[0-9a-f]{64}'; then printf '%s' "$out"; fi
+                exit 0
+              )
+            }
+            case "$PREV_TAG" in
+              "" | none-yet | "$NEW_TAG") ;;
+              *)
+                PREV_FP="$(migration_fingerprint "$PREV_TAG")"
+                NEW_FP="$(migration_fingerprint "$NEW_TAG")"
+                if [ -n "$PREV_FP" ] && [ -n "$NEW_FP" ]; then
+                  if [ "$PREV_FP" = "$NEW_FP" ]; then NEW_MIGRATIONS=no; else NEW_MIGRATIONS=yes; fi
+                fi ;;
+            esac
+            echo "new migrations in ${NEW_TAG} since ${PREV_TAG:-nothing}: ${NEW_MIGRATIONS}"
+
+            # 3. Forward-only migrations, then the five runtime roles and their
             #    grants (idempotent; the first deploy creates them), then the
             #    grant manifest against the real roles (a new table must not
             #    reach production unreadable).
@@ -329,16 +562,25 @@ jobs:
             #    pressed Start in that time would have the engine swapped under
             #    their first lot. Same script, same override, new answer.
             STAGE=freeze
-            if [ "${{ inputs.deploy_anyway }}" = "true" ]; then
-              ops -e DEPLOY_ANYWAY=1 migrator live-window
-            else
-              ops migrator live-window
-            fi
+            live_window
 
-            # 4. Swap. Engine first: it hands its single-writer lease back on
+            # 4. Swap. Every gate has passed, so the new stack files go into
+            #    place now, the old ones kept in previous/ for the rollback.
+            #    Engine first: it hands its single-writer lease back on
             #    graceful SIGTERM and the replacement claims it at once. A brief
             #    overlap is normal — the new one exits 1 and retries.
             STAGE=swap
+            rm -rf previous
+            mkdir previous
+            for item in $STACK_FILES; do
+              if [ -e "$item" ]; then cp -R "$item" previous/; fi
+            done
+            # previous/ is complete only once the loop above has finished. The
+            # rollback copies previous/ back (deleting live files it does not
+            # hold) ONLY when this flag says the move had started — so a
+            # half-written previous/ is never used.
+            MOVE_STARTED=yes
+            put_stack incoming
             sed -i "s|^TAG=.*|TAG=${NEW_TAG}|" .env
             if grep -q '^DB_TAG=' .env; then
               sed -i "s|^DB_TAG=.*|DB_TAG=${NEW_DB_TAG}|" .env
@@ -346,45 +588,14 @@ jobs:
               echo "DB_TAG=${NEW_DB_TAG}" >> .env
             fi
 
-            # /readyz, asked of the NEW container from inside it: it answers
-            # only once the process is up AND its database is reachable. A
-            # container that never gets there fails the deploy with its logs.
-            wait_ready() {
-              local svc="$1" port="$2" deadline=$(( $(date +%s) + $3 ))
-              until docker compose exec -T "$svc" /nodejs/bin/node -e \
-                "fetch('http://127.0.0.1:${port}/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
-                >/dev/null 2>&1; do
-                if [ "$(date +%s)" -ge "$deadline" ]; then
-                  echo "${svc}: /readyz not healthy after ${3}s"
-                  docker compose logs --tail 60 "$svc"
-                  return 1
-                fi
-                sleep 5
-              done
-              echo "${svc}: /readyz healthy"
-            }
-
-            # postgresql.conf.d was shipped above, and Postgres only reads it
-            # at start or when told to. Tell it: a setting that is on disk and
-            # not in the running server (archive_timeout was the case in point)
-            # is a recovery objective the runbook states and nothing delivers.
-            # Never fatal — a reload that cannot be sent must not stop a deploy
-            # that is otherwise sound — but never silent either.
-            docker compose exec -T db psql -U postgres -qAtc "select pg_reload_conf()" >/dev/null \
-              || echo "WARNING: could not reload Postgres — postgresql.conf.d changes are NOT live yet"
+            reload_pg
 
             docker compose up -d --no-deps engine
             wait_ready engine 4000 180
             docker compose up -d
             wait_ready web 3000 180
             wait_ready live 4100 180
-            # No port to probe on these two; "running, not restarting" is the
-            # claim that can be checked.
-            sleep 10
-            for svc in runner scheduler; do
-              docker compose ps --status running --services | grep -qx "$svc" \
-                || { echo "${svc} is not running"; docker compose logs --tail 60 "$svc"; false; }
-            done
+            check_portless
 
             # Hand this stack's hostnames to the shared edge. The site file is
             # rendered from the template with this stack's own .env values;
@@ -413,7 +624,11 @@ jobs:
               echo "the rendered site file failed validation; the previous one is restored"
               false
             fi
-            docker exec edge-caddy caddy reload --config /etc/caddy/Caddyfile
+            if ! docker exec edge-caddy caddy reload --config /etc/caddy/Caddyfile; then
+              if [ -f "${SITE}.prev" ]; then mv "${SITE}.prev" "$SITE"; else rm -f "$SITE"; fi
+              echo "Caddy refused the reload and kept its running config; the previous site file is restored"
+              false
+            fi
             rm -f "${SITE}.prev"
 
             docker image prune -f
@@ -441,7 +656,55 @@ jobs:
             prune_old_releases || echo "WARNING: old release images were not pruned"
             docker logout ghcr.io >/dev/null
             trap - ERR
-            echo "deployed ${NEW_TAG} (previous: ${PREV_TAG})"
+            note "deployed ${NEW_TAG} (previous: ${PREV_TAG})"
+
+      # --- What the host did, in the job summary -----------------------------
+      #
+      # The host step's own words are in its log, which nobody reads first. On
+      # a failed host step this reads back the result file it wrote — whether
+      # the release was refused, stopped, or ROLLED BACK by itself — and puts it
+      # at the top of the run page. Read-only, and only after a failure.
+      - name: Read back what the host did
+        id: host-result
+        if: ${{ failure() }}
+        continue-on-error: true
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          fingerprint: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
+          capture_stdout: true
+          script: |
+            f="/srv/apps/desiauction/${{ inputs.environment }}/deploy-result.txt"
+            if [ -f "$f" ] && [ "$(head -n1 "$f")" = "run=${{ github.run_id }}" ]; then
+              tail -n +2 "$f"
+            else
+              echo "The host recorded nothing for this run: it failed before the host step began (build, copy or connection). Read the failed step's log."
+            fi
+
+      - name: Write the host result into the job summary
+        if: ${{ failure() }}
+        env:
+          HOST_RESULT: ${{ steps.host-result.outputs.stdout }}
+        run: |
+          {
+            echo "### Deploy to ${{ inputs.environment }} failed"
+            echo ""
+            if printf '%s' "$HOST_RESULT" | grep -q "ROLLED BACK:"; then
+              echo "**The previous release was put back automatically and is serving.** The new release is NOT deployed."
+            elif printf '%s' "$HOST_RESULT" | grep -q "HALF-SWAPPED"; then
+              echo "**Production may be half-swapped: act now.** The manual rollback is below."
+            fi
+            echo ""
+            echo '```'
+            if [ -n "$HOST_RESULT" ]; then
+              printf '%s\n' "$HOST_RESULT"
+            else
+              echo "(the host's result could not be read back; see the 'Gate, migrate and swap on the host' step log)"
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # --- Tell search engines what this release changed ---------------------
       #

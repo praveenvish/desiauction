@@ -10,6 +10,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only by default; the two jobs that read the pull request through the
+# API ask for that themselves. Nothing here pushes (images are only loaded locally).
+permissions:
+  contents: read
+
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -35,9 +40,9 @@ jobs:
     env:
       DATABASE_URL: postgres://desiauction:desiauction@localhost:5433/desiauction
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -50,7 +55,7 @@ jobs:
       # Next's own incremental build cache (webpack/SWC), never the build's
       # output: a stale entry can only cost time, not correctness. PRs restore
       # main's; every run saves its own.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: apps/web/.next/cache
           key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -94,7 +99,10 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    # 10 → 15 (Dec 2026): the suite was at 9m16s on main before the audit fixes
+    # added tests; the first full run with them was cancelled at the limit with
+    # every test green.
     services:
       postgres:
         image: postgres:17-alpine
@@ -112,9 +120,9 @@ jobs:
     env:
       DATABASE_URL: postgres://desiauction:desiauction@localhost:5433/desiauction
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -195,7 +203,10 @@ jobs:
   # exhausts the heap and produces restart flakes.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    # 30 → 40 (Dec 2026): 23 minutes on main; the audit fixes added specs and the
+    # codes-off registration step, and the job was cancelled at 30 with every
+    # test green.
     services:
       postgres:
         image: postgres:17-alpine
@@ -225,9 +236,9 @@ jobs:
       # CONTEXT — and without it the whole e2e job fails at web-server boot.
       ALLOW_INSECURE_LOCAL_PRODUCTION: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -240,6 +251,19 @@ jobs:
       - run: pnpm --filter @desiauction/web exec playwright install --with-deps chromium
       - name: End-to-end journeys
         run: pnpm --filter @desiauction/web exec playwright test
+      # REGISTERING WHILE PHONE CODES ARE OFF — production's sign-in mode.
+      #
+      # Every step above pins OTP_PROVIDER=dev, so the email-only path a real
+      # player takes (no phone codes; the mobile number is unverified contact
+      # data on the registration) ran nowhere and its spec skipped itself.
+      # Same build and database; playwright.config.ts opens the login door on
+      # email when OTP_PROVIDER=none, as the env guard requires.
+      - name: Registration with phone codes off (email-only sign-in)
+        env:
+          OTP_PROVIDER: none
+          LOGIN_DEFAULT_METHOD: email
+          E2E_WARM_ROUTES: "/login,/"
+        run: pnpm --filter @desiauction/web exec playwright test e2e/register-phone-codes-off.spec.ts
       # LIGHTHOUSE ON THE PUBLIC SURFACES (SEO-1 Phase 3; docs/57).
       #
       # docs/57 has always said Lighthouse CI gates the public pages, and until
@@ -253,7 +277,7 @@ jobs:
       - name: Lighthouse — SEO gate and performance report
         working-directory: apps/web
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: lighthouse
@@ -307,7 +331,7 @@ jobs:
         run: >-
           pnpm --filter @desiauction/web exec playwright test e2e/registration-ops.spec.ts
           -g "imports their photo by filename"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: playwright-report
@@ -324,12 +348,32 @@ jobs:
   # first place anybody could have seen it. A deploy is the worst time to find
   # out an image does not build; this job moves that discovery to the PR.
   #
-  # `type=cacheonly` builds every stage and throws the result away: the claim
-  # being proven is "this Dockerfile builds from a clean checkout", and pushing
-  # stays the deploy workflow's job alone.
+  # The image is loaded into the runner's Docker (never pushed: pushing stays
+  # the deploy workflow's job alone) and then STARTED. "This Dockerfile builds"
+  # was not enough: on 2026-10-22 the `live` image built green, could not find
+  # `ulidx` at start, and crash-looped in production for hours (audit 2026-12,
+  # OPS-09). scripts/ci-boot-image.sh boots it against this job's database and
+  # waits for the signal the deploy waits for (/readyz, or the service's own
+  # ready signal where it has no port); an image that cannot start fails here.
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: desiauction
+          POSTGRES_PASSWORD: desiauction
+          POSTGRES_DB: desiauction
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U desiauction"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://desiauction:desiauction@localhost:5433/desiauction
     strategy:
       fail-fast: false
       matrix:
@@ -358,21 +402,50 @@ jobs:
             context: ops/deploy/db
     name: image (${{ matrix.name }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Build ${{ matrix.name }} (no push)
         run: |
           docker buildx build \
             --file "${{ matrix.dockerfile }}" \
             --build-arg "APP_VERSION=${GITHUB_SHA::12}" \
-            --output type=cacheonly \
+            --tag "ci-boot/${{ matrix.name }}:${GITHUB_SHA::12}" \
+            --load \
             "${{ matrix.context }}"
+      # The four app images read a migrated database (the engine rehydrates
+      # auctions at boot) and `live` connects only as its own role. The
+      # migrator migrates for itself, and the db image runs its own server.
+      - if: matrix.name != 'migrator' && matrix.name != 'db'
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - if: matrix.name != 'migrator' && matrix.name != 'db'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Migrate the job's database and create the roles
+        if: matrix.name != 'migrator' && matrix.name != 'db'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @desiauction/db db:migrate
+          pnpm --filter @desiauction/engine db:migrate
+          PGPASSWORD=desiauction psql -h localhost -p 5433 -U desiauction -d desiauction \
+            --single-transaction -v ON_ERROR_STOP=1 \
+            -v app_password='ci-app' -v system_password='ci-system' \
+            -v engine_password='ci-engine' -v runner_password='ci-runner' \
+            -v live_password='ci-live' \
+            -f ops/db/create-app-role.sql
+      - name: Boot ${{ matrix.name }} and wait until it is ready
+        run: bash scripts/ci-boot-image.sh "${{ matrix.name }}" "ci-boot/${{ matrix.name }}:${GITHUB_SHA::12}"
 
   secrets-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # gitleaks lists a pull request's commits through the API.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
@@ -383,6 +456,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    permissions:
+      pull-requests: read
     steps:
       # Squash-merge turns the PR title into the commit message (§16–§18).
       - uses: amannn/action-semantic-pull-request@e32d7e603df1aa1ba07e981f2a23455dee596825 # v5

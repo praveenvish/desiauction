@@ -17,7 +17,6 @@ import {
   IconTrophy,
   IconUser,
   IconUsers,
-  initialsFor,
   paintOnFill,
   Pill,
   PlayerImage,
@@ -40,10 +39,12 @@ import {
 } from "react";
 
 import { HashTabs } from "../../../../components/hash-tabs/hash-tabs";
+import { teamInitials } from "../../../../lib/team-initials";
+import { graphemeCount } from "@desiauction/core/initials";
 import { useMoney, useMoneyUnit } from "../../../../components/money-unit";
 import { PageTitle } from "../../../../components/shell/page-title";
 import { CrestImage } from "../../../../components/team/crest-image";
-import { formatPhone } from "../../../../lib/format-phone";
+import { registrationContact } from "../../../../lib/person-label";
 import { setTeamCoachAction, updateTeamAction } from "../../../../server/competition/actions";
 import type { TeamsWorkspaceView } from "../../../../server/competition/actions";
 import type { TeamCard } from "../../../../server/competition/team-workspace";
@@ -63,13 +64,13 @@ import { captainOf, iconsOf, preSigned, roleMix, setupSteps, type RoleShare } fr
  * identity. Worse, first-three collapsed whole leagues: Demo Falcons, Demo
  * Panthers, Demo Tigers and Demo Wolves all rendered "DEM".
  *
- * `initialsFor` is what the crest primitive uses, so agreeing with it is the
- * only way both surfaces can be right; it is also per-WORD, which is what keeps
- * four "Demo …" teams apart. The organizer's own short name is not lost — it is
- * rendered beside the team name, where it can be read in full.
+ * The rule is per-WORD, which is what keeps four "Demo …" teams apart. Audit
+ * C review: it is now the one badge rule every surface uses (`teamInitials`,
+ * core `teamInitialsOf`) — the organizer's short name when it is 1-4 letters,
+ * else the name's initials — so the card, the board and the posters agree.
  */
-function monogram(team: { name: string }): string {
-  return initialsFor(team.name).initials ?? "?";
+function monogram(team: { name: string; shortName: string | null }): string {
+  return teamInitials(team.name, team.shortName);
 }
 
 export function TeamsPanel({
@@ -297,6 +298,7 @@ function Crest({ team, size }: { team: TeamCard; size: "md" | "lg" }) {
     <span
       className="tm-crest tm-crest-mono"
       data-size={size}
+      data-long={graphemeCount(monogram(team)) >= 4 ? "true" : undefined}
       style={paintOnFill(team.color)}
       aria-hidden
     >
@@ -823,12 +825,11 @@ function RosterDetail({
                                 </>
                               )}
                             </span>
-                            {/* A player always has one — `submitRegistration` refuses an
-                                account with no number, because SMS is the only way a
-                                season reaches them. The fallback is for the rows that
-                                predate that rule, not a state the product creates. */}
+                            {/* The account's verified number; while phone codes are off,
+                                the number typed on the registration, marked unverified
+                                (0129). "—" is for rows that predate both. */}
                             <span className="tm-roster-phone" data-private>
-                              {row.phone !== null ? formatPhone(row.phone) : "—"}
+                              {registrationContact(row)}
                             </span>
                           </span>
                         </span>
@@ -1074,7 +1075,7 @@ function TeamIdentityEditor({
   if (locked) {
     return (
       <p className="teams-notice" data-testid="team-identity-locked">
-        The auction has started, so this team&apos;s name, short name and colour are locked with it.
+        The auction has started, so this team&apos;s name, short name and color are locked with it.
       </p>
     );
   }
@@ -1100,7 +1101,7 @@ function TeamIdentityEditor({
         }}
       />
       <Field
-        label="Colour"
+        label="Color"
         name="edit-team-color"
         type="color"
         value={color}

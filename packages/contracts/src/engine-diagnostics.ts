@@ -10,6 +10,8 @@ export const engineDiagnosticsSchema = z.object({
   auctionStatus: z.string().nullable(),
   version: z.number(),
   eventCount: z.number(),
+  /** When the engine last processed a command for this auction (epoch ms; 0 = none yet). */
+  lastCommandAtMs: z.number().default(0),
   halted: z.string().nullable(),
   queueDepth: z.number(),
   processed: z.number(),

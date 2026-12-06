@@ -6,6 +6,7 @@ import {
   type PosterSize,
 } from "@desiauction/core";
 
+import { teamInitials } from "../../../../lib/team-initials";
 import { mix, WHITE, withAlpha } from "./poster-color";
 import {
   Backlight,
@@ -182,6 +183,25 @@ export function fit(text: string, room: number, ratio: number, max: number, min:
   return Math.max(min, Math.min(max, wanted));
 }
 
+const LETTERS = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/**
+ * The surname as printed at `size`: whole when it fits `room`, else cut by
+ * letters with "…" (UX-08). A one-word surname cannot wrap, and at the floor
+ * size a 40-letter one ran off the card.
+ */
+export function cutLine(text: string, room: number, ratio: number, size: number): string {
+  if (text.length * ratio * size <= room) {
+    return text;
+  }
+  const letters = Array.from(LETTERS.segment(text), (part) => part.segment);
+  let keep = letters.length;
+  while (keep > 1 && (keep + 1) * ratio * size > room) {
+    keep -= 1;
+  }
+  return `${letters.slice(0, keep).join("").trimEnd()}…`;
+}
+
 /**
  * A display-caps name line, adjusted when the name is Hindi.
  *
@@ -293,7 +313,7 @@ export function ResultPanel({
       )
     : p.word;
   const teamSize = teamRow
-    ? fit(model.teamName ?? "", inner - p.coin - p.team * 2, 0.55, p.team, Math.round(p.team * 0.6))
+    ? fit(model.teamName ?? "", inner - p.coin - p.team * 2, 0.55, p.team, Math.round(p.team * 0.7))
     : p.team;
 
   return (
@@ -389,7 +409,7 @@ export function ResultPanel({
             ctx={ctx}
             size={heroCoin}
             colour={model.teamColor ?? palette.accent}
-            label={monogramOf(model.teamName ?? "")}
+            label={model.teamMonogram ?? teamInitials(model.teamName ?? "")}
             src={model.teamCrestUrl}
             layer="stamp"
             team
@@ -427,7 +447,7 @@ export function ResultPanel({
             ctx={ctx}
             size={p.coin}
             colour={model.teamColor ?? palette.accent}
-            label={monogramOf(model.teamName ?? "")}
+            label={model.teamMonogram ?? teamInitials(model.teamName ?? "")}
             src={model.teamCrestUrl}
             layer="stamp"
             team
@@ -447,8 +467,15 @@ export function ResultPanel({
           <div
             style={{
               display: "flex",
+              // The rest of the row is the team's: a long name wraps to a
+              // second line here instead of being cut (UX-08).
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: 0,
+              minWidth: 0,
               fontSize: teamSize,
               fontWeight: 600,
+              lineHeight: 1.15,
               color: palette.heading,
               letterSpacing: -teamSize * 0.01,
               ...vis(ctx, "stamp"),
@@ -667,7 +694,7 @@ export function renderPlayerPoster(model: PlayerPoster, options: PosterRenderOpt
             ...vis(ctx, "hero"),
           }}
         >
-          {model.lastName.toUpperCase()}
+          {cutLine(model.lastName.toUpperCase(), n.width, CAPS, lastSize)}
         </div>
         <div
           style={{

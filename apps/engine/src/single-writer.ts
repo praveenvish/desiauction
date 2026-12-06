@@ -197,10 +197,15 @@ export class SingleWriterLeaseUnavailable extends Error {
 export async function acquireSingleWriterLease(sql: postgres.Sql): Promise<SingleWriterLease> {
   const reserved = await sql.reserve();
   let lost = false;
+  // The session that holds the lock (audit 2026-12 review): verify() must
+  // know whether it is still talking to it.
+  let heldPid: number | undefined;
   try {
-    const [row] = await reserved<{ ok: boolean }[]>`
-      select pg_try_advisory_lock(${SINGLE_WRITER_LOCK_CLASS}, ${SINGLE_WRITER_LOCK_KEY}) as ok
+    const [row] = await reserved<{ ok: boolean; pid?: number }[]>`
+      select pg_try_advisory_lock(${SINGLE_WRITER_LOCK_CLASS}, ${SINGLE_WRITER_LOCK_KEY}) as ok,
+             pg_backend_pid() as pid
     `;
+    heldPid = row?.pid;
     if (row?.ok !== true) {
       // Look the holder up BEFORE handing the connection back, so the refusal
       // can name a corpse as a corpse.
@@ -229,12 +234,26 @@ export async function acquireSingleWriterLease(sql: postgres.Sql): Promise<Singl
         return false;
       }
       try {
-        const [row] = await reserved<{ ok: boolean }[]>`
-          select pg_try_advisory_lock(${SINGLE_WRITER_LOCK_CLASS}, ${SINGLE_WRITER_LOCK_KEY}) as ok
+        const [row] = await reserved<{ ok: boolean; pid?: number }[]>`
+          select pg_try_advisory_lock(${SINGLE_WRITER_LOCK_CLASS}, ${SINGLE_WRITER_LOCK_KEY}) as ok,
+                 pg_backend_pid() as pid
         `;
         if (row?.ok !== true) {
           lost = true;
           return false;
+        }
+        /*
+         * A DIFFERENT SESSION MEANS THE LOCK IS NEW, NOT NESTED (audit 2026-12
+         * review). If the reserved connection died and was reconnected, the
+         * old session's lock died with it and the try above took it afresh at
+         * level one. Giving "the extra level" back then released it entirely
+         * while this still answered true: the engine kept writing with no
+         * lease, and a second engine could start. Keep it, and remember the
+         * new session.
+         */
+        if (row.pid !== heldPid) {
+          heldPid = row.pid;
+          return true;
         }
         // Re-acquiring on a session that already holds it nests the lock, so
         // give the extra level straight back and stay at exactly one.

@@ -931,7 +931,7 @@ function MatchRow({
   const sub =
     fixture.status === "cancelled" ? (
       <span className="mx-sub">
-        Cancelled{fixture.cancelReason !== null ? ` — ${fixture.cancelReason}` : ""}
+        Canceled{fixture.cancelReason !== null ? ` — ${fixture.cancelReason}` : ""}
       </span>
     ) : lobby ? (
       <span className="mx-sub">

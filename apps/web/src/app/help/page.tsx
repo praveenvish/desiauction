@@ -19,7 +19,7 @@ import "../content.css";
 import "../marketing.css";
 
 export const metadata: Metadata = {
-  title: "Help centre",
+  title: "Help center",
   description:
     "Guides for organizers, players and team owners — setup, registration, the live auction, settlement and finance.",
   alternates: { canonical: `${env.PUBLIC_BASE_URL}/help` },
@@ -63,7 +63,7 @@ export default function HelpIndexPage() {
         eyebrow="Support"
         title={
           <>
-            Help <em>centre</em>
+            Help <em>center</em>
           </>
         }
         lede="Everything you need to run a tournament on DesiAuction — described exactly as the platform works."

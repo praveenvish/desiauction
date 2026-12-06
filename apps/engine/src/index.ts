@@ -63,6 +63,7 @@ const engine = new AuctionEngine({
   logger,
   rateBurst: env.ENGINE_RATE_BURST,
   rateRefillPerSec: env.ENGINE_RATE_REFILL_PER_SEC,
+  outageGraceMs: env.ENGINE_OUTAGE_GRACE_MS,
   onSnapshot: (auctionId, serialized, version) => {
     hub.broadcast(auctionId, serialized, version);
   },
@@ -78,6 +79,7 @@ const { server, hub } = buildServer({
   allowedOrigins: env.ENGINE_ALLOWED_ORIGINS,
   maxSocketsPerRoom: env.WS_MAX_SOCKETS_PER_ROOM,
   maxSocketsPerIp: env.WS_MAX_SOCKETS_PER_IP,
+  maxSpectatorSocketsPerIp: env.WS_MAX_SPECTATOR_SOCKETS_PER_IP,
   compressFrames: env.WS_COMPRESSION === "on",
   trustedProxies: env.TRUSTED_PROXY_COUNT,
 });
@@ -221,7 +223,11 @@ void rehydrateRunningAuctions()
     logger.error({ err: error }, "auction rehydration failed — falling back to lazy load");
   })
   .finally(() => {
-    server.listen({ host: "0.0.0.0", port: env.PORT }).catch((error: unknown) => {
+    // Loopback in development (audit 2026-12, SEC-S1): a dev engine on a laptop
+    // must not answer the café Wi-Fi. The image sets NODE_ENV=production, so
+    // containers still bind every interface, as the compose network needs.
+    const host = env.NODE_ENV === "development" ? "127.0.0.1" : "0.0.0.0";
+    server.listen({ host, port: env.PORT }).catch((error: unknown) => {
       void die("engine failed to bind", error);
     });
   });

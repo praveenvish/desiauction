@@ -449,6 +449,10 @@ describe(`AUCTION INTEGRITY — a random hostile night (seed ${String(SEED)})`, 
         true,
       );
 
+      // Set when the engine was restarted while this lot was on the block: a
+      // clock that then runs out inside the outage grace pauses the room
+      // instead of selling (audit A2, ARCH-02).
+      let restartedThisLot = false;
       const rounds = Math.floor(random() * 6);
       for (let round = 0; round < rounds; round++) {
         fakeNow = Date.now();
@@ -487,6 +491,7 @@ describe(`AUCTION INTEGRITY — a random hostile night (seed ${String(SEED)})`, 
           await engine.settle(auctionId);
           engine = newEngine();
           tally.restarts += 1;
+          restartedThisLot = true;
           expect(await engine.ensureAuction(auctionId), `${where}: reloads`).not.toBeNull();
           await assertInvariants(`${where} · after a restart in round ${String(round + 1)}`);
         }
@@ -516,6 +521,24 @@ describe(`AUCTION INTEGRITY — a random hostile night (seed ${String(SEED)})`, 
         fakeNow = (before?.endsAtMs ?? Date.now()) + 1;
         engine.tick();
         await engine.settle(auctionId);
+        const paused = engine.snapshotOf(auctionId)?.snapshot;
+        if (paused?.auctionStatus === "paused") {
+          // THE OUTAGE PAUSE. Only a lot this engine inherited may be paused
+          // by its own clock; the lot stays on the block, unsold, until the
+          // auctioneer resumes. Then it is an ordinary lot and its clock
+          // closes it.
+          expect(restartedThisLot, `${where}: only an inherited lot is paused by the clock`).toBe(
+            true,
+          );
+          expect(paused.currentLot?.lotId, `${where} stays on the block while paused`).toBe(
+            entry.lotId,
+          );
+          expect((await conduct("ResumeAuction")).accepted, `${where} resumes`).toBe(true);
+          const resumed = engine.snapshotOf(auctionId)?.snapshot?.currentLot;
+          fakeNow = (resumed?.endsAtMs ?? Date.now()) + 1;
+          engine.tick();
+          await engine.settle(auctionId);
+        }
       }
       const after = engine.snapshotOf(auctionId)?.snapshot;
       expect(after?.currentLot ?? null, `${where} left the block`).toBeNull();

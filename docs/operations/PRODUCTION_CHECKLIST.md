@@ -64,7 +64,7 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   but a restore overwrites the WHOLE VPS — every project at once — so it is the
   coarse last resort under the two off-box copies below, never the way to
   recover one project's data.
-- ☑ (2026-09-29, S3 Mumbai `desiauction-prod-pitr`; real PITR drill passed) **An off-box S3 bucket for pgBackRest** (different account/provider —
+- ☑ (2026-09-29, S3 Mumbai `desiauction-prod-pitr`; backups land there and `backup-production` checks them nightly. The PITR drill that passed was against the ON-box repo on a test database — a restore of production data from this bucket is NOT on record: §5 "Restore drill") **An off-box S3 bucket for pgBackRest** (different account/provider —
   B2, R2, S3), keys in `pgbackrest.env` (ops/deploy/README "Backups"). ☑ The
   sidecar is automated: WAL archive, nightly full/diff, `BACKUP_OK`/`FAILED`
   lines, and it **refuses** an on-box repo unless `PGBACKREST_ALLOW_ONBOX_REPO=1`
@@ -81,6 +81,20 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
 - ☐F **Branch protection on `main`** with the required checks listed in
   [DEPLOYMENT](DEPLOYMENT.md) "Required status checks". Needs a repository admin;
   nothing in the repo can set it.
+- ☐F **A branch policy and a required reviewer on the `production` GitHub
+  environment** (audit 2026-12 OPS-N3). Today it has neither, so anyone with
+  write access can dispatch a production deploy of any branch (`ci-green` still
+  applies). Settings → Environments → production: deployment branches = `main`
+  only, and one required reviewer. A GitHub setting; nothing in the repo can set
+  it. Date done: ____
+- ☐F **Engine memory headroom on the host** (audit 2026-12 OPS-N4). The engine
+  is capped at `ENGINE_MEM` 768m and `ENGINE_CPUS` 1.5 by default
+  (`ops/deploy/docker-compose.production.yml`; the host `.env` may override
+  them). Read the engine's real use with `docker stats --no-stream` on the host
+  during a rehearsal or a live night, and raise the cap in the host `.env` if it
+  runs close to the limit: a container at its memory limit is killed, which
+  mid-auction is the restart the `da-engine-restart-live` alert pages for.
+  Not load-tested at this cap (§6). Date done: ____
 - ☐F Domain + three DNS records at the host: `PUBLIC_DOMAIN`, `ENGINE_DOMAIN`,
   `S3_DOMAIN` (`RP_ID`/`RP_ORIGINS` must match the public domain — passkeys
   break otherwise)
@@ -186,6 +200,19 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   instead; the Drive button needs the links. All three values are public by
   design (the Picker runs in the browser); the origin restrictions are what
   protect the key.
+  ☐F **Confirm the restriction (audit SEC-Q3).** A Picker browser key sits in
+  git history (commit 876ee9cb, `.env.example`; `.gitleaksignore` calls it a
+  browser key). In the Google Cloud console → Credentials, check that key — and
+  the one in `web.env` — is limited to the Google Picker API and the site's
+  origins as in step 4; if the history key is not restricted, delete it.
+  Date done: ____
+- ☐F **Old photo versions on the off-box mirror (audit SEC-Q5).** The mirror
+  propagates deletes and leaves recovery to the target bucket's versioning
+  (`ops/deploy/docker-compose.production.yml`, minio-mirror), so an erased or
+  taken-down photo can survive there as an old version. On the off-box bucket,
+  read how long noncurrent versions are kept and set a lifecycle rule that
+  expires them (for example after 30 days, matching the restore window you
+  need). Date done: ____
 
 ## 4 · Observability (PRP-1 §4)
 
@@ -199,13 +226,26 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   (2026-09-23): service/engine unhealthy (via `autoheal`), error rate, fatal,
   runner crash loop, webhook 5xx/4xx, backup + mirror failure AND silence,
   scheduled jobs failing or silent — [ALERTS](ALERTS.md) has the map and the gaps.
+  ☑ (2026-12, audit OPS-02) `da-engine-restart-live`: the engine started while
+  an auction was live or paused (a crash or a kill for memory, which writes no
+  fatal line). ☑ (2026-12, audit OPS-03) `da-otp-send-failed`: sign-in codes
+  failing to send (an `auth.otp_send_failed` line per failure).
   ☐F `ALERT_WEBHOOK_URL` in `/srv/platform/.env` (Grafana refuses to start without it).
+  ☐F `GRAFANA_ADMIN_PASSWORD` in `/srv/platform/.env` (Grafana and `apply.sh`
+  refuse to start without it, rather than leave admin/admin), kept in the
+  password manager; on the existing install, run the one-time reset in
+  ops/platform/README.md "Signing in". Reading logs needs this sign-in. Date done: ____
   ☐F External uptime check on `/readyz` + engine `/healthz` + TLS expiry
-  ([ALERTS](ALERTS.md) "Outside the box"). ☐F Sentry alert rules on the DSNs.
+  ([ALERTS](ALERTS.md) "Outside the box", which also says how to prove it rings
+  the phone). Without it a dead host is silent. Date done: ____
+  ☐F Sentry alert rules on the DSNs (including the `area:otp-send` tag).
 - ☐E Metrics-backed alerts still absent: bid-ack p95, WS fan-out, runner tick
   age / queue age, settlement meters, DB connections (docs/56 SLOs) — nothing
   measures them yet.
-- ☐E Alert-validation drill: kill the staging runner, verify the page fires.
+- ☐F Alert-validation drill: fire a test alert from Grafana's contact point
+  ([ALERTS](ALERTS.md) "Fire a test alert") and hear it arrive on the phone
+  with sound. (Killing a staging service proves nothing: the rules watch
+  `da-prod` only and staging never pages.) Date done: ____
 
 ## 5 · Operational automation (PRP-1 §5)
 
@@ -222,12 +262,23 @@ This is the ledger. The ORDER to do it in, with a proof for each step, is
   the copy once on another machine to prove it
   ([SECRET_ROTATION](SECRET_ROTATION.md#escrow-the-two-things-that-cannot-be-regenerated)).
   They are generated on the host; until this is done the only copy of the key
-  to the backups is on the machine the backups exist to survive. Date done: ____
+  to the backups is on the machine the backups exist to survive. NOT DONE as
+  far as the repository knows (no date recorded here, audit 2026-12 OPS-05):
+  write the date only after the copy has been opened elsewhere. Date done: ____
 - ☐E Restore drill on the PRODUCTION stanza from the off-box repo:
   `sudo bash ops/deploy/restore-drill-production.sh production` — it restores
   into a scratch volume with archiving off and never names the live database.
   Record the RTO and newest-row age it prints in
   [RESTORE_RUNBOOK](RESTORE_RUNBOOK.md) "Rehearsal record", then quarterly.
+  NEVER RUN on production data (audit 2026-12 OPS-05); run it outside an
+  auction window. Until it is, no restore time is known. Date done: ____
+- ☐F **Regenerate the Cricsheet pins** (needs a download, founder approval;
+  audit 2026-12, OPS-08). Since Cricsheet republished its archives on 4 Nov 2026
+  only about 86 of the 7,053 pinned matches still match, so the nightly `oracle`
+  job FAILS on purpose (it compared under half its pinned matches) until this
+  is done. The steps are in the header of `scripts/cricsheet-oracle.mjs`
+  (two `curl` downloads, then `--write-pins`); read the FAIL and SKIP lines
+  before committing the new pins. Date done: ____
 - ☐F `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (`openssl rand -base64 32`) in the
   production environment's GitHub secrets. Without it every deploy renames
   every server action, and a page that was open across the deploy must be
@@ -261,8 +312,16 @@ Covers the PX-2…PX-10 web product this checklist predated. Full findings in
   sends the full policy from `src/lib/csp.ts` as **Report-Only**, violations POST
   to `/api/csp-report`, and `e2e/content-security-policy.spec.ts` fails on any
   violation across public, console, admin and live-room surfaces.
-  ☐E **Enforce it:** after one production deploy with no `csp.violation` lines in
-  the logs, set `CSP_ENFORCE=1`. Unsetting it backs out without a deploy.
+  ☐F **Enforce it (audit SEC-02 / SEC-Q6), outside any auction window:** on the
+  host, read the report log first — in Grafana Explore,
+  `{project="da-prod", service="web"} |= "csp.violation"` over at least the last
+  two weeks. Only if it is empty (or every line is a browser extension, not our
+  page), run `sudo set-secret production CSP_ENFORCE web.env`, enter `1`, then
+  `docker compose up -d web` in `/srv/apps/desiauction/production` and check
+  `curl -sI https://desiauction.in/ | grep -i content-security` shows the nonce
+  policy under `content-security-policy` (not `-report-only`). Back out: remove
+  the `CSP_ENFORCE=` line from `web.env` and `docker compose up -d web` — no
+  deploy. Date done: ____
 - ☑ Web readiness probe `/readyz` (DB `select 1` → 200/503), distinct from the
   liveness `/healthz`. Mirrors the engine's DB-checking health.
 - ☐E Wire the orchestrator: liveness → `/healthz`, readiness → `/readyz` (web)
@@ -346,7 +405,7 @@ file will not discover them — ☐E add them. This list says which ones a
   HMAC these secrets key, so a shorter value weakens the spectate ticket as well
   as the header.
 - ☐E `WS_MAX_SOCKETS_PER_ROOM` (engine) — optional, default 2000. Per-auction
-  socket ceiling. A DoS bound, not a product limit; raise it only against a
+  spectator socket ceiling (the room's own sockets are bounded per address). A DoS bound, not a product limit; raise it only against a
   measured spectator count.
 - ☐E `WS_MAX_SOCKETS_PER_IP` (engine) — optional, default 50. Per-client-address
   socket ceiling.
@@ -467,6 +526,28 @@ Full report: `docs/audits/PRR-2026-09-29/REPORT.md`.
 - ☑ **The engine's migration set is frozen.** It shares the platform's
   bookkeeping table, so anything added there would be skipped everywhere.
   `packages/db/scripts/check-journal.mjs` now fails CI if it grows.
+
+## 13 · Before the first deploy of the audit 2026-12 operations fixes
+
+These fixes (deploy rollback, backup hour, freeze, nightly jobs) cannot be
+proven from a laptop. In order, on the branch once it is pushed:
+
+- ☐F Dispatch `nightly-verify` on the branch and read every job. The
+  `auction-lab` and `simulation` jobs have never run; `oracle` is expected red
+  until the pins are regenerated (§5) and must show "compared N of M". Date
+  done: ____
+- ☐F On the host, check that the deploy's bash keeps the ERR trap out of the
+  migration check (expect `ok` and no `TRAP`):
+  `bash -Eeuo pipefail -c 'trap "echo TRAP" ERR; f() { ( trap - ERR; set +e +o pipefail; false | cat; exit 0 ); }; x="$(f)"; echo ok'`
+- ☐F On the host, list real auctions scheduled with no start time — each one
+  touched in the last 7 days now refuses a deploy (set its start time, abort
+  it, or use `deploy_despite_unannounced`):
+  `sudo sh -c 'cd /srv/apps/desiauction/production && docker compose exec -T db psql -U postgres -d desiauction -Atc "select c.name, a.name, a.created_at from auctions a join competitions c on c.id = a.competition_id where a.status = '"'"'scheduled'"'"' and coalesce(to_jsonb(a) ->> '"'"'kind'"'"', '"'"'real'"'"') = '"'"'real'"'"' and c.auction_starts_at is null"'`
+- ☐F `GRAFANA_ADMIN_PASSWORD` set in `/srv/platform/.env` BEFORE the next
+  `ops/platform/apply.sh` (§4), or apply stops.
+- ☐F After the first deploy: `docker compose logs pgbackrest` says either
+  "backing up now" or "newest backup is Nh old", then "next backup at 04:00
+  IST"; `backup-production` stays green the next morning.
 
 ## Go-live gate
 

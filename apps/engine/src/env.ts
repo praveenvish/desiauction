@@ -54,8 +54,15 @@ const envSchema = z
       ),
     /** Max concurrent spectate sockets per auction room (DoS ceiling). */
     WS_MAX_SOCKETS_PER_ROOM: z.coerce.number().int().positive().default(2_000),
-    /** Max concurrent spectate sockets from one client address (DoS ceiling). */
-    WS_MAX_SOCKETS_PER_IP: z.coerce.number().int().positive().default(50),
+    /**
+     * Max concurrent sockets from one client address, counted in two classes
+     * (audit 2026-12 SEC-05): the room's own (conductor, board, bidders) and
+     * spectators (a ticket that sees no purse), so spectators can never crowd
+     * the room out. A hall on one Wi-Fi is ONE address, which is why these are
+     * hundreds, not 50; the per-room ceiling above still bounds memory.
+     */
+    WS_MAX_SOCKETS_PER_IP: z.coerce.number().int().positive().default(200),
+    WS_MAX_SPECTATOR_SOCKETS_PER_IP: z.coerce.number().int().positive().default(500),
     /**
      * Compress snapshot frames on the wire (permessage-deflate). OFF unless
      * set to "on": a snapshot is JSON and shrinks about tenfold, which is the
@@ -82,6 +89,13 @@ const envSchema = z
      */
     ENGINE_RATE_BURST: z.coerce.number().int().positive().default(200),
     ENGINE_RATE_REFILL_PER_SEC: z.coerce.number().int().positive().default(50),
+    /**
+     * A lot already on the clock when the engine loads it, whose deadline
+     * falls within this many ms of the load, pauses the auction instead of
+     * closing (audit 2026-12 ARCH-02, docs/41). 0 = only deadlines already
+     * past at load.
+     */
+    ENGINE_OUTAGE_GRACE_MS: z.coerce.number().int().nonnegative().default(10_000),
     /**
      * The web tier's rehearsal escape, with the same name and the same meaning
      * (apps/web/src/env.ts): a production BUILD run in a non-production
@@ -126,8 +140,8 @@ const envSchema = z
   )
   // Caddy is in front of the engine in production (ops/deploy). With zero
   // trusted hops every socket's client address is Caddy's, so the per-IP cap
-  // of WS_MAX_SOCKETS_PER_IP becomes ONE cap for the whole platform: the 51st
-  // spectator anywhere is refused (go-live gate P3).
+  // of WS_MAX_SOCKETS_PER_IP becomes ONE cap for the whole platform: the 201st
+  // socket anywhere is refused (go-live gate P3).
   .refine((value) => !serving(value) || value.TRUSTED_PROXY_COUNT >= 1, {
     message:
       "TRUSTED_PROXY_COUNT must be at least 1 in production — behind Caddy, 0 turns the per-client socket cap into one global cap",

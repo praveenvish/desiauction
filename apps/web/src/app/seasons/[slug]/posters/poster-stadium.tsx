@@ -1,5 +1,4 @@
 import {
-  monogramOf,
   POSTER_SIZES,
   TEAM_PALETTE,
   type PlayerPoster,
@@ -11,11 +10,14 @@ import type { ReactNode } from "react";
 
 import type { TeamBadge } from "@desiauction/ui";
 
+import { teamInitials } from "../../../../lib/team-initials";
+
 import { contrast, luminance, mix, normalize, withAlpha } from "./poster-color";
 import { DEVANAGARI_HEAVY, DISPLAY, FIGURES } from "./poster-fonts";
 import {
   Footer,
   PosterShield,
+  badgeScale,
   contextFor,
   shown,
   vis,
@@ -392,12 +394,18 @@ export function Jersey({
   // No number: the name IS the back of the shirt, printed big where the
   // number would be — a blank shirt reads as a mistake.
   const nameOnly = name !== null && number === "";
+  // Shrink to fit the shirt's back first; only a name that still does not fit
+  // at the smallest size is cut, and then to what the back holds (UX-08).
+  const nameRoom = width * (nameOnly ? 0.52 : 0.5);
   const nameSize =
     name === null
       ? 0
       : nameOnly
-        ? fitSize(name, width * 0.52, width * 0.17, width * 0.09)
-        : fitSize(name, width * 0.5, width * 0.1, width * 0.06);
+        ? fitSize(name, nameRoom, width * 0.17, width * 0.07)
+        : fitSize(name, nameRoom, width * 0.1, width * 0.045);
+  // The cut measures against the whole chest: the estimate is pessimistic for
+  // this condensed face, and the back is wider than the room a fit aims for.
+  const printed = name === null ? null : cutToFit(name, width * 0.72, nameSize);
   const numberSize = Math.round(width * (number.length >= 3 ? 0.3 : name === null ? 0.42 : 0.37));
   return (
     <div
@@ -426,7 +434,7 @@ export function Jersey({
             color: tones.onShirt,
           }}
         >
-          {name}
+          {printed}
         </div>
       )}
       {number === "" ? null : (
@@ -466,6 +474,22 @@ export function Jersey({
       )}
     </div>
   );
+}
+
+/** `text` whole if it fits `room` at `size`, else cut by letters with "…". */
+function cutToFit(text: string, room: number, size: number): string {
+  if (estimateTextWidth(text, size) <= room) {
+    return text;
+  }
+  const letters = Array.from(
+    new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
+    (part) => part.segment,
+  );
+  let keep = letters.length;
+  while (keep > 1 && estimateTextWidth(`${letters.slice(0, keep).join("")}…`, size) > room) {
+    keep -= 1;
+  }
+  return `${letters.slice(0, keep).join("").trimEnd()}…`;
 }
 
 /** A photograph where a shirt would stand: framed in the team's light. */
@@ -532,7 +556,7 @@ export function Crest({
           style={{
             display: "flex",
             fontFamily: FACE,
-            fontSize: Math.round(size * 0.42),
+            fontSize: Math.round(size * 0.42 * badgeScale(monogram)),
             color: tones.shade,
           }}
         >
@@ -635,6 +659,72 @@ export function fitSize(text: string, room: number, max: number, min: number): n
   return Math.max(Math.round(min), size);
 }
 
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/**
+ * How many lines `text` takes at `size` in `room`, packed word by word the way
+ * the renderer wraps (it breaks only at spaces). Infinity when one word alone
+ * is wider than the line: that word would overflow the box, not wrap.
+ */
+export function linesAt(text: string, room: number, size: number): number {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  let lines = 1;
+  let line = "";
+  for (const word of words) {
+    if (estimateTextWidth(word, size) > room) {
+      return Number.POSITIVE_INFINITY;
+    }
+    const joined = line === "" ? word : `${line} ${word}`;
+    if (estimateTextWidth(joined, size) <= room) {
+      line = joined;
+    } else {
+      lines += 1;
+      line = word;
+    }
+  }
+  return lines;
+}
+
+/**
+ * A name in at most `lines` lines of `room` (UX-08): the size, and the text to
+ * print. It shrinks on one line first, down to `oneLineMin`; then it wraps, never
+ * larger than `oneLineMin` (a longer name is never drawn bigger than a shorter
+ * one), packed greedily so the result really is `lines` lines or fewer; and
+ * when even `min` cannot hold it — a 40-letter word with no space — it is cut
+ * by letters with "…" so it stays inside the box. The box drawing it must be
+ * `room` wide for the wrap to happen.
+ */
+export function fitText(
+  text: string,
+  room: number,
+  max: number,
+  oneLineMin: number,
+  min: number,
+  lines = 2,
+): { size: number; text: string } {
+  const one = fitSize(text, room, max, oneLineMin);
+  if (estimateTextWidth(text, one) <= room) {
+    return { size: one, text };
+  }
+  for (let size = Math.round(oneLineMin); size >= min; size -= 2) {
+    if (linesAt(text, room, size) <= lines) {
+      return { size, text };
+    }
+  }
+  const size = Math.round(min);
+  const letters = Array.from(GRAPHEMES.segment(text.trim()), (part) => part.segment);
+  let keep = letters.length;
+  let cut = text;
+  while (keep > 1) {
+    keep -= 1;
+    cut = `${letters.slice(0, keep).join("").trimEnd()}…`;
+    if (linesAt(cut, room, size) <= lines) {
+      break;
+    }
+  }
+  return { size, text: cut };
+}
+
 /** "8,500 pts" → { lead: "", figure: "8,500", tail: "PTS" }; "₹12,500" → lead "₹". */
 export function splitPrice(label: string): { lead: string; figure: string; tail: string } {
   // The currency sign is whatever `formatAmount` chose for the season's unit
@@ -711,7 +801,14 @@ export function renderStadiumPlayer(model: PlayerPoster, options: PosterRenderOp
   const L = PLAYER[options.size];
   const tones = tonesFor(model.teamColor, model.teamName);
   const room = width - 2 * L.pad;
-  const nameSize = fitSize(model.name, room, L.name, Math.round(L.name * 0.5));
+  const nameFit = fitText(
+    model.name,
+    room,
+    L.name,
+    Math.round(L.name * 0.6),
+    Math.round(L.name * 0.4),
+  );
+  const nameSize = nameFit.size;
   const shirtNumber =
     model.heroNumber ?? (model.lotLabel === null ? "" : model.lotLabel.replace(/\D/g, ""));
   const price = model.priceLabel === null || !options.prices ? null : splitPrice(model.priceLabel);
@@ -811,6 +908,8 @@ export function renderStadiumPlayer(model: PlayerPoster, options: PosterRenderOp
           <div
             style={{
               display: "flex",
+              justifyContent: "center",
+              width: room,
               marginTop: Math.round(L.name * 0.3),
               fontFamily: FACE,
               fontSize: nameSize,
@@ -819,7 +918,7 @@ export function renderStadiumPlayer(model: PlayerPoster, options: PosterRenderOp
               color: "#FFFFFF",
             }}
           >
-            {model.name}
+            {nameFit.text}
           </div>
         </div>
         <div style={{ display: "flex", flex: 1 }} />
@@ -918,10 +1017,10 @@ export function renderStadiumPlayer(model: PlayerPoster, options: PosterRenderOp
                 size={L.crest}
                 tones={tones}
                 src={model.teamCrestUrl}
-                monogram={monogramFor(model.teamName)}
+                monogram={model.teamMonogram ?? monogramFor(model.teamName)}
                 badge={options.teamBadge ?? "shield"}
               />
-              <div style={{ display: "flex", flexDirection: "column" }}>
+              <div style={{ display: "flex", flexDirection: "column", width: room - L.crest - 40 }}>
                 <div
                   style={{
                     display: "flex",
@@ -933,22 +1032,29 @@ export function renderStadiumPlayer(model: PlayerPoster, options: PosterRenderOp
                 >
                   {VERDICT_WORD[model.outcome]}
                 </div>
-                <div
-                  style={{
-                    display: "flex",
-                    fontFamily: FACE,
-                    fontSize: fitSize(
-                      model.teamName,
-                      room - L.crest - 40,
-                      L.team,
-                      Math.round(L.team * 0.6),
-                    ),
-                    lineHeight: 1.1,
-                    color: "#FFFFFF",
-                  }}
-                >
-                  {model.teamName}
-                </div>
+                {(() => {
+                  const team = fitText(
+                    model.teamName,
+                    room - L.crest - 40,
+                    L.team,
+                    Math.round(L.team * 0.6),
+                    Math.round(L.team * 0.5),
+                  );
+                  return (
+                    <div
+                      style={{
+                        display: "flex",
+                        width: room - L.crest - 40,
+                        fontFamily: FACE,
+                        fontSize: team.size,
+                        lineHeight: 1.1,
+                        color: "#FFFFFF",
+                      }}
+                    >
+                      {team.text}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -962,22 +1068,12 @@ export function renderStadiumPlayer(model: PlayerPoster, options: PosterRenderOp
 }
 
 /**
- * Initials for a crest with no image. Latin initials when the name has Latin
- * words ("Demo Falcons" → DF); otherwise the core's script-aware monogram, so
- * a Hindi name is cut on grapheme clusters, never mid-letter.
+ * Initials for a crest with no image: the same letters the auction room and
+ * the season tabs print for the team ("Demo Falcons" → DF), cut on letters so
+ * a Hindi name never loses half of one (QA-N1).
  */
 export function monogramFor(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter((word) => /^[A-Za-z]/.test(word));
-  if (words.length === 0) {
-    return monogramOf(name);
-  }
-  return words
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
+  return teamInitials(name);
 }
 
 // --- The squad ----------------------------------------------------------------
@@ -1109,18 +1205,23 @@ export function renderStadiumSquad(
   const leaders = leadersOf(model.rows);
   const rest = model.rows.filter((row) => !leaders.includes(row));
   const room = width - 2 * L.pad;
-  const titleSize = fitSize(
+  const titleRoom = room - L.crest - 30;
+  // Shrinks, then wraps to a second line before a long name is cut (UX-08).
+  const titleFit = fitText(
     model.teamName,
-    room - L.crest - 30,
+    titleRoom,
     L.title,
-    Math.round(L.title * 0.55),
+    Math.round(L.title * 0.6),
+    Math.round(L.title * 0.45),
   );
+  const titleSize = titleFit.size;
+  const titleLines = Math.min(2, linesAt(titleFit.text, titleRoom, titleSize));
   const topBuy = prices ? (rest.find((row) => row.priceLabel !== null) ?? null) : null;
   const showTotals = prices && model.spentLabel !== "";
 
   // The vertical budget, top to bottom.
   const kickerH = Math.round(L.kicker * 1.6);
-  const titleH = Math.max(L.crest, Math.round(titleSize * 1.15));
+  const titleH = Math.max(L.crest, Math.round(titleSize * 1.15 * titleLines));
   const heroLabel = Math.round(L.heroName * 0.55);
   const heroH =
     leaders.length === 0
@@ -1206,13 +1307,14 @@ export function renderStadiumSquad(
           <div
             style={{
               display: "flex",
+              width: titleRoom,
               fontFamily: FACE,
               fontSize: titleSize,
               lineHeight: 1.05,
               color: "#FFFFFF",
             }}
           >
-            {model.teamName}
+            {titleFit.text}
           </div>
         </div>
         {leaders.length === 0 ? null : (

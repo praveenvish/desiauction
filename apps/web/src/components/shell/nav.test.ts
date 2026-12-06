@@ -128,7 +128,7 @@ describe("pageIdentity", () => {
 
   // A root has no ancestors, so line two of the header carries its lede instead.
   it("gives every ancestor-less surface a lede, and none to a page with a trail", () => {
-    expect(pageIdentity("/tournaments", ctx).subtitle).toMatch(/recurring competitions/);
+    expect(pageIdentity("/tournaments", ctx).subtitle).toMatch(/every season under them/);
     expect(pageIdentity("/orgs", ctx).subtitle).toMatch(/clubs and academies/);
     expect(pageIdentity("/account", ctx).subtitle).toMatch(/sign-in/);
     // /home's lede is data (the portfolio line), published by the page itself.

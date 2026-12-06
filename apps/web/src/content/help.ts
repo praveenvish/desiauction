@@ -21,6 +21,12 @@ export interface HelpArticle {
   readonly category: string;
   readonly readMinutes: number;
   /**
+   * A shorter <title> when "{title} · Help · DesiAuction" would run past the
+   * ~65 characters a search result shows (audit CONT-10). The page heading
+   * keeps `title`.
+   */
+  readonly seoTitle?: string;
+  /**
    * When the article's WORDS last changed (ISO date). The sitemap's `lastmod`
    * reads it, so bump it only for a real content change: a date that moves on
    * every deploy teaches search engines to ignore it.
@@ -33,12 +39,14 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
   {
     slug: "getting-started",
     title: "Getting started",
-    description: "Sign in, find your way around, and run your first night.",
+    description:
+      "New to DesiAuction? Sign in, find your way around, learn who can do what, and follow the whole journey of your first auction night.",
   },
   {
     slug: "organizer",
     title: "Organizer guide",
-    description: "Set up a season, open registration, and build fixtures.",
+    description:
+      "For organizers: set up a season and its teams, open registration, import players from a Google Form, build fixtures and score matches live.",
   },
   {
     slug: "player",
@@ -95,7 +103,8 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "getting-started",
     title: "A tour of DesiAuction",
-    summary: "What the platform does, how it's organized, and where to go next.",
+    summary:
+      "What DesiAuction does, how clubs, tournaments and seasons fit together, and where to go next: the place to start if you are new.",
     category: "getting-started",
     readMinutes: 4,
     updatedOn: "2026-09-20",
@@ -107,7 +116,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       /*
        * DO NOT LIST THE MENU ITEM BY ITEM HERE. This section used to name "the
        * four places you'll work" — and before that five, naming a Money page
-       * that had been withdrawn — so the help centre was a second, stale copy
+       * that had been withdrawn — so the help center was a second, stale copy
        * of an array in components/shell/nav.ts, wrong every time the array
        * moved and read by the people least able to tell.
        *
@@ -131,7 +140,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       },
       {
         kind: "paragraph",
-        text: "{0} is always the first item, and it is the one page that shows everything you have at once — so anything your menu is too short to list is one tap away there. Notifications, your account and this help centre sit together underneath, on every screen.",
+        text: "{0} is always the first item, and it is the one page that shows everything you have at once — so anything your menu is too short to list is one tap away there. Notifications, your account and this help center sit together underneath, on every screen.",
         links: [{ text: "Home", href: "/home" }],
       },
       {
@@ -171,8 +180,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "signing-in",
     title: "Signing in, passkeys and account safety",
-    summary:
-      "Email or mobile number + one-time code, then add a passkey — and keeping your account secure.",
+    summary: "A one-time code, then add a passkey — and keeping your account secure.",
     category: "getting-started",
     readMinutes: 3,
     updatedOn: "2026-09-25",
@@ -180,15 +188,16 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Signing in with a one-time code" },
       {
         kind: "paragraph",
-        text: "DesiAuction signs you in with your email address or mobile number and a one-time code — no password. Enter your email or your 10-digit Indian number, and we send a 6-digit code to it. Enter the code and you're in; after that, add a passkey so the next sign-in is a single tap. The first time, we ask your name; it appears on team sheets and the auction stage.",
+        text: "DesiAuction signs you in with a one-time code — no password. Enter your email or mobile number, whichever your sign-in screen offers, and we send a 6-digit code to it. Enter the code and you're in; after that, add a passkey so the next sign-in is a single tap. The first time, we ask your name; it appears on team sheets and the auction stage.",
       },
       {
         kind: "callout",
         tone: "info",
         // The real numbers, from server/auth/otp.ts: CODE_TTL_MS (5 min),
-        // RESEND_COOLDOWN_MS (30s), MAX_PER_HOUR (5), MAX_ATTEMPTS (5). A reader
-        // stuck at the phone step could not previously find out why.
-        text: "A code is valid for five minutes. You can ask for another after 30 seconds, and for up to five in an hour; five wrong entries lock that number briefly. Those limits protect your account — and once you have a passkey you never wait for a code again.",
+        // RESEND_COOLDOWN_MS (30s), MAX_PER_HOUR (5), MAX_ATTEMPTS (5),
+        // WRONG_GUESSES_PER_HOUR (25). A reader stuck at the code step could
+        // not previously find out why.
+        text: "A code is valid for five minutes. You can ask for another after 30 seconds, and for up to five in an hour; five wrong entries lock that code, and a run of wrong entries pauses sign-in for up to an hour. Those limits protect your account — and once you have a passkey you never wait for a code again.",
       },
       { kind: "heading", level: 2, text: "Add a passkey" },
       {
@@ -210,7 +219,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
             text: "See every device signed into your account under {0} → Active sessions, and sign out any you don't recognize.",
             links: [{ text: "Account", href: "/account" }],
           },
-          { text: "Your phone number is your identity here — keep it with you." },
+          { text: "The email or number you sign in with is your way in here — keep it safe." },
         ],
       },
       CONTACT_FOOTER,
@@ -222,7 +231,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     summary: "The whole journey, end to end: from creating a season to closing the books.",
     category: "getting-started",
     readMinutes: 8,
-    updatedOn: "2026-08-03",
+    updatedOn: "2026-12-05",
     blocks: [
       {
         kind: "paragraph",
@@ -271,7 +280,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
         kind: "steps",
         items: [
           {
-            text: "The settlement case opens automatically with every obligation computed. Record collections, handle any waivers, and close the case. See {0}.",
+            text: "On the Money page, open the settlement case: what each team owes, worked out from the auction. Record what comes in, handle any waivers, and close the case. See {0}.",
             links: [{ text: "money after the gavel", href: "/help/money-after-the-gavel" }],
           },
           {
@@ -298,10 +307,11 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     // /c/[slug]/p/[number].
     slug: "whats-public",
     title: "What's public about you and your tournament",
-    summary: "Exactly what a stranger with a link can see — and what nobody can.",
+    summary:
+      "Exactly what a stranger with a link can see about you and your tournament once a season is published, and what nobody can ever see.",
     category: "getting-started",
     readMinutes: 4,
-    updatedOn: "2026-08-03",
+    updatedOn: "2026-12-05",
     blocks: [
       {
         kind: "paragraph",
@@ -324,7 +334,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
             text: "Its page shows the approved player pool, the teams and their squads, and any fixtures you have published.",
           },
           {
-            text: "Each approved player gets their own page — name, number, playing role, age and styles if given, their photo if they uploaded one, and which team signed them.",
+            // Was "their photo if they uploaded one": an organizer's upload is
+            // published too, for a confirmed adult (audit CONT-01).
+            text: "Each approved player gets their own page — name, number, playing role, age and styles if given, which team signed them, and a photo if the player or you added one and the player is a confirmed adult (a date of birth showing 18 or older, or your confirmation that they are). A player whose date of birth shows they are under 18 appears by initials only, with no age or photo.",
           },
           {
             text: "Anyone with the link can watch the live auction, the venue board and the broadcast overlay, with no sign-in.",
@@ -348,14 +360,14 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       {
         kind: "callout",
         tone: "info",
-        text: "Player pages are built to be shared — they carry a preview card for messaging apps — but they are marked not to be indexed, so they do not turn up in web searches. Tell your players that their name, role and team become shareable when you publish.",
+        text: "Player pages are built to be shared — they carry a preview card for messaging apps — and are marked not to be indexed by search engines. The season's page is not, so the names in its player pool can turn up in web searches. Tell your players that their name, role and team become public when you publish.",
       },
       CONTACT_FOOTER,
     ],
   },
   {
     // NEW. The product has four capability partitions and eight named roles and
-    // the help centre named none of them. The specific trap this article exists
+    // the help center named none of them. The specific trap this article exists
     // to prevent: `org:staff` (packages/core/src/capabilities.ts) holds neither
     // `auction.conduct` nor `auction.override`, so a "staff" secretary can
     // follow the whole auction guide and be refused at go-live.
@@ -363,8 +375,8 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     title: "Who can do what: roles and grants",
     summary: "The four separate keys — organization, auction, settlement and finance.",
     category: "getting-started",
-    readMinutes: 5,
-    updatedOn: "2026-08-03",
+    readMinutes: 6,
+    updatedOn: "2026-12-05",
     blocks: [
       {
         kind: "paragraph",
@@ -385,10 +397,23 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
           { term: "Viewer", def: "Can see the workspace and change nothing." },
         ],
       },
+      // The Auctioneer (capability set auction:conductor, issued on one season)
+      // shipped without a help line, and the callout below said only an owner
+      // could run the gavel (audit CONT-08). Checked against
+      // auction/auctioneer-panel.tsx and server/auction/auctioneer-actions.ts.
+      { kind: "heading", level: 2, text: "Running one auction night: the Auctioneer" },
+      {
+        kind: "paragraph",
+        text: "An owner can appoint an Auctioneer for one season: someone who runs that season's auction room without owning the club. On the season's Auction page, an owner finds the Auctioneer card, picks a club member and presses Make auctioneer. The person must already be a member of the club (invite them from the club page first), and cannot own a team in that season, because the auctioneer sees every team's purse.",
+      },
+      {
+        kind: "paragraph",
+        text: "An Auctioneer can open the auction, call players and bring the hammer down. Undoing a sale, ending the auction for good, issuing paddles and sending owner links stay with the club's owners, and an Auctioneer sees no money and nothing outside that season. An owner removes the appointment from the same card.",
+      },
       {
         kind: "callout",
         tone: "warning",
-        text: "This is the one that catches people out. Staff can build the whole auction — teams, purses, paddles, lots — and will be refused at go-live, because conducting the auction is an owner capability. Decide who is holding the gavel before the night, not on it.",
+        text: "This is the one that catches people out. Staff can build the whole auction — teams, purses, paddles, players to call — but cannot run it. On auction night the gavel is held by a club owner or by an Auctioneer an owner appoints on the Auction page. Decide who is holding the gavel before the night, not on it.",
       },
       { kind: "heading", level: 2, text: "The money is a separate key" },
       {
@@ -424,12 +449,112 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       CONTACT_FOOTER,
     ],
   },
+  {
+    // NEW (audit CONT-S2). The product's own words — season vs tournament,
+    // purse, paddle, lot, grant — were explained only deep inside other
+    // articles. One short page, every definition true of the product as built.
+    slug: "words-you-will-see",
+    title: "Words you'll see: a short glossary",
+    summary:
+      "Tournament, season, pool, purse, paddle and the other words DesiAuction uses, explained in plain English for organizers, owners and players.",
+    category: "getting-started",
+    readMinutes: 3,
+    updatedOn: "2026-12-05",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "DesiAuction uses a handful of words in a particular way. Here is what each one means.",
+      },
+      { kind: "heading", level: 2, text: "Your league" },
+      {
+        kind: "definitions",
+        items: [
+          {
+            term: "Club",
+            def: "Your organization on DesiAuction: the people who run things, and everything they run.",
+          },
+          {
+            term: "Tournament",
+            def: "Your league's name, such as “Malad Premier League”. It stays the same from year to year.",
+          },
+          {
+            term: "Season",
+            def: "One year of a tournament, with its own dates, teams, players and auction. You add a new season each time you run it.",
+          },
+          {
+            term: "Organizer",
+            def: "Anyone who runs a season for the club: its owners and staff.",
+          },
+        ],
+      },
+      { kind: "heading", level: 2, text: "The auction" },
+      {
+        kind: "definitions",
+        items: [
+          {
+            term: "Pool",
+            def: "The approved players who can be bought at the auction. Icon and retained players are already on a team, so they are not in it.",
+          },
+          {
+            term: "Purse",
+            def: "The money, or points, each team has to spend at the auction. Every team starts with the same purse, and nobody can bid past what they have left.",
+          },
+          { term: "Base price", def: "The price at which bidding for a player starts." },
+          {
+            term: "Owner",
+            def: "The person who bids for a team. An owner joins by a link the organizer sends them.",
+          },
+          {
+            term: "Paddle",
+            def: "A team's right to bid, held on the owner's phone. Accepting the owner link does not give it: the organizer grants the paddle, and the owner then claims it in the auction room.",
+          },
+          {
+            term: "Auctioneer",
+            def: "The person running the room on the night: a club owner, or someone an owner appoints for that season.",
+          },
+          {
+            term: "Cockpit",
+            def: "The screen the auctioneer runs the night from: calling each player, taking bids and marking the result.",
+          },
+          {
+            term: "Lot",
+            def: "The word the organizer's auction setup and the cockpit use for one player put up for bidding, in the order you queue them. The big screen and the owners' phones just say player.",
+          },
+          {
+            term: "SOLD and PASSED",
+            def: "SOLD: the highest bid wins the player for that team. PASSED: nobody bid when the player was called. The big screen and the owners' phones say PASSED; the organizer's own lists call it Unsold.",
+          },
+        ],
+      },
+      { kind: "heading", level: 2, text: "Who can do what" },
+      {
+        kind: "definitions",
+        items: [
+          {
+            term: "Grant",
+            def: "Permission to do a particular thing, given to a person by a club owner.",
+          },
+          {
+            term: "Money",
+            def: "Where what each team owes after the auction is recorded and receipts are issued. It needs its own grant: owning the club is not enough.",
+          },
+        ],
+      },
+      {
+        kind: "paragraph",
+        text: "More on who can do what is in {0}.",
+        links: [{ text: "roles and grants", href: "/help/roles-and-grants" }],
+      },
+      CONTACT_FOOTER,
+    ],
+  },
 
   // --- Organizer -----------------------------------------------------------------------
   {
     slug: "competition-setup",
     title: "Setting up a season and opening registration",
-    summary: "Create a season, add teams, and open the registration door.",
+    summary:
+      "How to create a season inside your tournament, add its teams, and open registration so players can sign up from one shared link.",
     category: "organizer",
     readMinutes: 5,
     updatedOn: "2026-08-03",
@@ -458,7 +583,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
         items: [
           { text: "Open registration from the season's Overview." },
           {
-            text: "Share the register link with players. They sign up with their phone number and their details.",
+            text: "Share the register link with players. They sign in and fill in their details.",
           },
           { text: "Applications arrive on the Registrations tab for you to approve." },
         ],
@@ -474,6 +599,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "registration-desk",
     title: "The registration desk: approving, waitlisting, importing",
+    seoTitle: "Registration desk: approve, waitlist, import",
     summary: "Work through applications, run a waitlist, and import a roster from CSV.",
     category: "organizer",
     readMinutes: 5,
@@ -658,7 +784,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "fixtures",
     title: "Fixtures: generating, resolving conflicts, publishing",
-    summary: "Turn venues and dates into a conflict-free schedule, then publish it.",
+    seoTitle: "Fixtures: generate, fix clashes, publish",
+    summary:
+      "Add your grounds, generate a round-robin schedule with no team or ground double-booked, fix any clashes, then publish the fixtures.",
     category: "organizer",
     readMinutes: 5,
     updatedOn: "2026-08-03",
@@ -701,12 +829,69 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       CONTACT_FOOTER,
     ],
   },
+  {
+    // NEW (audit PROD-05). Live scoring shipped in PR #229 with no help page.
+    // Checked: the pads (app/score/[fixtureId]/families — every sport pack but
+    // esports has a scoring family), the Score home that lists today's
+    // matches (app/score/page.tsx), the phone-first queue (queue.ts), "Hand
+    // over scoring" and its ten-minute link (sheets/handover-sheet.tsx,
+    // server/scoring/handover.ts), the public match page with scorecard,
+    // board and overlay on a published season (app/c/[slug]/m/
+    // [fixtureNumber], server/scoring/public-page.ts), results feeding the
+    // table (server/scoring/finalize.ts), corrections after the finish going
+    // through the finishing scorer or the organizer (server/scoring/append.ts).
+    slug: "scoring-a-match",
+    title: "Scoring a match live",
+    summary:
+      "Score each match from a phone, hand the scoring to someone else, and let players and fans follow the live score and scorecard on the match page.",
+    category: "organizer",
+    readMinutes: 4,
+    updatedOn: "2026-12-05",
+    blocks: [
+      {
+        kind: "paragraph",
+        text: "Every sport except esports can be scored live from a phone: cricket and box cricket ball by ball, kabaddi raid by raid, badminton, table tennis, volleyball and pickleball point by point, football, hockey and basketball against the match clock, and battle royale by placings.",
+      },
+      { kind: "heading", level: 2, text: "Starting to score" },
+      {
+        kind: "steps",
+        items: [
+          {
+            text: "If you were appointed as a scorer, or you manage a team, open Score from the menu: it lists the matches you can score today. The club's owners and staff can score their season's matches too, but have no Score item in the menu: on match day the match appears on Home under Your match-day work, with Open scoring list beside it.",
+          },
+          {
+            text: "Pick the match, set it up (the format, the line-ups and, where the sport has one, the toss) and start entering play as it happens.",
+          },
+          {
+            text: "Each entry is saved on the phone first, so a weak signal does not lose anything: the pad catches up with the server when the signal returns.",
+          },
+        ],
+      },
+      { kind: "heading", level: 2, text: "Handing over" },
+      {
+        kind: "paragraph",
+        text: "Only one phone scores a match at a time. To pass the scoring to someone else — a scorer at the ground, or a teammate taking a turn — open the pad's menu and choose Hand over scoring. It makes a link that works for ten minutes; they open it, sign in and carry on where you left off.",
+      },
+      { kind: "heading", level: 2, text: "Everyone else follows along" },
+      {
+        kind: "paragraph",
+        text: "On a published season, every match has a public live page with the score and the scorecard, which anyone with the link can open without signing in. The match also has a venue board for a screen at the ground and an overlay for a live stream. Every match, published season or not, also has a share link of its own: anyone who has it can follow the score and see the players' names without signing in.",
+      },
+      { kind: "heading", level: 2, text: "After the final whistle" },
+      {
+        kind: "paragraph",
+        text: "When the match is finished, its result goes into the season's table. A finished match can be corrected only by the scorer who finished it or by the organizer, so the scorecard everyone has seen does not change behind their backs.",
+      },
+      CONTACT_FOOTER,
+    ],
+  },
 
   // --- Player & owner ------------------------------------------------------------------
   {
     slug: "registering-as-a-player",
     title: "Registering for a season",
-    summary: "How to sign up as a player, and what happens next.",
+    summary:
+      "For players: how to register for a season from the link your organizer shares, what the organizer decides, and what happens once you are approved.",
     category: "player",
     readMinutes: 3,
     updatedOn: "2026-07-23",
@@ -714,7 +899,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Signing up" },
       {
         kind: "paragraph",
-        text: "Your organizer shares a register link. Open it, sign in with your phone number, and fill in your details. If you started and got interrupted, your draft is saved — come back to the same link and pick up where you left off.",
+        text: "Your organizer shares a register link. Open it, sign in, and fill in your details. If you started and got interrupted, your draft is saved — come back to the same link and pick up where you left off.",
       },
       { kind: "heading", level: 2, text: "What happens next" },
       {
@@ -737,6 +922,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "for-owners",
     title: "For team owners: joining, bidding, your purse, what you owe",
+    seoTitle: "Team owners: joining, bidding, purse and dues",
     summary: "Accept your invite, get your paddle granted, and understand your dues.",
     category: "player",
     readMinutes: 6,
@@ -814,7 +1000,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "auction-setup",
     title: "Auction setup: teams, owners, purses, paddles, lots",
-    summary: "Everything that must be in place before you can go live.",
+    seoTitle: "Auction setup: teams, owners, purses, paddles",
+    summary:
+      "Everything that must be in place before auction night: the auction's rules, the teams and their owners, each owner's paddle, and the players to call.",
     category: "auction",
     readMinutes: 6,
     updatedOn: "2026-09-29",
@@ -822,7 +1010,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Build the auction" },
       {
         kind: "paragraph",
-        text: "From the Auction tab, create the auction. You set the configuration — purses, bid increments, the rules of the night — once, at creation. It's locked in from then on, so the night can't drift.",
+        text: "From the Auction tab, create the auction. You set the configuration — purses, squad sizes, the clock, base prices and, if you want one, a single bid increment — once, at creation. Leave the increment blank and rupee auctions use the standard ladder (+₹5,000 below ₹1 lakh, +₹10,000 below ₹5 lakh, +₹25,000 above); points auctions scale their steps to the purse. It's locked in from then on, so the night can't drift.",
       },
       { kind: "heading", level: 2, text: "Teams, owners and paddles" },
       {
@@ -866,10 +1054,12 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "conducting-the-auction",
     title: "Conducting the auction: cockpit, undo, freeze, recovery",
-    summary: "Run the room with confidence — including when something goes wrong.",
+    seoTitle: "Conducting the auction: cockpit, undo, recovery",
+    summary:
+      "Run auction night from the cockpit: call each player, take bids, mark SOLD, undo a mistake, pause the room, and recover when a device drops.",
     category: "auction",
     readMinutes: 7,
-    updatedOn: "2026-08-03",
+    updatedOn: "2026-12-05",
     blocks: [
       { kind: "heading", level: 2, text: "The cockpit" },
       {
@@ -902,12 +1092,12 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       {
         kind: "callout",
         tone: "info",
-        text: 'A player who goes unsold "passes for now" — never the word "unsold" on a public screen. Dignity is a rule, not a nicety.',
+        text: "When nobody bids, the big screen and the owners' phones say PASSED — never “unsold”. Only the organizer's own lists call it Unsold. Dignity is a rule, not a nicety.",
       },
       { kind: "heading", level: 2, text: "After the last lot" },
       {
         kind: "paragraph",
-        text: "Complete the auction to close the night. The results — squads and spend — become available, and the settlement case opens automatically. The full record stays available as a ledger and a replay.",
+        text: "Complete the auction to close the night. The results — squads and spend — become available, and the settlement case can be opened on the Money page to work out what each team owes. The full record stays available as a ledger and a replay.",
       },
       CONTACT_FOOTER,
     ],
@@ -920,6 +1110,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     // no chrome, and both are noindex.
     slug: "screens-for-the-room",
     title: "Screens for the room: the venue board and the broadcast overlay",
+    seoTitle: "Venue board and broadcast overlay for the room",
     summary: "Put the auction on a projector, and into your stream, with two chrome-free screens.",
     category: "auction",
     readMinutes: 3,
@@ -957,15 +1148,18 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
   {
     slug: "money-after-the-gavel",
     title: "Money after the gavel: collections, waivers, closing the case",
-    summary: "The settlement desk — recording money in, adjusting, and closing.",
+    seoTitle: "Money after the auction: collections and waivers",
+    summary:
+      "After the auction: open the settlement case, record cash, UPI and bank payments as they come in, agree any waivers, and close the case.",
     category: "money",
     readMinutes: 6,
-    updatedOn: "2026-09-03",
+    updatedOn: "2026-12-05",
     blocks: [
-      { kind: "heading", level: 2, text: "The case opens itself" },
+      { kind: "heading", level: 2, text: "Opening the settlement case" },
       {
         kind: "paragraph",
-        text: "When the auction completes, a settlement case opens with every obligation already computed from what was sold — who owes what, to the rupee. You don't tally anything by hand.",
+        // money-panel.tsx: "Open the settlement case", basis select, "Open case".
+        text: "Once the auction is complete, open the settlement case on the Money page and choose how dues are worked out: from what each team committed in the auction, from fixed amounts you enter, or nothing owed. Opening pins the auction log, and every obligation is computed from it — who owes what, to the rupee. You don't tally anything by hand.",
       },
       {
         kind: "callout",
@@ -990,7 +1184,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       { kind: "heading", level: 2, text: "Closing the case" },
       {
         kind: "paragraph",
-        text: "When everything is collected or accounted for, ready the case and close it. Closing produces an immutable evidence package and unlocks the closure ceremony — the moment the books are officially done.",
+        text: "When everything is collected or accounted for, settle the case, then close it. Closing produces an immutable evidence package and unlocks the closure ceremony — the moment the books are officially done.",
       },
       CONTACT_FOOTER,
     ],
@@ -1081,7 +1275,7 @@ export const FAQS: readonly FaqItem[] = [
   {
     question: "Do players need an email address?",
     answer:
-      "No. You sign in with your email or mobile number and a one-time code — there's no password to remember.",
+      "To sign in themselves, they need the email address or mobile number the sign-in screen asks for: a one-time code goes to it, and there's no password to remember. Players without one can be imported into the season by the organizer.",
   },
   {
     question: "How much does it cost?",

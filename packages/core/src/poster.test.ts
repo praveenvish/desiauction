@@ -156,12 +156,25 @@ describe("player poster", () => {
     expect(p.monogram).toBe("MB");
   });
 
+  // UX-08: the renderer shrinks and wraps a long name; the model keeps it
+  // whole up to what two lines can hold, and only cuts past that.
+  it("keeps a long name and team whole for the renderer to wrap", () => {
+    const p = buildPlayerPoster({
+      ...PLAYER,
+      playerName: "Venkatanarasimharajuvaripeta Subramaniam",
+      teamName: "UX Mumbai Mavericks Cricket Club United",
+    });
+    expect(p.name).toBe("Venkatanarasimharajuvaripeta Subramaniam");
+    expect(p.firstName).toBe("Venkatanarasimharajuvaripeta");
+    expect(p.teamName).toBe("UX Mumbai Mavericks Cricket Club United");
+  });
+
   it("clamps a name that would wrap off the poster", () => {
     const p = buildPlayerPoster({
       ...PLAYER,
-      playerName: "Venkataraghavan Subramaniam Krishnamurthy",
+      playerName: "Venkataraghavan Subramaniam Krishnamurthy Ramachandran Iyer",
     });
-    expect(p.name.length).toBeLessThanOrEqual(22);
+    expect(p.name.length).toBeLessThanOrEqual(40);
     expect(p.name.endsWith("…")).toBe(true);
   });
 

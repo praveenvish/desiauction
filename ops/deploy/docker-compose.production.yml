@@ -439,18 +439,67 @@ services:
         # archive into a history that is not this database's.
         su postgres -c "pgbackrest --stanza=desiauction stanza-create"
         su postgres -c "pgbackrest --stanza=desiauction check"
-        while true; do
-          # Sunday a full, otherwise a differential. Retention is set in
-          # pgbackrest.env; without it the repo grows until the disk is gone,
-          # which is the same ending as no backup by a slower road.
-          if [ "$$(date +%u)" = "7" ]; then TYPE=full; else TYPE=diff; fi
-          if su postgres -c "pgbackrest --stanza=desiauction backup --type=$$TYPE"; then
-            echo "BACKUP_OK type=$$TYPE"
-            sleep 86400
-          else
+        # AT A FIXED QUIET HOUR: 04:00 IST (22:30 UTC; the container clock is
+        # UTC). The loop used to back up and then `sleep 86400`, so each run
+        # started a backup's length later than the one before: by December 2026
+        # it had drifted to about 20:32 IST, inside the evening auctions, with
+        # Sunday's full landing on auction night (audit 2026-12, OPS-07). Now
+        # it sleeps until the next 04:00 IST and a failure still retries
+        # hourly.
+        #
+        # ON START, ONE CATCH-UP BACKUP IF THE NEWEST IS OVER 20 HOURS OLD (or
+        # there is none). Without it, recreating this container (any deploy
+        # that changes it, a host reboot) at, say, 05:00 IST would leave the
+        # newest backup ~47 hours old by the next 04:00, paging
+        # da-backup-stale and failing backup-production (both 26 h) for a
+        # backup schedule that is working. 20 h, not 26: the catch-up must
+        # land before either fires. The newest backup's stop time is read
+        # from pgBackRest's own JSON, as backup-production.yml reads it (the
+        # last numeric "stop" is the newest backup's).
+        seconds_to_quiet_hour() {
+          local now next
+          now=$$(date -u +%s)
+          next=$$(( now - now % 86400 + 81000 ))
+          if [ "$$next" -le "$$now" ]; then next=$$(( next + 86400 )); fi
+          echo $$(( next - now ))
+        }
+        newest_backup_age() { # seconds; prints nothing when there is no backup
+          local info stop
+          info=$$(su postgres -c "pgbackrest --stanza=desiauction info --output=json" 2>/dev/null) || info=""
+          stop=$$(printf '%s' "$$info" | grep -o '"stop":[0-9][0-9]*' | tail -1 | cut -d: -f2) || stop=""
+          if [ -n "$$stop" ]; then echo $$(( $$(date -u +%s) - stop )); fi
+        }
+        backup_until_ok() {
+          while true; do
+            # Sunday (in IST) a full, otherwise a differential (pgBackRest
+            # takes a full itself when there is none to diff against).
+            # Retention is set in pgbackrest.env; without it the repo grows
+            # until the disk is gone, which is the same ending as no backup by
+            # a slower road.
+            if [ "$$(date -u -d "@$$(( $$(date -u +%s) + 19800 ))" +%u)" = "7" ]; then TYPE=full; else TYPE=diff; fi
+            if su postgres -c "pgbackrest --stanza=desiauction backup --type=$$TYPE"; then
+              echo "BACKUP_OK type=$$TYPE"
+              return 0
+            fi
             echo "BACKUP_FAILED type=$$TYPE — retrying in 1h"
             sleep 3600
-          fi
+          done
+        }
+        AGE=$$(newest_backup_age)
+        if [ -z "$$AGE" ]; then
+          echo "no backup in the repo yet — backing up now, then daily at 04:00 IST"
+          backup_until_ok
+        elif [ "$$AGE" -gt 72000 ]; then
+          echo "newest backup is $$(( AGE / 3600 ))h old — backing up now, then daily at 04:00 IST"
+          backup_until_ok
+        else
+          echo "newest backup is $$(( AGE / 3600 ))h old — next one at 04:00 IST"
+        fi
+        while true; do
+          WAIT=$$(seconds_to_quiet_hour)
+          echo "next backup at 04:00 IST, in $${WAIT}s"
+          sleep "$$WAIT"
+          backup_until_ok
         done
 
   # OBJECT STORAGE, COPIED OFF THIS BOX.

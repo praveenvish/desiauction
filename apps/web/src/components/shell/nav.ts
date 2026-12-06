@@ -201,7 +201,7 @@ export const PUBLIC_DESTINATIONS: readonly {
 }[] = [
   {
     key: "help",
-    label: "Help centre",
+    label: "Help center",
     href: "/help",
     keywords: "help guide docs documentation how to",
   },
@@ -249,7 +249,7 @@ export const PUBLIC_DESTINATIONS: readonly {
   },
   {
     key: "legal",
-    label: "Legal centre",
+    label: "Legal center",
     href: "/legal",
     keywords: "legal terms privacy refund policy",
   },
@@ -688,10 +688,7 @@ const OUTSIDE_RAIL: [string, string][] = [
 const SURFACE_SUBTITLES: [string, string][] = [
   // One line for both views of this page: the recurring competition, and the
   // edition that actually runs. /home's ladder framing, compressed.
-  [
-    "/tournaments",
-    "Your recurring competitions, and every edition that runs under them — grouped, or all at once.",
-  ],
+  ["/tournaments", "Your tournaments, and every season under them — grouped, or all at once."],
   ["/orgs", "The clubs and academies you run tournaments under."],
   // What the page ships, not more: /money sums sealed receipts (it claims no
   // due — the club's case owns that) and, for organizers, each club's books.

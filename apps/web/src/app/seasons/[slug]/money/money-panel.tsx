@@ -18,7 +18,6 @@ import {
   IconRupee,
   IconShieldCheck,
   IconUsers,
-  initialsFor,
   type KitTone,
   paintOnFill,
   Pill,
@@ -48,6 +47,7 @@ import {
 } from "../../../../server/settlement/actions";
 import type { CaseView, ObligationView, PaymentView } from "../../../../server/settlement/views";
 import { CrestImage } from "../../../../components/team/crest-image";
+import { teamInitials } from "../../../../lib/team-initials";
 import { formatDateTime } from "../../../../lib/format-date";
 import { useOutcomeFocus } from "../../../../lib/use-outcome-focus";
 import { ledgerINR } from "../../../../lib/inr";
@@ -166,7 +166,7 @@ function TeamMark({
     // 0111: the season's default team logo.
     return (
       <TeamShield
-        initials={initialsFor(name).initials ?? "?"}
+        initials={teamInitials(name, team?.shortName)}
         color={team?.primaryColor ?? null}
         size={size}
       />
@@ -179,7 +179,7 @@ function TeamMark({
       style={paintOnFill(team?.primaryColor ?? null)}
       aria-hidden
     >
-      {initialsFor(name).initials ?? "?"}
+      {teamInitials(name, team?.shortName)}
     </span>
   );
   const src = team?.logoUrl ?? null;

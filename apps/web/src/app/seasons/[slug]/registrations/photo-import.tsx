@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { runMediaUpload } from "../../../../components/media/run-media-upload";
+import { ORGANIZER_PHOTO_ATTESTATION } from "../../../../content/photo-consent";
 import {
   downloadDriveFile,
   hasFreshDriveToken,
@@ -502,6 +503,10 @@ export function PhotoImportPanel({
 
   return (
     <div className="io-panel" data-testid="photo-import-panel">
+      {/* Above both ways in (Drive and files): what adding a photo attests. */}
+      <p className="dash-hint" data-testid="photo-attestation">
+        {ORGANIZER_PHOTO_ATTESTATION}
+      </p>
       {drive !== null && linked.length > 0 ? (
         <div className="drive-photos" data-testid="drive-photos">
           <p>

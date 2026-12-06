@@ -77,7 +77,7 @@ it("C53 basketball records actual scoring points minus fouls and hockey refuses 
 const result: DerivedResult = {
   outcome: "home_win",
   winnerTeamId: "h",
-  marginText: "1 goals",
+  marginText: "1 goal",
   method: null,
 };
 const candidate = (id: string, teamId: string, points: number, code = "goals") => ({

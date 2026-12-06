@@ -106,7 +106,7 @@ export function SecurityPanels({ security }: { security: AccountSecurity }) {
         );
         toast({ title: "This device is already enrolled", tone: "info" });
       } else if (name === "NotAllowedError" || name === "AbortError") {
-        toast({ title: "Passkey enrollment cancelled", tone: "info" });
+        toast({ title: "Passkey enrollment canceled", tone: "info" });
       } else {
         setEnrollError(
           "Your device couldn't create a passkey. Check your screen lock is set up, then try again.",
@@ -469,8 +469,8 @@ export function SecurityPanels({ security }: { security: AccountSecurity }) {
           <p>
             “{pending.name}” will stop working immediately.{" "}
             {lastPasskey
-              ? "This is your only passkey — after this you can only sign in with a code by SMS."
-              : "You can still sign in with your other passkeys or a code by SMS."}
+              ? "This is your only passkey — after this you can only sign in with a one-time code."
+              : "You can still sign in with your other passkeys or a one-time code."}
           </p>
         ) : (
           <Field

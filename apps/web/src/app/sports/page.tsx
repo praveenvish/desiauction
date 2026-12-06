@@ -21,7 +21,7 @@ import "./sports.css";
 export const metadata: Metadata = {
   title: "Player auctions for every sport",
   description:
-    "Run a live player auction for cricket, football, kabaddi, volleyball, esports and more: registration, auction night and the season table in one place.",
+    "Run a live player auction for cricket, football, kabaddi, volleyball, esports and more: registration, auction night, live scoring and the season table.",
   alternates: { canonical: `${env.PUBLIC_BASE_URL}/sports` },
 };
 
@@ -33,7 +33,7 @@ export default function SportsHub() {
       <PageHero
         eyebrow="Sports"
         title="Player auctions for every sport"
-        lede="Each sport registers players in its own roles and keeps its own table. Pick yours to see how the auction and the season work for it."
+        lede="Each sport registers players in its own roles and keeps its own table, and every sport except esports can be scored live from a phone. Pick yours to see how the auction and the season work for it."
         art={<SportMontage />}
       />
       <PageBody>

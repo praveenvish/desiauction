@@ -9,6 +9,7 @@ import { operatorFor, type OperatorRefusal } from "./guard";
 import {
   ROLE_WORDS,
   cancelPlatformInvite,
+  clearSignInCodeLimit,
   grantPlatformRole,
   invitePerson,
   isGrantable,
@@ -211,6 +212,33 @@ export async function invitePersonAction(input: {
   };
 }
 
+/**
+ * SEC-Q4: somebody can't get a sign-in code ("Too many codes for this
+ * number"). Nobody is emailed — the person is usually on the phone with the
+ * operator — but the reason and the masked contact go to the audit log.
+ */
+export async function clearSignInLimitAction(
+  contact: string,
+  reason: string,
+): Promise<PeopleActionResult> {
+  const gate = await operatorFor("platform.grant", { reason });
+  if (!gate.ok) {
+    return gate;
+  }
+  const result = await clearSignInCodeLimit(db, systemDb, {
+    operator: gate.operator.personId,
+    contact,
+    reason: gate.operator.reason,
+  });
+  if (!result.ok) {
+    return result;
+  }
+  return {
+    ok: true,
+    message: `${result.shown} can ask for a new sign-in code now (${String(result.cleared)} cleared).`,
+  };
+}
+
 export async function cancelInviteAction(
   inviteId: string,
   reason: string,
@@ -224,5 +252,5 @@ export async function cancelInviteAction(
     inviteId,
     reason: gate.operator.reason,
   });
-  return result.ok ? { ok: true, message: "Invitation cancelled." } : result;
+  return result.ok ? { ok: true, message: "Invitation canceled." } : result;
 }

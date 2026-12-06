@@ -1,4 +1,5 @@
 import { ButtonLink, ErrorState } from "@desiauction/ui";
+import type { Metadata } from "next";
 
 import { PageTitleHidden } from "../../../../components/shell/page-title";
 
@@ -8,6 +9,9 @@ import { PageTitleHidden } from "../../../../components/shell/page-title";
  * so inside the console, with a way back, instead of dropping an organizer
  * onto the marketing "Lost ball" page mid-season.
  */
+// Next adds `noindex` on a 404; drop the root's second robots tag (CONT-N3).
+export const metadata: Metadata = { robots: null };
+
 export default function SeasonMoneyNotFound() {
   return (
     <main className="registrations-dash">

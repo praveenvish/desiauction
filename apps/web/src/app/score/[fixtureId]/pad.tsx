@@ -63,7 +63,11 @@ const ReviseSheet = dynamic(
   { loading: SheetLoading },
 );
 class SheetBoundary extends Component<
-  { children: ReactNode; onRetry: () => void },
+  {
+    children: ReactNode;
+    onRetry: () => void;
+    copy: { sheetFailed: string; sheetFailedBody: string; tryAgain: string };
+  },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -75,11 +79,11 @@ class SheetBoundary extends Component<
       return (
         <Dialog
           open
-          title="Match options could not open"
+          title={this.props.copy.sheetFailed}
           onClose={this.props.onRetry}
-          footer={<Button onClick={this.props.onRetry}>Try again</Button>}
+          footer={<Button onClick={this.props.onRetry}>{this.props.copy.tryAgain}</Button>}
         >
-          <p>Your scoring entries stay saved on this phone. Reload to try again.</p>
+          <p>{this.props.copy.sheetFailedBody}</p>
         </Dialog>
       );
     return this.props.children;
@@ -118,6 +122,16 @@ export function Pad({
     }),
     copy = strings[language];
   const router = useRouter();
+  // The root layout declares lang="en" for every page; a Hindi pad's sheets and
+  // dialogs render outside <main lang>, so the document says it too (UX-10).
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.lang;
+    root.lang = language;
+    return () => {
+      root.lang = before;
+    };
+  }, [language]);
   const [finishDismissed, setFinishDismissed] = useState(false);
   const [handover, setHandover] = useState(false);
   const [takeover, setTakeover] = useState(false);
@@ -211,6 +225,36 @@ export function Pad({
   const live = publicLiveState(state, names);
   const batting = inning ? names.teams[inning.battingTeamId] : undefined;
   const left = live.ballsLeft;
+  const situationRepeatsScore =
+    batting !== undefined &&
+    inning !== undefined &&
+    live.situation.startsWith(`${batting.name} ${String(inning.runs)}/${String(inning.wickets)} (`);
+  /*
+   * The live line. Core words it in English (`publicLiveState`); a Hindi pad
+   * builds the same line from the match state, in core's order. A result is
+   * core's English sentence, marked as English rather than half-translated.
+   */
+  const situationLine: ReactNode =
+    language === "en" ? (
+      live.situation
+    ) : state.outcome === "void" ? (
+      copy.matchVoid
+    ) : deriveResult(state) !== null ? (
+      <span lang="en">{live.situation}</span>
+    ) : state.interrupted ? (
+      `${copy.interrupted}: ${state.interrupted.reason}`
+    ) : state.phase === "innings_break" ? (
+      copy.inningsBreak
+    ) : batting !== undefined && inning !== undefined && inning.target !== null && left !== null ? (
+      copy.needRuns
+        .replace("{team}", batting.name)
+        .replace("{runs}", String(Math.max(0, inning.target - inning.runs)))
+        .replace("{balls}", String(left))
+    ) : (
+      <span lang="en">{live.situation}</span>
+    );
+  // "Match 1" is stored as typed; a Hindi pad says "मैच 1" (UX-10).
+  const fixtureLabel = setup.fixtureNumber.replace(/^match\b/i, copy.match);
   const fraction = left === null ? 0 : left / Math.max(1, left + (inning?.legalBalls ?? 0));
   const finishAction = actions.find((action) => action.kind === "finish");
   const result =
@@ -291,8 +335,8 @@ export function Pad({
   if (match.error === "Signed out. Sign in again to score.")
     return (
       <main className="score-home">
-        <h1>Signed out</h1>
-        <p>Sign in again to open this match.</p>
+        <h1>{copy.signedOut}</h1>
+        <p>{copy.signInAgain}</p>
       </main>
     );
   // Pending amendments may optimistically alter a ball whose original event is accepted.
@@ -337,11 +381,15 @@ export function Pad({
       >
         <div className="pad-fixture-context">
           <span>
-            {copy.fixture} {setup.fixtureNumber}
+            {/^match\b/i.test(setup.fixtureNumber)
+              ? fixtureLabel
+              : `${copy.fixture} ${setup.fixtureNumber}`}
           </span>
           <strong>{setup.teams.map((team) => team.name).join(" · ")}</strong>
         </div>
-        <h1 className="pad-title">{setup.fixtureNumber} scoring</h1>
+        <h1 className="pad-title">
+          {fixtureLabel} {copy.scoring}
+        </h1>
         <header className="pad-top">
           <span className="score-cap" data-testid="pad-phase">
             {!match.ready
@@ -358,12 +406,12 @@ export function Pad({
                       : copy.live}
           </span>
           <span data-testid="pad-sync" data-pending={match.pending} aria-live="polite">
-            {match.pending ? `${String(match.pending)} waiting` : copy.allSent}
+            {match.pending ? `${String(match.pending)} ${copy.waiting}` : copy.allSent}
           </span>
         </header>
         {match.offline && (
           <div className="pad-offline" data-testid="pad-offline-banner" role="status">
-            No signal · {match.pending} {copy.offlineSaved}
+            {copy.noSignal} · {match.pending} {copy.offlineSaved}
           </div>
         )}
         <Button
@@ -381,12 +429,12 @@ export function Pad({
             setTakeover(true);
           }}
         >
-          Take over scoring
+          {copy.takeOver}
         </Button>
         {takeover && (
           <Dialog
             open
-            title="Take over scoring?"
+            title={copy.takeOverTitle}
             onClose={() => {
               if (!takingOver) setTakeover(false);
             }}
@@ -402,7 +450,7 @@ export function Pad({
                     })
                     .catch((error: unknown) => {
                       setTakeoverError(
-                        error instanceof Error ? error.message : "Could not take over scoring.",
+                        error instanceof Error ? error.message : copy.takeOverFailed,
                       );
                     })
                     .finally(() => {
@@ -410,23 +458,19 @@ export function Pad({
                     });
                 }}
               >
-                {takingOver ? "Checking match…" : "Confirm takeover"}
+                {takingOver ? copy.takeOverChecking : copy.takeOverConfirm}
               </Button>
             }
           >
-            <p>
-              This phone will become the scoring device. The current scorer must have been quiet for
-              two minutes unless you organise this match. Saved deliveries stay on their original
-              phone.
-            </p>
+            <p>{copy.takeOverBody}</p>
             {takeoverError && <p role="alert">{takeoverError}</p>}
           </Dialog>
         )}
-        <section className="pad-score-card" aria-label="Match score">
+        <section className="pad-score-card" aria-label={copy.matchScore}>
           <div>
             <p className="score-cap">
-              {batting?.name ?? "Match"}
-              {inning?.target ? ` · Chasing ${String(inning.target)}` : ""}
+              {batting?.name ?? copy.match}
+              {inning?.target ? ` · ${copy.chasing} ${String(inning.target)}` : ""}
             </p>
             <div className="pad-score-line">
               <strong data-testid="pad-score">
@@ -437,7 +481,9 @@ export function Pad({
                 )
               </span>
             </div>
-            <p data-testid="pad-need">{live.situation}</p>
+            {/* The plain score line repeats the card above it (UX-10): only a
+                chase, a break, a stoppage or a result adds anything. */}
+            {situationRepeatsScore ? null : <p data-testid="pad-need">{situationLine}</p>}
           </div>
           {left !== null && (
             <div className="pad-balls">
@@ -452,7 +498,7 @@ export function Pad({
                 />
               </svg>
               <strong>{left}</strong>
-              <small>balls left</small>
+              <small>{copy.ballsLeft}</small>
             </div>
           )}
         </section>
@@ -477,7 +523,7 @@ export function Pad({
                 <div>
                   <strong>
                     {index === 0 ? "★ " : ""}
-                    {player?.name ?? "Pick batter"}
+                    {player?.name ?? copy.pickBatter}
                   </strong>
                   <small>
                     {line?.runs ?? 0} ({line?.balls ?? 0})
@@ -489,7 +535,7 @@ export function Pad({
           <button
             className="pad-swap"
             type="button"
-            aria-label="Swap strike"
+            aria-label={copy.swapStrike}
             disabled={!canScore}
             onClick={() => {
               match.apply("strike_swapped", {});
@@ -508,7 +554,7 @@ export function Pad({
           />
           <div>
             <strong>{bowler?.name ?? copy.nextBowler}</strong>
-            <small>{bowlerStyle || "Style not set"}</small>
+            <small>{bowlerStyle || copy.styleNotSet}</small>
           </div>
           <span>{inning?.bowlerId ? (live.bowler?.figures ?? "") : ""}</span>
         </section>
@@ -542,7 +588,7 @@ export function Pad({
             setHistoryOpen(true);
           }}
         >
-          Edit an earlier delivery
+          {copy.editEarlier}
         </Button>
         <div className="pad-controls">
           <p className="pad-instruction">{modifier ? copy.nowRuns : copy.tapRuns}</p>
@@ -570,7 +616,7 @@ export function Pad({
                 data-testid={`pad-run-${String(value)}`}
                 className={value === 4 || value === 6 ? "pad-boundary" : ""}
                 disabled={!canScore}
-                aria-label={value === 0 ? "Dot ball" : String(value)}
+                aria-label={value === 0 ? copy.dotBall : String(value)}
                 onClick={() => {
                   run(value);
                 }}
@@ -615,7 +661,7 @@ export function Pad({
             <button
               type="button"
               data-testid="pad-menu"
-              aria-label="Match options"
+              aria-label={copy.matchOptions}
               disabled={!match.ready || !state.format || state.phase === "void"}
               onClick={() => {
                 setMenu(true);
@@ -641,6 +687,7 @@ export function Pad({
           </div>
         )}
         <SheetBoundary
+          copy={copy}
           onRetry={() => {
             void match.whenDurable().then(() => {
               location.reload();
@@ -653,7 +700,7 @@ export function Pad({
               onClose={() => {
                 setHistoryOpen(false);
               }}
-              title="Recorded deliveries"
+              title={copy.recordedDeliveries}
             >
               <div className="scoring-menu-rows">
                 {state.innings.flatMap((recorded) =>
@@ -667,9 +714,10 @@ export function Pad({
                           setEditing(ball);
                         }}
                       >
-                        Innings {recorded.no} · {ball.over} ·{" "}
-                        {names.players[ball.strikerId]?.name ?? "Player"} · {ball.total} runs
-                        {ball.wicket ? " · wicket" : ""}
+                        {copy.innings} {recorded.no} · {ball.over} ·{" "}
+                        {names.players[ball.strikerId]?.name ?? copy.player} · {ball.total}{" "}
+                        {copy.runs}
+                        {ball.wicket ? ` · ${copy.wicketShort}` : ""}
                       </Button>
                     )),
                   ),
@@ -698,6 +746,7 @@ export function Pad({
 
             {handover && (
               <SheetBoundary
+                copy={copy}
                 onRetry={() => {
                   void match.whenDurable().then(() => {
                     location.reload();
@@ -888,7 +937,7 @@ export function Pad({
               onClose={() => {
                 setMore(false);
               }}
-              title="Seven or more runs"
+              title={copy.sevenPlus}
               footer={
                 <>
                   <Button
@@ -897,20 +946,20 @@ export function Pad({
                       setMore(false);
                     }}
                   >
-                    Cancel
+                    {copy.cancel}
                   </Button>
                   <Button
                     onClick={() => {
                       run(extraRuns);
                     }}
                   >
-                    Save {extraRuns} runs
+                    {copy.saveRuns.replace("{n}", String(extraRuns))}
                   </Button>
                 </>
               }
             >
               <label>
-                Runs off this delivery
+                {copy.runsOffBall}
                 <input
                   type="number"
                   min="7"
@@ -928,14 +977,14 @@ export function Pad({
               onClose={() => {
                 match.dismissError();
               }}
-              title="Scoring entry refused"
+              title={copy.refused}
               footer={
                 <Button
                   onClick={() => {
                     match.dismissError();
                   }}
                 >
-                  Close
+                  {copy.close}
                 </Button>
               }
             >

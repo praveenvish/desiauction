@@ -22,7 +22,7 @@ import { applyPlatformInvites } from "../platform-ops/people";
 import { sendAccountAlert } from "../messaging/account-alert";
 import { openChallenge, sealChallenge } from "./challenge-cookie";
 import { authCodeSecret } from "./auth-secret";
-import { requestOtp, verifyOtp } from "./otp";
+import { logCodeSendFailed, requestOtp, verifyOtp } from "./otp";
 import {
   confirmEmailVerification,
   requestEmailVerification,
@@ -362,7 +362,12 @@ export async function verifyOtpAction(
     if (result.reason === "locked") {
       return {
         ...base,
-        error: "Too many attempts on this code. Tap 'Resend code' to get a new one.",
+        // A fresh code does not help once the number's hourly guess budget is
+        // spent (otp.ts WRONG_GUESSES_PER_HOUR), so say so instead.
+        error:
+          result.exhausted === true
+            ? "Too many wrong codes for this number in the last hour. Try again in an hour, or contact support."
+            : "Too many attempts on this code. Tap 'Resend code' to get a new one.",
         locked: true,
       };
     }
@@ -481,7 +486,8 @@ export async function requestEmailLoginAction(
       );
     } catch (error) {
       if (error instanceof MailSendError) {
-        logger().warn({ reason: error.message }, "email.send_failed");
+        // OPS-03: the sign-in front door, so the paging line, not a warning.
+        logCodeSendFailed(`email:${env.EMAIL_PROVIDER}`, error);
         return { ...base, error: "We couldn't send that email right now. Try again shortly." };
       }
       throw error;
@@ -501,7 +507,13 @@ export async function verifyEmailLoginAction(
       return { ...previous, error: "That code has expired. Ask for a fresh one." };
     }
     if (result.reason === "locked") {
-      return { ...previous, error: "Too many wrong codes. Ask for a fresh one." };
+      return {
+        ...previous,
+        error:
+          result.exhausted === true
+            ? "Too many wrong codes for this address in the last hour. Try again in an hour, or contact support."
+            : "Too many wrong codes. Ask for a fresh one.",
+      };
     }
     if (result.reason === "taken") {
       /*

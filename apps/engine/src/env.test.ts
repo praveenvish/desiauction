@@ -12,6 +12,10 @@ describe("parseEnv", () => {
     expect(env.NODE_ENV).toBe("development");
     expect(env.PORT).toBe(4000);
     expect(env.APP_VERSION).toBe("dev");
+    // A hall on one Wi-Fi is one address (audit 2026-12 SEC-05): hundreds, in
+    // two counts, never one shared 50.
+    expect(env.WS_MAX_SOCKETS_PER_IP).toBe(200);
+    expect(env.WS_MAX_SPECTATOR_SOCKETS_PER_IP).toBe(500);
   });
 
   it("refuses to start without DATABASE_URL (fail-closed, §11)", () => {

@@ -10,8 +10,8 @@ This repository is a greenfield enterprise rebuild. The previous repository serv
 
 Where things actually stand:
 
-- **Built:** identity, orgs/grants, competitions and registration, the live auction engine, settlement, financial operations, platform administration, and the public help/legal/marketing surfaces. 45 migrations.
-- **Not deployed:** nothing is provisioned. No Fly, Vercel, managed Postgres, S3, SMS or payment accounts exist — these are founder-held ([docs/operations/PRODUCTION_CHECKLIST.md](docs/operations/PRODUCTION_CHECKLIST.md) §2–§3).
+- **Built:** identity, orgs/grants, competitions and registration, the live auction engine, settlement, financial operations, platform administration, and the public help/legal/marketing surfaces. 127 platform migrations (`packages/db/migrations`).
+- **Deployed:** production is live at desiauction.in — one self-hosted VPS running the Compose stack in `ops/deploy/` (web, engine, live, runner, Postgres 17 with off-box backups to S3), deployed by `.github/workflows/deploy-host.yml` ([docs/operations/DEPLOYMENT.md](docs/operations/DEPLOYMENT.md)). Sign-in is by email; SMS and payment accounts are still founder-held ([docs/operations/PRODUCTION_CHECKLIST.md](docs/operations/PRODUCTION_CHECKLIST.md) §2–§3).
 - **Current gate:** a production-readiness audit on 2026-08-18 returned **NO-GO** with three reproduced blockers ([docs/audits/FINAL-PRR/REPORT.md](docs/audits/FINAL-PRR/REPORT.md)). Work now is closing its §9 list. Release documents written at RC-1 carry correction notices where the audit found them stale — read those notices, not just the ✔ marks.
 
 Governed by [docs/00-index.md](docs/00-index.md) (the Canon) and [docs/phase-2/IMPLEMENTATION_BLUEPRINT.md](docs/phase-2/IMPLEMENTATION_BLUEPRINT.md) (the roadmap, now delivered). Design docs numbered 51–70 describe intent, not always the built system; where they diverge they now say so on the page.

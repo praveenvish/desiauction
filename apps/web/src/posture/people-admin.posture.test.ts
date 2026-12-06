@@ -16,6 +16,7 @@ import {
   createDb,
   grants,
   newId,
+  otpCodes,
   people,
   platformInvites,
   sessions,
@@ -238,6 +239,50 @@ describe("/admin/people under the production roles", () => {
 
   it("another superadmin can't be signed out from here", async () => {
     expect(await actions.signOutEverywhereAction(other, REASON)).toMatchObject({ ok: false });
+  });
+
+  it("clears one phone's sign-in code limit, audited, behind the same gate (SEC-Q4)", async () => {
+    const phone = phoneOf(3);
+    const hourAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const code = (createdAt?: Date) => ({
+      id: newId(),
+      phone,
+      codeHash: "posture-not-a-code",
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      ...(createdAt === undefined ? {} : { createdAt }),
+    });
+    const recent = [code(), code(), code(), code(), code()];
+    const old = code(hourAgo);
+    await owner.insert(otpCodes).values([...recent, old]);
+    const left = async () =>
+      (await owner.select({ id: otpCodes.id }).from(otpCodes).where(eq(otpCodes.phone, phone)))
+        .length;
+
+    // Not without a fresh step-up, and not for somebody without the role.
+    sessionToken = await sessionFor(superadmin, false);
+    expect(await actions.clearSignInLimitAction(phone, REASON)).toMatchObject({
+      ok: false,
+      stepUp: true,
+    });
+    sessionToken = await sessionFor(target, true);
+    expect(await actions.clearSignInLimitAction(phone, REASON)).toMatchObject({ ok: false });
+    expect(await left()).toBe(6);
+
+    sessionToken = await sessionFor(superadmin, true);
+    expect(await actions.clearSignInLimitAction(phone.slice(3), REASON)).toMatchObject({
+      ok: true,
+    });
+    // The last hour's codes are gone (the caps count only those); older rows stay.
+    expect(await left()).toBe(1);
+    const [audit] = await owner
+      .select({ subject: auditLog.subject, meta: auditLog.meta })
+      .from(auditLog)
+      .where(and(eq(auditLog.actor, superadmin), eq(auditLog.action, "auth.code_limit_cleared")));
+    expect(audit?.subject).toBe(target);
+    expect(audit?.meta).toMatchObject({ reason: REASON, codesCleared: "5" });
+    // The full number is never written to the log.
+    expect(JSON.stringify(audit?.meta)).not.toContain(phone.slice(3));
+    await owner.delete(otpCodes).where(eq(otpCodes.phone, phone));
   });
 
   it("someone already on DesiAuction gets the role at once", async () => {

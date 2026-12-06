@@ -32,7 +32,7 @@ export default function LegalIndexPage() {
       eyebrow="Legal"
       title={
         <>
-          Legal <em>centre</em>
+          Legal <em>center</em>
         </>
       }
       lede="The documents that govern using DesiAuction. Each is a beta draft under legal review — the current version and date are on every page."

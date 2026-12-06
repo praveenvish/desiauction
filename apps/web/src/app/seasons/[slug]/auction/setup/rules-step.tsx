@@ -60,6 +60,7 @@ export function RulesStep({ slug, dashboard }: { slug: string; dashboard: Auctio
   const [timer, setTimer] = useState("30");
   const [extension, setExtension] = useState("15");
   const [baseDefault, setBaseDefault] = useState<string>(starting.base);
+  const [increment, setIncrement] = useState("");
   const [bands, setBands] = useState<Record<string, string>>({ ...starting.bands });
   const [fieldErrors, setFieldErrors] = useState<AuctionSetupFieldErrors>({});
   const [acceptShortSquads, setAcceptShortSquads] = useState(false);
@@ -89,6 +90,7 @@ export function RulesStep({ slug, dashboard }: { slug: string; dashboard: Auctio
         timerSeconds: timer,
         extensionSeconds: extension,
         basePriceDefault: baseDefault,
+        bidIncrement: increment,
         // Off means "one price for everyone": no bands in the locked config.
         bands: useBands ? bands : {},
         acceptShortSquads,
@@ -169,6 +171,27 @@ export function RulesStep({ slug, dashboard }: { slug: string; dashboard: Auctio
           error={fieldErrors["basePriceDefault"]}
           onChange={(event) => {
             setBaseDefault(event.target.value);
+          }}
+        />
+        {/* PROD-02: the step every raise adds. Blank keeps the standard
+            ladder, which for rupees starts at +₹5,000 — six times a ₹1,000
+            base, and too steep for a small purse. */}
+        <Field
+          label={`Bid increment (${money.label}, optional)`}
+          name="bidIncrement"
+          inputMode="numeric"
+          value={increment}
+          error={fieldErrors["bidIncrement"]}
+          help={
+            increment.trim() !== "" && /^\d+$/.test(increment.trim())
+              ? `Every raise adds ${money.exact(Number(increment.trim()) * 100)}.`
+              : money.unit === "points"
+                ? "Blank: steps scale with the purse."
+                : // The standard ladder, formatted like every other amount.
+                  `Blank: +${money.exact(500_000)} below ${money.exact(10_000_000)}, +${money.exact(1_000_000)} below ${money.exact(50_000_000)}, +${money.exact(2_500_000)} above.`
+          }
+          onChange={(event) => {
+            setIncrement(event.target.value);
           }}
         />
         <label className="auction-ack as-bands-toggle">

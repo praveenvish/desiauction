@@ -83,7 +83,7 @@ export function ColumnMapper({
   return (
     <div className="io-panel" data-testid="column-mapper">
       <p className="dash-hint">
-        Each column of your file, and where it lands. We&apos;ve filled in what we recognised —
+        Each column of your file, and where it lands. We&apos;ve filled in what we recognized —
         check the sample value beside each one.
       </p>
 

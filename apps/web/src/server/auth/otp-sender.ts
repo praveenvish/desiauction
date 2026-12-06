@@ -6,11 +6,14 @@ import { providerFetch } from "../messaging/provider-fetch";
 export interface OtpSender {
   /** Which app the code goes by — named for the notification gate. SMS if absent. */
   readonly channel?: "sms" | "whatsapp";
+  /** The OTP_PROVIDER this is, for the `auth.otp_send_failed` log line (OPS-03). */
+  readonly provider?: string;
   send(phone: string, code: string): Promise<void>;
 }
 
 /** Development delivery: codes land in the DB, rendered at /dev/inbox. */
 export class DevInboxSender implements OtpSender {
+  readonly provider = "dev";
   constructor(private readonly db: Db) {}
 
   async send(phone: string, code: string): Promise<void> {
@@ -73,6 +76,7 @@ const defaultTransport: SmsTransport = providerFetch;
  * must not turn the login form into a paid-SMS amplifier.
  */
 export class Msg91OtpSender implements OtpSender {
+  readonly provider = "msg91";
   private readonly transport: SmsTransport;
   private readonly now: () => number;
   private readonly threshold: number;
@@ -187,6 +191,7 @@ const DEFAULT_TEMPLATE_LANGUAGE = "en";
  */
 export class WhatsAppCloudOtpSender implements OtpSender {
   readonly channel = "whatsapp" as const;
+  readonly provider = "whatsapp";
   private readonly transport: SmsTransport;
   private readonly now: () => number;
   private readonly threshold: number;
@@ -326,6 +331,7 @@ export function createOtpSenderFromEnv(env: OtpSenderEnv, db: Db): OtpSender {
  * is exactly what `dev` would have done on a production server.
  */
 export class PhoneCodesDisabledSender implements OtpSender {
+  readonly provider = "none";
   send(): Promise<void> {
     return Promise.reject(new OtpSendError("phone codes are disabled (OTP_PROVIDER=none)", false));
   }

@@ -128,6 +128,19 @@ export interface CsvParseResult {
    * "that one is real".
    */
   placeholders: PlaceholderPhone[];
+  /**
+   * Names that more than one importable row shares (QA-03): one with a phone
+   * and one without, or two different phones. Not refused — two real players
+   * can share a name — but said, because a Form export often carries the same
+   * person twice and the auction would then sell them twice.
+   */
+  repeatedNames: RepeatedName[];
+}
+
+/** One name, and every importable row of the file that carries it. */
+export interface RepeatedName {
+  name: string;
+  lines: number[];
 }
 
 /**
@@ -168,6 +181,14 @@ export type NewPlayerCheck =
   | { ok: false; errors: PlayerFieldError[] };
 
 /**
+ * What the registrations export appends to a number a player TYPED on their
+ * registration while phone codes were off (web 0129): it is contact data, not
+ * an identity, so a re-import must refuse it rather than make an account of it.
+ * The suffix keeps `normalizePhone` from reading the cell; the message names why.
+ */
+export const UNVERIFIED_PHONE_SUFFIX = " (not verified)";
+
+/**
  * The one validation truth for "a player joins this competition" — used per line
  * by the CSV parser AND by the organizer's manual add form, so a name/phone/role
  * that a file would reject cannot slip in through the dialog (or vice versa).
@@ -202,9 +223,11 @@ export function validateNewPlayer(
     const mangled = /^\d(\.\d+)?e\+?\d+$/i.test(rawPhone);
     errors.push({
       field: "phone",
-      message: mangled
-        ? `invalid phone "${rawPhone}" — a spreadsheet turned it into a number; download the CSV again from Google Sheets instead of re-saving it in Excel`
-        : `invalid phone "${rawPhone}"`,
+      message: rawPhone.endsWith(UNVERIFIED_PHONE_SUFFIX)
+        ? `phone "${rawPhone}" was typed by the player on their registration and is not verified — clear the cell to re-import this row`
+        : mangled
+          ? `invalid phone "${rawPhone}" — a spreadsheet turned it into a number; download the CSV again from Google Sheets instead of re-saving it in Excel`
+          : `invalid phone "${rawPhone}"`,
     });
   }
   // Read the way a registration form is filled in ("All Rounder", "Batsman"),
@@ -509,7 +532,12 @@ export function parseRegistrationRecords(
   const pack = options?.pack ?? DEFAULT_SPORT;
   const records = input.filter((fields) => !(fields.length === 1 && fields[0]?.trim() === ""));
   if (records.length === 0) {
-    return { rows: [], errors: [{ line: 1, message: "The file is empty." }], placeholders: [] };
+    return {
+      rows: [],
+      errors: [{ line: 1, message: "The file is empty." }],
+      placeholders: [],
+      repeatedNames: [],
+    };
   }
 
   const header = (records[0] ?? []).map((h) => h.trim().toLowerCase());
@@ -523,6 +551,7 @@ export function parseRegistrationRecords(
       rows: [],
       errors: [{ line: 1, message: `Missing required column(s): ${missing.join(", ")}.` }],
       placeholders: [],
+      repeatedNames: [],
     };
   }
 
@@ -827,5 +856,27 @@ export function parseRegistrationRecords(
     });
   }
 
-  return { rows, errors, placeholders };
+  return { rows, errors, placeholders, repeatedNames: repeatedNamesOf(rows) };
+}
+
+/**
+ * Names shared by importable rows, in file order. The pairs the parser already
+ * refuses (two without a phone, or the same phone twice) never reach `rows`,
+ * so what is left is exactly the question only the organizer can answer.
+ */
+function repeatedNamesOf(rows: readonly CsvRegistrationRow[]): RepeatedName[] {
+  const byName = new Map<string, RepeatedName>();
+  for (const row of rows) {
+    const key = nameKey(row.name);
+    if (key === "") {
+      continue;
+    }
+    const seen = byName.get(key);
+    if (seen === undefined) {
+      byName.set(key, { name: row.name, lines: [row.line] });
+    } else {
+      seen.lines.push(row.line);
+    }
+  }
+  return [...byName.values()].filter((entry) => entry.lines.length > 1);
 }

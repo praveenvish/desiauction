@@ -1,6 +1,11 @@
 "use client";
 
-import { isMinor, type AttributeOption } from "@desiauction/core";
+import {
+  isMinor,
+  looksLikePlaceholderPhone,
+  normalizePhone,
+  type AttributeOption,
+} from "@desiauction/core";
 import { Button, Card, Field, IconCheck, IconEye, PlayerImage, Select } from "@desiauction/ui";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
@@ -43,6 +48,30 @@ const STEP_TITLE: Record<Step, string> = {
 };
 
 const draftKey = (slug: string) => `da:reg-draft:${slug}`;
+
+/**
+ * Why a typed contact number cannot be used, or null when it can. The same
+ * shape rule as the server, and the import's own placeholder rule (9876543210,
+ * 9000000000…), so the Mobile step refuses what the server would.
+ */
+function contactPhoneProblem(typed: string): string | null {
+  const trimmed = typed.trim();
+  const read = normalizePhone(trimmed);
+  if (!read.ok) {
+    return trimmed === ""
+      ? "Enter your mobile number."
+      : "That doesn't look like an Indian mobile number — 10 digits starting 6–9.";
+  }
+  return looksLikePlaceholderPhone(read.phone)
+    ? "That looks like a placeholder, not a real number — enter your own mobile number."
+    : null;
+}
+
+/** The typed number in its stored shape when it is valid, as typed otherwise. */
+function normalizeOrRaw(typed: string): string {
+  const read = normalizePhone(typed.trim());
+  return read.ok ? read.phone : typed.trim();
+}
 
 /**
  * The exact words beside the checkbox, in one place, because they are both
@@ -170,7 +199,15 @@ export function RegisterFlow({
   profileDefaults,
   initialLanguage = "en",
   verifiedLead = false,
+  phoneCodes = true,
 }: {
+  /**
+   * Phone codes can be sent (OTP_PROVIDER is not `none`). When they cannot, an
+   * account with no number types one on the "Mobile" step as plain, unverified
+   * contact data for the organizer — no code, nothing written to the account.
+   * Display only: the server reads its own environment to decide.
+   */
+  phoneCodes?: boolean;
   /**
    * Lead the progress row with a ticked "Verified" — the step a signed-out
    * visitor completed inline on this page before the rest of the wizard.
@@ -225,6 +262,11 @@ export function RegisterFlow({
   // finishing "Mobile" or "You" must tick that step off, not delete it from the
   // progress bar and renumber everything under the person's thumb.
   const [askPhone] = useState(phone === null);
+  // Phone codes off: the number is typed, kept with this registration, and
+  // never verified (audit 2026-12). Not saved in the device draft.
+  const contactMode = askPhone && !phoneCodes;
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactError, setContactError] = useState<string | null>(null);
   const [askName] = useState(initialName.trim() === "");
   const [name, setName] = useState(initialName);
   const [photoUrl, setPhotoUrl] = useState(initialPhotoUrl);
@@ -240,7 +282,7 @@ export function RegisterFlow({
   /** Kept apart from `error`: a guardian message belongs beside the guardian fields. */
   const [guardianError, setGuardianError] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
-  const [step, setStep] = useState<Step>(askName ? "you" : "play");
+  const [step, setStep] = useState<Step>(contactMode ? "mobile" : askName ? "you" : "play");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   // Deliberately NOT part of the device-local draft: consent is an act at the
@@ -257,8 +299,9 @@ export function RegisterFlow({
   const [restored, setRestored] = useState(false);
 
   // The number is server truth: it arrives through a page refresh once the
-  // "Mobile" step verifies it, and every other step waits behind it.
-  const current: Step = phone === null ? "mobile" : step;
+  // "Mobile" step verifies it, and every other step waits behind it. With
+  // phone codes off it is a field like any other, and the steps move freely.
+  const current: Step = phone === null && !contactMode ? "mobile" : step;
 
   /*
    * FOCUS FOLLOWS THE STEP. Each step swaps the whole panel, which left focus
@@ -300,7 +343,8 @@ export function RegisterFlow({
       setRole(saved.role);
       setDob(saved.dob);
       setAttrs(saved.attributes);
-      if (!askName) {
+      // A typed number is never in the draft, so its step is not skipped.
+      if (!askName && !contactMode) {
         setStep(resumeStep(saved));
         setRestored(resumeStep(saved) === "confirm");
       }
@@ -347,6 +391,12 @@ export function RegisterFlow({
 
   const submit = () => {
     setError(null);
+    const contactProblem = contactMode ? contactPhoneProblem(contactPhone) : null;
+    if (contactProblem !== null) {
+      setContactError(contactProblem);
+      goTo("mobile");
+      return;
+    }
     if (!consented) {
       setError(
         "Please tick the box above to confirm you understand what becomes public before you submit.",
@@ -363,6 +413,9 @@ export function RegisterFlow({
     startTransition(async () => {
       const formData = new FormData();
       formData.set("role", role);
+      if (contactMode) {
+        formData.set("contactPhone", contactPhone);
+      }
       if (dob !== "") {
         formData.set("dateOfBirth", dob);
       }
@@ -410,6 +463,10 @@ export function RegisterFlow({
           // Storage blocked: there was no draft to clear.
         }
         setDone(true);
+      } else if (result.code === "invalid_contact_phone" && contactMode) {
+        // Said beside the field it is about, on the step that owns it.
+        setContactError(result.error ?? "Enter your own mobile number.");
+        goTo("mobile");
       } else {
         setError(result.error ?? "That didn't save. Try again.");
         // A duplicate means truth moved on another device — show the status.
@@ -477,7 +534,54 @@ export function RegisterFlow({
         current={stepIndex + (verifiedLead ? 1 : 0)}
       />
 
-      {current === "mobile" ? (
+      {current === "mobile" && contactMode ? (
+        <section className="reg-step" data-testid="register-step-mobile">
+          {heading(
+            <span data-testid="registration-contact-phone">
+              The organizer uses this number to reach you about your registration and on auction
+              day. It isn&apos;t verified, and it&apos;s never published.
+            </span>,
+          )}
+          <form
+            className="register-form"
+            data-testid="register-contact-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const problem = contactPhoneProblem(contactPhone);
+              if (problem !== null) {
+                setContactError(problem);
+                return;
+              }
+              setContactError(null);
+              goTo(askName ? "you" : "play");
+            }}
+          >
+            <Field
+              label="Mobile number"
+              name="contactPhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="98765 43210"
+              required
+              value={contactPhone}
+              onChange={(event) => {
+                setContactPhone(event.target.value);
+              }}
+              help="Indian mobile, 10 digits."
+              data-testid="register-contact-phone"
+              {...(contactError !== null ? { error: contactError } : {})}
+            />
+            <div className="reg-actions">
+              <Button type="submit" size="touch" data-testid="register-contact-continue">
+                Continue
+              </Button>
+            </div>
+          </form>
+        </section>
+      ) : null}
+
+      {current === "mobile" && !contactMode ? (
         <section className="reg-step" data-testid="register-step-mobile">
           {heading(
             <span data-testid="registration-needs-phone">
@@ -544,7 +648,11 @@ export function RegisterFlow({
             />
             <p className="reg-who-text">
               <strong>{name}</strong>
-              {phone === null ? null : <span>{formatPhone(phone)} · verified</span>}
+              {phone !== null ? (
+                <span>{formatPhone(phone)} · verified</span>
+              ) : contactMode ? (
+                <span>{formatPhone(normalizeOrRaw(contactPhone))} · not verified</span>
+              ) : null}
             </p>
           </div>
           <fieldset
@@ -669,12 +777,12 @@ export function RegisterFlow({
 
           <p className="reg-saved">Saved on this device as you go.</p>
           <div className="reg-actions">
-            {askName ? (
+            {askName || contactMode ? (
               <Button
                 variant="ghost"
                 size="touch"
                 onClick={() => {
-                  goTo("you");
+                  goTo(askName ? "you" : "mobile");
                 }}
               >
                 Back
@@ -728,11 +836,17 @@ export function RegisterFlow({
                 {name}
                 {edit("you", "your name")}
               </p>
-              {phone === null ? null : (
+              {phone !== null ? (
                 <p className="reg-summary-sub">
                   {formatPhone(phone)} <span className="reg-private">· private</span>
                 </p>
-              )}
+              ) : contactMode ? (
+                <p className="reg-summary-sub" data-testid="register-summary-contact">
+                  {formatPhone(normalizeOrRaw(contactPhone))}{" "}
+                  <span className="reg-private">· private, not verified</span>
+                  {edit("mobile", "your mobile number")}
+                </p>
+              ) : null}
             </SelfPhotoUploader>
             {/* DA-21: every answer "How you play" collects is shown here, so a
                 player can check what they are about to submit. Skipped
@@ -842,22 +956,26 @@ export function RegisterFlow({
             </label>
             {/* WhatsApp updates, and the language they come in once ticked.
                 Unticked; leaving it unticked changes nothing already chosen. */}
-            <label
-              className="register-consent-check reg-check-quiet"
-              htmlFor="register-whatsapp-box"
-            >
-              <input
-                id="register-whatsapp-box"
-                type="checkbox"
-                checked={whatsapp}
-                data-testid="register-whatsapp"
-                onChange={(event) => {
-                  setWhatsapp(event.target.checked);
-                }}
-              />
-              <span>{WHATSAPP_CONSENT_LABEL}</span>
-            </label>
-            {whatsapp ? (
+            {/* Only for an account with a verified number: a number typed on
+                the registration is never messaged automatically. */}
+            {contactMode ? null : (
+              <label
+                className="register-consent-check reg-check-quiet"
+                htmlFor="register-whatsapp-box"
+              >
+                <input
+                  id="register-whatsapp-box"
+                  type="checkbox"
+                  checked={whatsapp}
+                  data-testid="register-whatsapp"
+                  onChange={(event) => {
+                    setWhatsapp(event.target.checked);
+                  }}
+                />
+                <span>{WHATSAPP_CONSENT_LABEL}</span>
+              </label>
+            )}
+            {whatsapp && !contactMode ? (
               <fieldset className="reg-wa-language" data-testid="register-whatsapp-language">
                 <legend className="reg-wa-language-legend">Language for your messages</legend>
                 <div className="reg-wa-language-options">

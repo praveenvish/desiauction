@@ -85,6 +85,7 @@ export default async function MoneyPage() {
     settle,
     new Set(financeIds),
     new Set(roles.organizes.map((club) => club.orgId)),
+    new Set(roles.organizes.filter((club) => club.level === "owner").map((club) => club.orgId)),
     standings,
     facts,
   );
@@ -454,6 +455,8 @@ interface ClubRow {
   financeHref?: string;
   /** Rupee seasons whose money this reader holds no key to — said once, with who to ask. */
   locked: boolean;
+  /** Where its owner hands themselves the money role (PROD-08). */
+  grantHref?: string;
   seasons: SeasonRow[];
 }
 
@@ -522,6 +525,8 @@ function clubBooks(
   finance: Set<string>,
   /** Clubs this person runs: their seasons' standing is theirs to know. */
   runs: Set<string>,
+  /** Clubs this person OWNS (`org:owner`, which issues grants): PROD-08. */
+  owns: Set<string>,
   standings: ReadonlyMap<string, ReadonlyMap<string, SeasonStanding>>,
   facts: ReadonlyMap<string, AuctionFacts>,
 ): ClubRow[] {
@@ -565,6 +570,7 @@ function clubBooks(
       locked:
         !settle.has(org.id) &&
         competitions.some((c) => c.orgId === org.id && c.auctionUnit !== "points"),
+      ...(owns.has(org.id) ? { grantHref: `/org/${org.slug}#money` } : {}),
       seasons,
     });
   }
@@ -624,8 +630,20 @@ function ClubBooks({ clubs }: { clubs: ClubRow[] }) {
               <IconLock size={16} aria-hidden />
               <span>
                 <strong>Its money has its own key.</strong> Settling seasons and the finance desk
-                need the club&rsquo;s money role — separate from running seasons. Ask an owner of{" "}
-                {club.name}.
+                need the club&rsquo;s money role — separate from running seasons.{" "}
+                {club.grantHref !== undefined ? (
+                  // PROD-08: the owner of a new club was told to ask its owner —
+                  // themselves. The grant is theirs to give, one page away.
+                  <>
+                    You own this club, so give it to yourself under{" "}
+                    <Link href={club.grantHref} data-testid="money-key-grant">
+                      Money &amp; roles
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  <>Ask an owner of {club.name}.</>
+                )}
               </span>
             </p>
           ) : null}

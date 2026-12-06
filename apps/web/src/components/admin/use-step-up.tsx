@@ -99,7 +99,7 @@ export function useStepUp(): {
     <Dialog
       open={open}
       onClose={() => {
-        finish({ ok: false, error: "Cancelled — nothing was changed." });
+        finish({ ok: false, error: "Canceled — nothing was changed." });
       }}
       title="Confirm it's you"
       footer={
@@ -107,7 +107,7 @@ export function useStepUp(): {
           <Button
             variant="ghost"
             onClick={() => {
-              finish({ ok: false, error: "Cancelled — nothing was changed." });
+              finish({ ok: false, error: "Canceled — nothing was changed." });
             }}
           >
             Cancel

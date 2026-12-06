@@ -36,10 +36,25 @@ It also means every deploy passes the same quality gates as `main`.
 | `*.env`                         | **Not in git.** Created on the host, `chmod 600`            |
 
 `deploy-host.yml` copies the compose file, `site.caddy`, `jobs/` and
-`postgresql.conf.d/` to `/srv/apps/desiauction/<env>` on EVERY deploy, then
-renders `site.caddy` into `/srv/platform/sites/<stack>.caddy` and reloads the
-edge. They are code:
+`postgresql.conf.d/` to `/srv/apps/desiauction/<env>/incoming` on EVERY deploy.
+They are copied into `/srv/apps/desiauction/<env>` only after the preflight,
+the freeze, the migrations and the second freeze have passed, and the files
+they replace are kept in `previous/` (a refused deploy leaves the live files as
+they were). Then `site.caddy` is rendered into `/srv/platform/sites/<stack>.caddy`
+and the edge reloads. They are code:
 a hand edit on the host is overwritten by the next release, so make it here.
+
+If the container swap fails and the release changes no migration and no grant
+(its migration files and `ops/db/create-app-role.sql` are the same as the
+previous release's), the deploy puts the previous `TAG` back, and `previous/`
+too if the stack files had started to move, waits for `/readyz`, and still
+reports the deploy as failed, with what it did, in the run's summary. Otherwise
+it stops and prints the manual rollback instead (DEPLOYMENT.md §Rollback).
+
+`compose run` for the gate steps (preflight, freeze, migrate) uses `--no-deps`
+whenever `db` is already running, so a changed `db` service in the new compose
+file is not recreated before the freeze has answered; it is recreated by the
+swap, after every gate.
 
 ## The env files the host needs
 
@@ -308,7 +323,13 @@ primary cluster" and the sidecar loops on an error that looks like a repo
 problem and is not.
 
 The sidecar runs `stanza-create` on every boot (idempotent), then `check`, then
-a weekly full and a daily differential. Creating the stanza automatically is
+a weekly full (Sunday) and a daily differential, each at 04:00 IST (a failed
+one retries hourly). On start it reads the newest backup's age from
+`pgbackrest info`: if there is none, or it is over 20 hours old, it backs up
+once at once (so a restart never leaves a gap that pages `da-backup-stale` or
+fails `backup-production`, both at 26 h), then follows the 04:00 IST schedule.
+`docker compose logs pgbackrest` says which it did, then "next backup at 04:00
+IST". Creating the stanza automatically is
 deliberate: the step most likely to be skipped is the one that makes the rest
 real. Restoring from it is RESTORE_RUNBOOK "Point-in-time restore".
 
@@ -366,7 +387,7 @@ the stack files, then over SSH on the host:
    (blocking for production, advisory for staging)
 2. `migrator live-window` — the C-22 freeze; `deploy_anyway` passes
    `DEPLOY_ANYWAY=1` explicitly, and the rooms are still named in the log
-3. `docker compose pull`, `migrator migrate`, `migrator roles` (the four
+3. `docker compose pull`, `migrator migrate`, `migrator roles` (the five
    runtime roles and their grants from `ops/db/create-app-role.sql`, passwords
    read from the service env files — idempotent, so the first deploy onto an
    empty database creates them), `migrator grants`

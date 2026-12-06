@@ -23,7 +23,7 @@ import { cardAmount } from "../../../../../lib/money";
 import { lotSeed } from "../../../../../lib/player-seed";
 import { roleLabeller } from "../../../../../lib/role-label";
 import type { AuctionRules, LotMedia } from "../../../../../server/auction/live-summary";
-import { CeremonyStage, OUTCOME_TITLE } from "../ceremony-stage";
+import { CeremonyStage, DESK_OUTCOME_TITLE } from "../ceremony-stage";
 import { BidFeedList } from "../live-experience";
 import { LotCard, LotPrice } from "../lot-card";
 import { PurseTeamCrest, type TeamIdentity } from "../purse-board";
@@ -174,6 +174,7 @@ export function ConductorDesk({
             ceremony={ceremony}
             remainingMs={remainingMs}
             lotMedia={lotMedia}
+            vocabulary="desk"
           />
         </div>
       ) : (
@@ -330,7 +331,9 @@ export function ConductorDesk({
                         key: "undo",
                         group: "Corrections — these change the record",
                         label: "Undo last result",
-                        detail: "Asks first, and names what it reverses",
+                        detail: live
+                          ? "Asks first, and names what it reverses"
+                          : "Resume the auction first: Undo works only while it is live",
                         testId: "cockpit-undo",
                         onSelect: controls.undo,
                         disabled: !undoable || !live || stale,
@@ -494,7 +497,7 @@ function LastResult({
       <p className="desk-label">Last lot · {outcome.lotNumber}</p>
       <p className="desk-result-line">
         <span className="desk-verdict" data-kind={outcome.kind}>
-          {OUTCOME_TITLE[outcome.kind]}
+          {DESK_OUTCOME_TITLE[outcome.kind]}
         </span>
         {outcome.kind === "sold" && outcome.paddleNumber !== null ? (
           <PurseTeamCrest team={team} fallback={outcome.paddleNumber} />

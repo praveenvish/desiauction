@@ -221,7 +221,7 @@ export default defineConfig({
           // full production build and doing it here would hide that cost from
           // whoever is running the suite.
           "node --env-file-if-exists=../../.env.local node_modules/next/dist/bin/next start --port 3050"
-        : "node --env-file-if-exists=../../.env.local node_modules/next/dist/bin/next dev --port 3050",
+        : "node --env-file-if-exists=../../.env.local node_modules/next/dist/bin/next dev -H 127.0.0.1 --port 3050",
       url: "http://127.0.0.1:3050/healthz",
       reuseExistingServer: !process.env["CI"],
       timeout: 60_000,
@@ -258,8 +258,10 @@ export default defineConfig({
         // Production opens /login on the email door until SMS is live. Some
         // thirty specs sign in through the phone door by its label, so the
         // harness pins it; login-methods.spec.ts proves the email default
-        // itself through `?method=email`.
-        LOGIN_DEFAULT_METHOD: "phone",
+        // itself through `?method=email`. A run with OTP_PROVIDER=none (email-only
+        // sign-in, register-phone-codes-off.spec.ts) must open on email: the env
+        // guard refuses a phone default that cannot send.
+        LOGIN_DEFAULT_METHOD: process.env["OTP_PROVIDER"] === "none" ? "email" : "phone",
         // "Get photos from Google Drive" / "Sync new players" render only when
         // these are set. google-drive-import.spec.ts replaces Google's scripts
         // and the Drive API in the browser, so dummy values are all it needs —

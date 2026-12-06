@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { env } from "../../../../../env";
-import { publicSpectatorView, spectatorView } from "../../../../../server/auction/conduct-actions";
+import {
+  conductorBoardView,
+  publicSpectatorView,
+  spectatorView,
+} from "../../../../../server/auction/conduct-actions";
 import { BoardPanel } from "./board-panel";
 import "../auction.css";
 import "./board.css";
@@ -19,7 +23,12 @@ export const metadata: Metadata = {
 
 export default async function BoardPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const view = (await publicSpectatorView(slug)) ?? (await spectatorView(slug));
+  // The organizer's (or auctioneer's) own projector shows every purse; the
+  // public link keeps them sealed (UX-02, founder decision D2).
+  const view =
+    (await conductorBoardView(slug)) ??
+    (await publicSpectatorView(slug)) ??
+    (await spectatorView(slug));
   if (view === null) {
     notFound();
   }

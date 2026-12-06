@@ -50,7 +50,7 @@ export function PracticeRecovery({ commands, slug }: { commands: AuctionCommands
                 .then((context) => {
                   if (commands.stopped) return;
                   if (context?.personId !== commands.actorId)
-                    setError("The current authorised practice could not be read.");
+                    setError("The current authorized practice could not be read.");
                   else setCurrent(context);
                 })
                 .catch(() => {

@@ -306,6 +306,10 @@
       "class": "by-design",
       "reason": "Personal-message queue (0079): message_outbox is a platform table keyed by person \u2014 no org_id arm, no RLS, like otp_codes. enqueue writes rendered mail at the moment (sale, appointment); the drain claims due rows FOR UPDATE SKIP LOCKED across every org and resolves each person's verified email and consent at send time. Drain reachable only from the moment's own action (after()) and /api/jobs/messages behind FEEDBACK_JOB_SECRET."
     },
+    "apps/web/src/server/competition/decision-plan.ts": {
+      "class": "by-design",
+      "reason": "The organizer's approve toast (audit PROD-06) asks the outbox drain's own pre-send gate (outbox.ts textGate/planText/planEmail) on the drain's pool, so the toast names the channel the queue will use. The decided players are read from registrations INSIDE the organizer's withTenantDb (actions.ts notifyLater -> decidedPeople(tx)); this file then reads only platform/person tables with no org_id and no RLS (notification_switches, notification_channels, provider_template_mappings, consent_records, people, suppressions, notification_preferences), and the one org-scoped read, org_messaging_settings, happens in mayDeliver's own transaction with app.person_id/app.org_id set to the recipient and the club, as the drain does. It cannot run inside the organizer's tenant transaction: mayDeliver sets app.person_id to the recipient. Read-only; sends nothing. decision-plan.posture.test.ts proves it as desiauction_app."
+    },
     "apps/web/src/server/competition/appointments.ts": {
       "class": "by-design",
       "reason": "Reads message_outbox dedupe keys (platform queue, no RLS) to tell which appointments were already announced; every season read stays inside the caller's withTenantDb. Behind team.manage (appointment-actions.ts)."

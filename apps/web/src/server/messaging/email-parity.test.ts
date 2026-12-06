@@ -120,13 +120,15 @@ function soldMail(facts: SoldFacts): ComposedMail {
       ],
       details: facts.squad.map((line) => [line.name, line.note] as const),
       after: [
-        `That is your squad so far at ${facts.teamName}. Your organizer, ${facts.orgName}, will share fixtures next.`,
+        // Changed on purpose (audit CONT-05): the squad is the team's, above.
+        `Above is the ${facts.teamName} squad so far. Your organizer, ${facts.orgName}, will share fixtures next.`,
       ],
       action:
         facts.cardUrl === null
           ? { label: "See your season", url: `${PUBLIC}/home` }
           : { label: "Share your player card", url: facts.cardUrl },
-      footnote: `You received this because you played in the ${facts.season} auction.`,
+      // Changed on purpose (audit CONT-05): nobody plays in an auction.
+      footnote: `You received this because you were in the ${facts.season} player pool.`,
       whatsappNudge: true,
     }),
   };
@@ -611,17 +613,18 @@ function bookingConfirmationMail(input: BookingMailInput): ComposedMail {
   };
 }
 
+// Changed on purpose (audit CONT-04): American spelling, "canceled".
 function bookingCancellationMail(input: BookingMailInput): ComposedMail {
   const when = whenWords(input.slotStart);
   return {
-    subject: `Cancelled: your DesiAuction demo — ${when}`,
+    subject: `Canceled: your DesiAuction demo — ${when}`,
     ...renderEmail({
-      preheader: `The demo on ${when} is cancelled.`,
-      heading: "Your demo is cancelled",
-      paragraphs: ["Hello,", `The demo on ${when} is cancelled and nobody will call.`],
+      preheader: `The demo on ${when} is canceled.`,
+      heading: "Your demo is canceled",
+      paragraphs: ["Hello,", `The demo on ${when} is canceled and nobody will call.`],
       action: { label: "Pick another time", url: `${PUBLIC}/schedule-demo` },
       footnote:
-        "You received this because a DesiAuction demo booked with this address was cancelled.",
+        "You received this because a DesiAuction demo booked with this address was canceled.",
     }),
   };
 }

@@ -1,11 +1,12 @@
-/* The bar's one button (header 9.5): 40px, the glyph in primary ink so the
-   four read as one crisp set beside the lockup. */
+/* The bar's one button (header 9.5): 44px, the platform's thumb target
+   (UX-11), the glyph in primary ink so the four read as one crisp set beside
+   the lockup. */
 .shell-icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: var(--radius-md);
   background: transparent;

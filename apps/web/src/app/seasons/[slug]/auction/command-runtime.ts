@@ -422,7 +422,7 @@ export class AuctionCommands {
     const generation = this.generation;
     try {
       if (!(await authorisedRead()))
-        throw new Error("The current authorised room could not be read.");
+        throw new Error("The current authorized room could not be read.");
       if (!this.current(generation)) return false;
       const markers = await this.update((value) => reviewedMarkers(value, commandId));
       if (!this.current(generation)) return false;

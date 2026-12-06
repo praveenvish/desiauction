@@ -907,7 +907,21 @@ export function OverviewPanel({
           title={`The auction is done. Settling it needs money authority for ${
             view.orgName === "" ? "this club" : view.orgName
           } — a separate grant from running the season.`}
-          body="Ask an owner of the club to give you one under Money & roles."
+          body={
+            // PROD-08: the club's owner can grant it to themselves; telling them
+            // to "ask an owner" sent a solo organizer to ask themselves.
+            view.viewer.canGrantMoney && view.orgSlug !== "" ? (
+              <>
+                You own this club, so you can give yourself the money role under{" "}
+                <Link href={`/org/${view.orgSlug}#money`} data-testid="settlement-grant-link">
+                  Money &amp; roles
+                </Link>
+                .
+              </>
+            ) : (
+              "Ask an owner of the club to give you one under Money & roles."
+            )
+          }
           actions={runAgainButton(false)}
         />
       );
@@ -926,7 +940,8 @@ export function OverviewPanel({
     view.pendingPlayers > 0 && view.auctionStatus !== null
       ? `${String(view.pendingPlayers)} awaiting review`
       : undefined;
-  const lotsPct = percent(view.lotsSold, view.lotsTotal);
+  // Out of the whole pool, not the lots resolved so far (UX-12).
+  const lotsPct = percent(view.lotsSold, view.poolSize);
 
   return (
     <>
@@ -1115,8 +1130,8 @@ export function OverviewPanel({
             ) : null}
             {view.auctionStatus !== null ? (
               <Figure
-                value={`${String(view.lotsSold)}/${String(view.lotsTotal)}`}
-                label="lots sold"
+                value={`${String(view.lotsSold)}/${String(view.poolSize)}`}
+                label="players sold"
                 hint={`${String(lotsPct)}% of the pool`}
                 testId="overview-lots"
               />
@@ -1240,6 +1255,7 @@ export function OverviewPanel({
                               <ShareRegistration
                                 slug={slug}
                                 open
+                                listed={isPublic}
                                 seasonName={view.competition.name}
                               />
                             ) : null}
@@ -1507,7 +1523,7 @@ export function OverviewPanel({
                 <strong>Teams without a logo</strong>
                 <span>
                   {teamBadge === "shield"
-                    ? "Show a team shield in the team's colour — on every page, poster and share card."
+                    ? "Show a team shield in the team's color — on every page, poster and share card."
                     : "Show their initials — on every page, poster and share card."}
                 </span>
               </span>

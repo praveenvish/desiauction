@@ -524,7 +524,7 @@ const ADMIN_ACTION: EmailTemplateSpec = {
           heading: "आपका अकाउंट निलंबित है",
           paragraphs: [
             "नमस्ते {{name}}, DesiAuction सपोर्ट ने आपका अकाउंट निलंबित किया है और सभी डिवाइस से साइन आउट कर दिया है। कारण: {{reason}}",
-            "आपके क्लब, सीज़न और रिकॉर्ड जैसे थे वैसे ही रखे गए हैं। अगर आपको लगता है कि यह गलती है, तो इस ईमेल का जवाब दें।",
+            "आपके क्लब, सीज़न और रिकॉर्ड जैसे थे वैसे ही रखे गए हैं। अगर आपको लगता है कि यह ग़लती है, तो इस ईमेल का जवाब दें।",
           ],
           after: [],
           actions: { help: "मदद लें" },
@@ -1103,7 +1103,7 @@ const AUCTION_RESULTS: EmailTemplateSpec = {
         after: [
           "हर खिलाड़ी को ईमेल से बता दिया गया है कि वे किस टीम में गए, और हर मालिक को उसकी टीम मिल गई है। आगे: मैच।",
         ],
-        actions: { results: "पूरे नतीजे देखें" },
+        actions: { results: "पूरे रिज़ल्ट देखें" },
         footnote: "आपको यह इसलिए मिला क्योंकि आप DesiAuction पर {{season}} चलाते हैं।",
       }),
     ),
@@ -1150,7 +1150,7 @@ const SOLD: EmailTemplateSpec = {
       "highlight",
       "A line worth telling (“You were the most expensive buy of the night”), when there is one. Its paragraph is left out otherwise.",
       "You were the most expensive buy of the night",
-      "आप इस रात की सबसे महंगी खरीद रहे",
+      "रात की सबसे महंगी ख़रीद आप ही रहे",
       { computed: true, whenEmpty: "drop" },
     ),
     text(
@@ -1175,16 +1175,16 @@ const SOLD: EmailTemplateSpec = {
           "{{shareLine}}",
         ],
         after: [
-          "That is your squad so far at {{teamName}}. Your organizer, {{orgName}}, will share fixtures next.",
+          "Above is the {{teamName}} squad so far. Your organizer, {{orgName}}, will share fixtures next.",
         ],
         actions: { card: "Share your player card", season: SEE_SEASON.en },
-        footnote: `You received this because you played in the {{season}} auction.`,
+        footnote: `You received this because you were in the {{season}} player pool.`,
       }),
     ),
     hi: one(
       layout({
-        subject: "बधाई हो — {{teamName}} ने आपको {{price}} में खरीदा",
-        preheader: "{{season}} की नीलामी में {{teamName}} ने आपको खरीदा।",
+        subject: "बधाई हो — {{teamName}} ने आपको {{price}} में ख़रीदा",
+        preheader: "{{season}} की नीलामी में {{teamName}} ने आपको ख़रीदा।",
         heading: "बधाई हो, {{name}}",
         paragraphs: [
           "अब आप {{teamName}} के खिलाड़ी हैं। {{bidStory}}",
@@ -1192,7 +1192,7 @@ const SOLD: EmailTemplateSpec = {
           "{{shareLine}}",
         ],
         after: [
-          "यह {{teamName}} में अब तक की आपकी टीम है। आपके आयोजक, {{orgName}}, आगे मैचों की जानकारी देंगे।",
+          "ऊपर {{teamName}} की अब तक की टीम है। आपके आयोजक, {{orgName}}, आगे मैचों की जानकारी देंगे।",
         ],
         actions: { card: "अपना प्लेयर कार्ड शेयर करें", season: SEE_SEASON.hi },
         footnote: `आपको यह इसलिए मिला क्योंकि आप {{season}} की नीलामी में थे।`,
@@ -1305,7 +1305,7 @@ const OWNER_SUMMARY: EmailTemplateSpec = {
     hi: one(
       layout({
         subject: "{{teamName}}: {{season}} की नीलामी से आपकी टीम",
-        preheader: "{{squadSize}} खिलाड़ी · {{spent}} खर्च · {{purseLeft}} बचे।",
+        preheader: "{{squadSize}} खिलाड़ी · {{spent}} ख़र्च · {{purseLeft}} बचे।",
         heading: "आपकी {{teamName}} टीम",
         paragraphs: [
           "नमस्ते {{name}},",
@@ -1807,27 +1807,27 @@ function matchNoticeTemplate(
       hi: one(
         layout({
           subject: confirm
-            ? "कृपया मैच के परिणाम की पुष्टि करें"
+            ? "मैच का रिज़ल्ट कन्फ़र्म करें"
             : award
-              ? "आपको मैच पुरस्कार मिला है"
-              : "आपके मैच का परिणाम तैयार है",
-          preheader: "परिणाम और पुरस्कार देखने के लिए अपना मैच खोलें।",
+              ? "आपको मैच अवॉर्ड मिला है"
+              : "आपके मैच का रिज़ल्ट आ गया है",
+          preheader: "रिज़ल्ट और अवॉर्ड देखने के लिए अपना मैच खोलें।",
           heading: confirm
-            ? "कृपया मैच के परिणाम की पुष्टि करें"
+            ? "मैच का रिज़ल्ट कन्फ़र्म करें"
             : award
-              ? "आपको मैच पुरस्कार मिला है"
-              : "आपके मैच का परिणाम तैयार है",
+              ? "आपको मैच अवॉर्ड मिला है"
+              : "आपके मैच का रिज़ल्ट आ गया है",
           paragraphs: [
             confirm
-              ? "विरोधी टीम ने मैच दर्ज किया है। परिणाम जाँचने और पुष्टि करने या अंतर बताने के लिए साइन इन करें।"
+              ? "विरोधी टीम ने मैच का रिज़ल्ट डाला है। साइन इन करके रिज़ल्ट देखें और कन्फ़र्म करें, या बताएँ क्या ग़लत है।"
               : award
-                ? "आपको मैच पुरस्कार के लिए चुना गया है। अपना पुरस्कार और अंक देखने के लिए मैच खोलें।"
-                : "आपके मैच का परिणाम प्रकाशित हो गया है। स्कोरकार्ड और पुरस्कार देखने के लिए मैच खोलें।",
+                ? "आपको मैच अवॉर्ड के लिए चुना गया है। अपना अवॉर्ड और पॉइंट्स देखने के लिए मैच खोलें।"
+                : "आपके मैच का रिज़ल्ट आ गया है। स्कोरकार्ड और अवॉर्ड देखने के लिए मैच खोलें।",
           ],
           actions: { match: "मैच देखें" },
           footnote: confirm
-            ? "आप विरोधी टीम के प्रबंधक हैं। पुष्टि का लिंक सात दिनों के बाद समाप्त होगा।"
-            : "आपको यह संदेश इसलिए मिला है क्योंकि आपने इस मैच में भाग लिया था।",
+            ? "आपको यह मेल इसलिए मिला क्योंकि आप विरोधी टीम के मैनेजर हैं। यह लिंक 7 दिन तक चलेगा।"
+            : "आपको यह मेल इसलिए मिला क्योंकि आप इस मैच में खेले थे।",
         }),
       ),
     },
@@ -1848,7 +1848,7 @@ const PLAYER_CLAIM_INVITE: EmailTemplateSpec = {
     en: one(
       layout({
         subject: "Your match stats are ready",
-        preheader: "Sign in with your mobile number to see your match stats.",
+        preheader: "Sign in to DesiAuction to see your match stats.",
         heading: "Keep your match stats",
         paragraphs: [
           "Your club linked the guest registration you played under to your mobile number. Sign in to see your recorded performances. The match records stay unchanged.",
@@ -1861,14 +1861,14 @@ const PLAYER_CLAIM_INVITE: EmailTemplateSpec = {
     hi: one(
       layout({
         subject: "आपके मैच के आँकड़े तैयार हैं",
-        preheader: "मैच के आँकड़े देखने के लिए अपने मोबाइल नंबर से साइन इन करें।",
+        preheader: "मैच के आँकड़े देखने के लिए DesiAuction में साइन इन करें।",
         heading: "अपने मैच के आँकड़े देखें",
         paragraphs: [
-          "आपके क्लब ने आपके अतिथि पंजीकरण को आपके मोबाइल नंबर से जोड़ा है। दर्ज प्रदर्शन देखने के लिए साइन इन करें। मैच के रिकॉर्ड नहीं बदलते।",
+          "आपके क्लब ने आप जिस गेस्ट नाम से खेले थे, उसे आपके मोबाइल नंबर से जोड़ दिया है। अपने मैच के आँकड़े देखने के लिए साइन इन करें। मैच के रिकॉर्ड नहीं बदलते।",
         ],
         actions: { career: "मेरे आँकड़े देखें" },
         footnote:
-          "स्कोरर या आयोजक ने आपके अतिथि पंजीकरण में वास्तविक मोबाइल नंबर जोड़ा है, इसलिए आपको यह संदेश मिला है।",
+          "स्कोरर या आयोजक ने आपके गेस्ट नाम के साथ आपका असली मोबाइल नंबर जोड़ा है, इसलिए आपको यह मेल मिला है।",
       }),
     ),
   },
@@ -1901,14 +1901,14 @@ const PLAYER_CLAIM_OFFER: EmailTemplateSpec = {
     hi: one(
       layout({
         subject: "क्या आपने यह मैच खेला था?",
-        preheader: "एक स्कोरर के अनुसार उनके मैच का एक अतिथि खिलाड़ी आप थे।",
+        preheader: "एक स्कोरर के हिसाब से उनके मैच में खेले एक गेस्ट खिलाड़ी आप थे।",
         heading: "क्या यह आप हैं?",
         paragraphs: [
-          "एक स्कोरर ने अपने मैच के एक अतिथि खिलाड़ी के लिए आपका मोबाइल नंबर दर्ज किया है। अगर वह आप थे, तो स्वीकार करें और मैच के आँकड़े आपके करियर में जुड़ जाएँगे। अगर नहीं, तो बता दें — कुछ नहीं बदलेगा।",
+          "एक स्कोरर ने अपने मैच के एक गेस्ट खिलाड़ी के लिए आपका मोबाइल नंबर डाला है। अगर वह आप थे, तो स्वीकार करें और मैच के आँकड़े आपके करियर में जुड़ जाएँगे। अगर नहीं, तो बता दें — कुछ नहीं बदलेगा।",
         ],
         actions: { claims: "देखें और तय करें" },
         footnote:
-          "एक स्कोरर ने अतिथि खिलाड़ी के लिए आपका मोबाइल नंबर दर्ज किया है, इसलिए आपको यह संदेश मिला है।",
+          "एक स्कोरर ने गेस्ट खिलाड़ी के लिए आपका मोबाइल नंबर डाला है, इसलिए आपको यह मेल मिला है।",
       }),
     ),
   },
@@ -1981,7 +1981,7 @@ const MATCH_DAY: EmailTemplateSpec = {
     text("dayWord", "“today”, or “tomorrow” for a match before 11 am.", "today", "आज", {
       computed: true,
     }),
-    text("time", "The kick-off (“7:30 pm”).", "7:30 pm", "7:30 pm", {
+    text("time", "The kick-off (“7:30 pm”; in Hindi “शाम 7:30”).", "7:30 pm", "शाम 7:30", {
       computed: true,
       whenEmpty: "drop",
     }),
@@ -3347,13 +3347,13 @@ const BOOKING_CANCELLED: EmailTemplateSpec = {
   defaults: {
     en: one(
       layout({
-        subject: "Cancelled: your DesiAuction demo — {{when}}",
-        preheader: "The demo on {{when}} is cancelled.",
-        heading: "Your demo is cancelled",
-        paragraphs: ["Hello,", "The demo on {{when}} is cancelled and nobody will call."],
+        subject: "Canceled: your DesiAuction demo — {{when}}",
+        preheader: "The demo on {{when}} is canceled.",
+        heading: "Your demo is canceled",
+        paragraphs: ["Hello,", "The demo on {{when}} is canceled and nobody will call."],
         actions: { rebook: "Pick another time" },
         footnote:
-          "You received this because a DesiAuction demo booked with this address was cancelled.",
+          "You received this because a DesiAuction demo booked with this address was canceled.",
       }),
     ),
     hi: one(
@@ -3514,7 +3514,7 @@ const STAFF_DEMO = staff(
     ["name", "Who asked.", "Rohan Mehta"],
     ["phone", "Their phone.", "+919812345678"],
     ["emailClause", "“ · their address”, when they gave one.", " · rohan@example.com"],
-    ["orgName", "Their organisation.", "Malad Cricket Club"],
+    ["orgName", "Their organization.", "Malad Cricket Club"],
     ["size", "The tournament size they chose.", "8–16 teams"],
     ["auctionLine", "Their auction date, or that there is none yet.", "Auction: 2026-10-04"],
     ["window", "When they prefer to talk.", "weekday evenings"],

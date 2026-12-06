@@ -399,7 +399,8 @@ export async function OrganizerHome({
     {
       key: "tournament",
       title: "Name your tournament",
-      blurb: "The recurring competition — your league, not one edition of it.",
+      blurb:
+        "Your league’s name, e.g. “Malad Premier League”. You add a season to it for each year you run it.",
       done: dash.tournaments > 0,
       cta: (
         <FormDialog
@@ -415,7 +416,7 @@ export async function OrganizerHome({
     {
       key: "season",
       title: "Add this year's season",
-      blurb: "The edition that actually runs, with its own dates and teams.",
+      blurb: "One year of your tournament, with its own dates and teams.",
       done: dash.stats.competitions > 0,
       cta: (
         <ButtonLink href="/tournaments" size="touch">
@@ -498,6 +499,15 @@ export async function OrganizerHome({
   // too, so `sold === total` stayed false all night the moment one went unsold.
   const liveDone = liveRow !== null && liveRow.lotsTotal > 0 && liveRow.lotsRemaining === 0;
   const allSold = liveDone && liveRow.lotsSold === liveRow.lotsTotal;
+  // The live card's denominator is the POOL, as on the season's overview tile
+  // (UX-12): the season overview knows the pool when the focus season is the
+  // live one (the default), and the auction's own lot count is the floor.
+  const livePool =
+    liveRow === null
+      ? 0
+      : focus?.slug === liveRow.competitionSlug && focusOverview !== null
+        ? Math.max(liveRow.lotsTotal, focusOverview.poolSize)
+        : liveRow.lotsTotal;
 
   const bySlug = new Map(view.competitions.map((competition) => [competition.slug, competition]));
   const seasonFacts = (slug: string): string[] => {
@@ -628,9 +638,9 @@ export async function OrganizerHome({
     auction: claim(`${focusBase}/auction`),
   };
   const lotsPct =
-    focusOverview === null || focusOverview.lotsTotal === 0
+    focusOverview === null || focusOverview.poolSize === 0
       ? 0
-      : Math.round((focusOverview.lotsSold / focusOverview.lotsTotal) * 100);
+      : Math.round((focusOverview.lotsSold / focusOverview.poolSize) * 100);
 
   const attentionCard = (
     <SectionCard
@@ -783,7 +793,7 @@ export async function OrganizerHome({
               <div>
                 <dt>Lots sold</dt>
                 <dd className="home-mono">
-                  {liveRow.lotsSold} / {liveRow.lotsTotal}
+                  {liveRow.lotsSold} / {livePool}
                 </dd>
               </div>
             </dl>
@@ -791,11 +801,11 @@ export async function OrganizerHome({
               className="home-live-bar"
               aria-hidden
               data-sold={liveRow.lotsSold}
-              data-total={liveRow.lotsTotal}
+              data-total={livePool}
             >
               <i
                 style={{
-                  width: `${String(liveRow.lotsTotal === 0 ? 0 : Math.round((liveRow.lotsSold / liveRow.lotsTotal) * 100))}%`,
+                  width: `${String(livePool === 0 ? 0 : Math.round((liveRow.lotsSold / livePool) * 100))}%`,
                 }}
               />
             </span>
@@ -937,9 +947,9 @@ export async function OrganizerHome({
               icon={<IconGavel />}
               concept="auction"
               rolling
-              value={`${String(focusOverview.lotsSold)}/${String(focusOverview.lotsTotal)}`}
+              value={`${String(focusOverview.lotsSold)}/${String(focusOverview.poolSize)}`}
               label="Lots sold"
-              hint={focusOverview.lotsTotal === 0 ? "No lots yet" : `${String(lotsPct)}%`}
+              hint={focusOverview.poolSize === 0 ? "No lots yet" : `${String(lotsPct)}%`}
               progress={lotsPct}
               {...(tileDoor.auction !== undefined
                 ? { href: tileDoor.auction, linkComponent: Link }
@@ -1413,7 +1423,8 @@ function SetupLadder({ rungs, current }: { rungs: SetupRung[]; current: number }
       <div className="home-ladder-head">
         <h2 id="home-ladder-title">Set up your first auction night</h2>
         <p>
-          Step {current + 1} of {rungs.length}
+          Step {current + 1} of {rungs.length} ·{" "}
+          <Link href="/help/words-you-will-see">Words you&apos;ll see</Link>
         </p>
       </div>
       <ol className="home-ladder-steps">

@@ -9,7 +9,7 @@ import {
   registrationTransition,
   type RegistrationBatchItem,
 } from "./competition";
-import { parseRegistrationCsv, tokenizeCsv } from "./registration-csv";
+import { parseRegistrationCsv, tokenizeCsv, UNVERIFIED_PHONE_SUFFIX } from "./registration-csv";
 
 describe("planRegistrationBatch — behaves identically to N individual actions", () => {
   const items: RegistrationBatchItem[] = [
@@ -208,6 +208,19 @@ describe("parseRegistrationCsv — validate before writing, reject partial corru
     expect(result.rows.map((r) => r.line)).toEqual([2]);
   });
 
+  it("refuses an exported unverified contact number per row, and says why", () => {
+    // The export marks a number the player typed on the registration (web 0129).
+    const csv = `${HEADER}\nOk Player,9876543201,batter,\nTyped Player,+919812345670${UNVERIFIED_PHONE_SUFFIX},batter,`;
+    const result = parseRegistrationCsv(csv);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]?.line).toBe(3);
+    expect(result.errors[0]?.message).toMatch(
+      /typed by the player.*not verified — clear the cell to re-import/,
+    );
+    // Never read as a number: the row yields nothing to import.
+    expect(result.rows.map((r) => r.line)).toEqual([2]);
+  });
+
   it("flags duplicate phones within the file", () => {
     const csv = `${HEADER}\nA One,9876543201,batter,\nA Two,98765 43201,bowler,`;
     const result = parseRegistrationCsv(csv);
@@ -228,6 +241,29 @@ describe("parseRegistrationCsv — validate before writing, reject partial corru
       ["Rohit Sharma", null, ""],
       ["अरविंद बिश्नोई", null, ""],
     ]);
+  });
+
+  /*
+   * QA-03: "QA Aditya Sharma" with a phone and again without one became two
+   * approved players and two lots, and the preview said nothing. Two real
+   * players can share a name, so it imports — but the preview names the pair.
+   */
+  it("names a player who appears twice, once with a phone and once without", () => {
+    const result = parseRegistrationCsv(
+      "name,phone,role\nAditya Sharma,9876543201,batter\nRohit Verma,,\naditya  sharma,,\nAmit Singh,9876543202,\nAmit Singh,9876543203,",
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.rows).toHaveLength(5);
+    expect(result.repeatedNames).toEqual([
+      { name: "Aditya Sharma", lines: [2, 4] },
+      { name: "Amit Singh", lines: [5, 6] },
+    ]);
+  });
+
+  it("does not repeat a pair it already refuses", () => {
+    const result = parseRegistrationCsv("name,phone,role\nRohit Verma,,\nRohit Verma,,");
+    expect(result.errors).toHaveLength(1);
+    expect(result.repeatedNames).toEqual([]);
   });
 
   it("imports a file with no phone column at all", () => {
