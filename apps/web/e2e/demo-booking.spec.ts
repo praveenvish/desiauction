@@ -329,14 +329,14 @@ test.describe("with times published", () => {
     // That is the outcome worth asserting: the inline notice is only what shows
     // in the window before the server tree swaps in.
     await page.getByRole("button", { name: "Cancel the demo" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("cancelled", {
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("canceled", {
       timeout: 15_000,
     });
 
     // And it still says so on a fresh load — the link keeps working and
     // explains itself, rather than 404ing on somebody holding a stale mail.
     await page.goto(bookingUrl);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("cancelled");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("canceled");
     await expect(page.getByRole("link", { name: "Ask for a demo again" })).toBeVisible();
   });
 

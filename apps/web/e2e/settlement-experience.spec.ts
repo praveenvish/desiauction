@@ -332,14 +332,20 @@ test("founder demo: complete an auction → settle it → close, prove and repla
   await expect(page.getByTestId("auction-status")).toHaveText("completed", { timeout: 20_000 });
 
   // --- The partition: an org OWNER has no money power until it is granted -----
-  // The competition's Money TAB is ABSENT, not disabled — and the surface 404s.
+  // The competition's Money TAB is ABSENT, not disabled. The surface itself no
+  // longer 404s for the club's own owner (audit PROD-08): it shows the way to
+  // the money role and nothing of the settlement.
   // (Scoped to the tab row: the rail's own "Money" is the personal one, always there.)
   const tabRow = page.getByRole("navigation", { name: "Season sections" });
   await page.goto(`/seasons/${slug}`);
   await expect(tabRow).toBeVisible();
   await expect(tabRow.getByRole("link", { name: "Money", exact: true })).toHaveCount(0);
-  const forbidden = await page.request.get(`/seasons/${slug}/money`);
-  expect(forbidden.status()).toBe(404);
+  await page.goto(`/seasons/${slug}/money`);
+  await expect(page.getByText("Give yourself the money role")).toBeVisible();
+  await expect(page.getByTestId("season-money-grant")).toHaveAttribute(
+    "href",
+    `/org/${orgSlug}#money`,
+  );
 
   // --- Money authority: grant the founder a settlement role from the product --
   await page.goto(`/org/${orgSlug}`);
