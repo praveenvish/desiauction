@@ -2,7 +2,8 @@
 
 Read-only WebSocket snapshots at `/live/ws`; HTTP polling remains available.
 Set SYSTEM_DATABASE_URL to the system role and LIVE_ALLOWED_ORIGINS to exact browser origins.
-PORT defaults to 4100. TRUSTED_PROXY_COUNT is 1 behind production Caddy.
+PORT defaults to 4100. `pnpm dev` always uses 4100 (or `LIVE_PORT` from the shell), never the
+engine's `PORT` in the shared `.env.local`, so both run side by side. TRUSTED_PROXY_COUNT is 1 behind production Caddy.
 Health: `/healthz`; readiness: `/readyz`. No commands or writes are accepted.
 
 Astra C44 amendment: at most two physical connections, one dedicated LISTEN

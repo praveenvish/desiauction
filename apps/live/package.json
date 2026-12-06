@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env.local node_modules/tsx/dist/cli.mjs watch src/index.ts",
+    "dev": "PORT=${LIVE_PORT:-4100} node --env-file-if-exists=../../.env.local node_modules/tsx/dist/cli.mjs watch src/index.ts",
     "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/index.mjs --external:fastify --external:ws --external:pino --external:postgres --external:drizzle-orm --external:zod --external:ulidx",
     "lint": "eslint src scripts --max-warnings 0",
     "typecheck": "tsc --noEmit",
