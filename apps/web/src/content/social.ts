@@ -31,7 +31,7 @@ export const SOCIAL_ACCOUNTS: readonly SocialAccount[] = [
   {
     network: "linkedin",
     label: "LinkedIn",
-    href: "https://www.linkedin.com/in/the-desiauction-38439042b/",
+    href: "https://www.linkedin.com/in/navrangi-vishnoi-38439042b/",
     organization: false,
   },
 ];
